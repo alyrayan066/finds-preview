@@ -1,0 +1,28 @@
+/* Local review pass: dark-only Finds refinements. */
+
+/* One inline SVG arrow component keeps arrow rendering identical on every screen. */
+.arrow-icon{display:inline-block;width:1em;height:1em;flex:0 0 auto;vertical-align:-.15em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* Keep each star-framed phrase intact; place 2.5em only between phrases. */
+.announcement-track{width:max-content;min-width:0;gap:0;flex:0 0 max-content}
+.announcement-group{display:flex;flex:0 0 auto;width:max-content;gap:0;white-space:nowrap}
+.ticker-message{display:inline-flex;flex:0 0 auto;width:auto;min-width:0;align-items:center;justify-content:flex-start;gap:0;margin:0 2.5em 0 0;padding:0;white-space:nowrap}
+
+/* Clothing categories lead to matching cards; all items clears the filter. */
+.item-strip{margin-top:-38px}
+.item-strip .style-chip{min-width:clamp(88px,8vw,118px)}
+.item-strip+.page-intro{padding-top:0}
+.item-reset{display:inline-block;margin-top:16px}
+.filter-reset-row{display:flex;flex-wrap:wrap;gap:2px 22px;margin-top:2px}
+.empty-state{margin:0 0 24px;padding:18px 20px;border:1px solid var(--border);background:var(--surface);color:var(--text-2)}
+.empty-state h2{margin:0 0 5px;color:var(--text);font:26px/.95 var(--display)}
+.empty-state p{margin:0;font-size:11px;line-height:1.55}
+
+/* Remove duplicate/offset text treatment without changing graphic shadows. */
+*,*::before,*::after{text-shadow:none!important}
+
+@media(max-width:760px){
+  .item-strip{margin-top:-28px;margin-bottom:38px}
+  .item-strip .style-chip{min-width:86px}
+  .item-reset{margin-top:13px}
+}
