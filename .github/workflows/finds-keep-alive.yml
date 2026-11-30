@@ -1,0 +1,20 @@
+name: Finds keep-alive
+on:
+  # Scheduled operation is intentionally disabled until independently verified.
+  workflow_dispatch:
+permissions: {}
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record a keep-alive in the configured Supabase project
+        env:
+          SUPABASE_URL: ${{ secrets.FINDS_SUPABASE_URL }}
+          SERVICE_KEY: ${{ secrets.FINDS_KEEPALIVE_SERVICE_ROLE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SUPABASE_URL" =~ ^https://[a-z0-9-]+\.supabase\.co$ ]] || { echo 'Configure FINDS_SUPABASE_URL as a project origin'; exit 1; }
+          test -n "$SERVICE_KEY" || { echo 'Configure FINDS_KEEPALIVE_SERVICE_ROLE_KEY'; exit 1; }
+          curl --silent --show-error --fail --max-time 30 -X POST "$SUPABASE_URL/rest/v1/rpc/finds_keep_alive" \
+            -H "apikey: $SERVICE_KEY" -H "Authorization: Bearer $SERVICE_KEY" -H 'Content-Type: application/json' -d '{}'
