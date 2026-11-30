@@ -12,8 +12,8 @@ window.FINDS_DATA = {
   tagline: 'Your style. All in one place.',
   policyEmail: '[email]',
   whatsappNumber: '',
-  styles: ['Grunge', 'Coquette', 'Streetwear', '90s Vintage', 'Old Money'],
-  productTypes: ['Skirts', 'Tops', 'Blouses', 'Dresses', 'Hoodies', 'Trousers', 'T-shirts', 'Jeans', 'Shirts', 'Knitwear', 'Blazers'],
+  styles: window.FINDS_CONFIG.styles,
+  productTypes: window.FINDS_CONFIG.itemTypes,
   shops: [
     {
       id: 'velvet-loop',
@@ -21,7 +21,7 @@ window.FINDS_DATA = {
       description: 'Secondhand statements with a little sparkle.',
       logo: 'images/shop-velvet-loop-logo.svg',
       cover: 'images/shop-velvet-loop-cover.svg',
-      instagram: 'seller_username'
+      instagram: ''
     },
     {
       id: 'cobalt-club',
@@ -29,7 +29,7 @@ window.FINDS_DATA = {
       description: 'Easy streetwear for your everyday rotation.',
       logo: 'images/shop-cobalt-club-logo.svg',
       cover: 'images/shop-cobalt-club-cover.svg',
-      instagram: 'seller_username'
+      instagram: ''
     },
     {
       id: 'sunday-elsewhere',
@@ -37,7 +37,7 @@ window.FINDS_DATA = {
       description: 'Soft vintage pieces for slower days.',
       logo: 'images/shop-sunday-elsewhere-logo.svg',
       cover: 'images/shop-sunday-elsewhere-cover.svg',
-      instagram: 'seller_username'
+      instagram: ''
     }
   ],
   products: [

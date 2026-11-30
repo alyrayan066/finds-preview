@@ -2,6 +2,9 @@
 window.FINDS_CONFIG = {
   supabaseUrl: 'https://cztyzngwyzjnpltapqve.supabase.co',
   supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN6dHl6bmd3eXpqbnBsdGFwcXZlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MDQ0NzMsImV4cCI6MjExMTQ4MDQ3M30.MeaGsJV75k0cwnmZ4viqGR3lf400uPrzXnaPTd6syI4',
-  contactDetails: '[contact details placeholder]',
-  findsWhatsApp: '[Finds WhatsApp number placeholder]'
+  contactDetails: '[YOUR CONTACT DETAILS]',
+  // Egyptian international number, digits only, starting with 20. Leave blank until known.
+  findsWhatsApp: '',
+  styles: ['Grunge', 'Coquette', 'Streetwear', '90s Vintage', 'Old Money', 'Y2K'],
+  itemTypes: ['Skirts', 'Tops', 'Blouses', 'Dresses', 'Hoodies', 'Trousers', 'T-shirts', 'Jeans', 'Shirts', 'Knitwear', 'Blazers']
 };

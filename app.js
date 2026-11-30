@@ -178,7 +178,7 @@
       <div class="store-heading">${image(shop.logo, `${shop.name} placeholder logo`, 'store-logo')}<div><p class="eyebrow">INDEPENDENT SELLER</p><h1>${escapeHTML(shop.name)}</h1><p class="store-description">${escapeHTML(shop.description)}</p>${(shop.deliveryTimes || []).map(d => `<p>${escapeHTML(d.city)}: ${escapeHTML(d.days)} days</p>`).join('')}${shop.otherCitiesDays ? `<p>Other cities: ${escapeHTML(shop.otherCitiesDays)} days</p>` : ''}</div></div>
       <div class="store-products-head"><h2>THE COLLECTION <span>(${products.length})</span></h2><span>AVAILABLE AND SOLD</span></div>
       <div class="product-grid">${products.map(productCard).join('')}</div>
-      <footer class="store-contact"><a href="https://www.instagram.com/${encodeURIComponent(shop.instagram)}" target="_blank" rel="noopener noreferrer">INSTAGRAM @${escapeHTML(shop.instagram)} <span aria-hidden="true">${arrowIcon()}</span></a></footer>
+      ${shop.instagram && shop.instagram !== 'seller_username' ? `<footer class="store-contact"><a href="https://www.instagram.com/${encodeURIComponent(shop.instagram.replace(/^@/,''))}" target="_blank" rel="noopener noreferrer">INSTAGRAM @${escapeHTML(shop.instagram.replace(/^@/,''))} <span aria-hidden="true">${arrowIcon()}</span></a></footer>` : ''}
     </section>`;
   }
 
@@ -190,10 +190,10 @@
     const order = sold ? '<button class="order-button" type="button" disabled>SOLD · NOT AVAILABLE</button>' : `<a class="order-button inline-button" href="#/order/${encodeURIComponent(product.id)}">ORDER</a>`;
     return `<a class="back-link" href="#/shop/${encodeURIComponent(shop.id)}">${arrowIcon('left')} BACK TO ${escapeHTML(shop.name)}</a>
       <section class="product-detail">
-        <div class="detail-image-wrap">${image(product.image, product.name, 'detail-image', true)}${sold ? '<span class="sold-stamp detail-sold">SOLD</span>' : ''}</div>
+        <div class="detail-image-wrap">${image(product.image, product.name, 'detail-image', true)}${sold ? '<span class="sold-stamp detail-sold">SOLD</span>' : ''}${product.alternateImage ? `<button type="button" class="danger" data-photo-toggle data-primary="${escapeHTML(product.image)}" data-alternate="${escapeHTML(product.alternateImage)}">View alternate photo</button>` : ''}</div>
         <div class="detail-copy"><p class="eyebrow">${sold ? 'FOUND ITS HOME' : 'ONE OF A KIND'}</p><p class="product-id">${escapeHTML(product.id)}</p><h1>${escapeHTML(product.name)}</h1><p class="detail-price">${money(product.price)}</p>
           <div class="status-pill${sold ? ' status-sold' : ''}"><span></span>${sold ? 'SOLD' : 'AVAILABLE'}</div>
-          <dl class="product-facts"><div><dt>SIZE</dt><dd>${escapeHTML(product.size)}</dd></div><div><dt>CONDITION</dt><dd>${escapeHTML(product.condition)}</dd></div>${product.style ? `<div><dt>STYLE</dt><dd><a href="${stylePath(product.style)}">${escapeHTML(product.style)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}<div><dt>SHOP</dt><dd><a href="#/shop/${encodeURIComponent(shop.id)}">${escapeHTML(shop.name)}&nbsp;${arrowIcon()}</a></dd></div><div><dt>PRODUCT ID</dt><dd>${escapeHTML(product.id)}</dd></div></dl>
+          <dl class="product-facts"><div><dt>SIZE</dt><dd>${escapeHTML(product.size)}</dd></div><div><dt>CONDITION</dt><dd>${escapeHTML(product.condition)}</dd></div>${product.style ? `<div><dt>STYLE</dt><dd><a href="${stylePath(product.style)}">${escapeHTML(product.style)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}<div><dt>ITEM TYPE</dt><dd>${escapeHTML(product.itemType || 'Not specified')}</dd></div><div><dt>SHOP</dt><dd><a href="#/shop/${encodeURIComponent(shop.id)}">${escapeHTML(shop.name)}&nbsp;${arrowIcon()}</a></dd></div><div><dt>PRODUCT ID</dt><dd>${escapeHTML(product.id)}</dd></div></dl>
           <div class="order-area">${order}</div>
         </div>
       </section>`;
@@ -202,9 +202,9 @@
   function policyPage() {
     return `<section class="page-intro"><p class="eyebrow">CLEAR AND SIMPLE</p><h1>FINDS <span>POLICY</span></h1><p>Prototype information for arranging an order with an independent seller.</p></section>
       <div class="policy-grid">
-        <article class="policy-card"><span>01</span><h2>SHIPPING</h2><p>Each seller arranges delivery directly with the buyer. Confirm the delivery area, timing and any delivery fee before ordering.</p></article>
+        <article class="policy-card"><span>01</span><h2>SHIPPING</h2><p>The seller ships your order. Delivery times are estimates and start after payment; confirm the delivery area and any fee with the seller.</p></article>
         <article class="policy-card"><span>02</span><h2>PAYMENT</h2><p>Payment is collected directly by the seller. Finds does not process payments or provide checkout.</p></article>
-        <article class="policy-card"><span>03</span><h2>YOUR DATA</h2><p>We share your name, phone and address with the seller only to deliver your order. The Finds admin can see order history. For questions about your data, contact ${escapeHTML(data.policyEmail || '[contact details placeholder]')}.</p></article>
+        <article class="policy-card"><span>03</span><h2>YOUR DATA & COMPLAINTS</h2><p>We share your name, phone and address with the seller only to deliver your order. The Finds admin can see order history. For complaints or questions about your data, contact ${escapeHTML(data.policyEmail || '[YOUR CONTACT DETAILS]')}.</p></article>
       </div>`;
   }
 
@@ -267,7 +267,7 @@
     if (route === 'dashboard' || route === 'set-password') {
       document.body.classList.remove('home-view');
       setActiveNav('dashboard'); closeMenu();
-      await window.FINDS_DASH.render(root, route);
+      await window.FINDS_DASH.render(root, route, id);
       return;
     }
     try { await window.FINDS_LOAD(); } catch (error) {
@@ -277,7 +277,7 @@
     if (route === 'order' || route === 'track' || route === 'order-confirmation') {
       document.body.classList.remove('home-view'); setActiveNav(route); closeMenu();
       if (route === 'order') window.FINDS_ORDERS.order(root,id);
-      else if (route === 'track') window.FINDS_ORDERS.track(root);
+      else if (route === 'track') window.FINDS_ORDERS.track(root,id);
       else window.FINDS_ORDERS.confirmation(root);
       window.scrollTo(0,0); return;
     }
@@ -293,6 +293,14 @@
       : route === 'settings' ? settingsPage()
       : notFound();
     root.innerHTML = page;
+    const photoToggle = root.querySelector('[data-photo-toggle]');
+    if (photoToggle) photoToggle.onclick = () => {
+      const img = root.querySelector('.detail-image');
+      const alternate = photoToggle.dataset.showing !== 'alternate';
+      img.src = alternate ? photoToggle.dataset.alternate : photoToggle.dataset.primary;
+      photoToggle.dataset.showing = alternate ? 'alternate' : 'primary';
+      photoToggle.textContent = alternate ? 'View primary photo' : 'View alternate photo';
+    };
     document.body.classList.toggle('home-view', route === 'home');
     setActiveNav(route);
     closeMenu();

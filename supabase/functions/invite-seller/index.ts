@@ -12,11 +12,22 @@ Deno.serve(async (req) => {
   const {data:profile} = await caller.from('profiles').select('role').eq('id',who.user.id).maybeSingle();
   if (profile?.role !== 'admin') return reply({error:'Admin access required'},403);
   const body = await req.json().catch(()=>({}));
-  const email = String(body.email || '').trim().toLowerCase(), shopName = String(body.shopName || '').trim();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !shopName || shopName.length > 120) return reply({error:'Valid email and shop name required'},400);
   const service = createClient(url,secret,{auth:{autoRefreshToken:false,persistSession:false}});
   // Never derive a redirect from a caller-supplied URL.
   const redirectTo = Deno.env.get('FINDS_INVITE_REDIRECT') || 'https://alyrayan066.github.io/finds-preview/';
+  if (body.action === 'regenerate') {
+    const {data:shop} = await service.from('shops').select('owner_id').eq('id',String(body.shopId||'')).maybeSingle();
+    if (!shop?.owner_id) return reply({error:'Seller not found'},404);
+    const {data:account,error:accountError}=await service.auth.admin.getUserById(shop.owner_id);
+    if(accountError || !account.user?.email) return reply({error:'Seller account not found'},404);
+    const {data:generated,error:linkError}=await service.auth.admin.generateLink({type:'recovery',email:account.user.email,options:{redirectTo}});
+    if(linkError || !generated.properties?.action_link) return reply({error:'Could not create seller link'},400);
+    return reply({inviteLink:generated.properties.action_link});
+  }
+  const email = String(body.email || '').trim().toLowerCase(), shopName = String(body.shopName || '').trim();
+  const otherCitiesDays=String(body.otherCitiesDays || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !shopName || shopName.length > 120) return reply({error:'Valid email and shop name required'},400);
+  if (!/^\d+(?:\s*-\s*\d+)?$/.test(otherCitiesDays)) return reply({error:'Other cities — days is required: enter a number or range such as 3-5.'},400);
   let emailSent = false, emailError = '', sellerId = '', inviteLink = '';
   if (body.sendEmail === true) {
     const sent = await service.auth.admin.inviteUserByEmail(email,{redirectTo});
@@ -39,7 +50,7 @@ Deno.serve(async (req) => {
   const {data:existing} = await service.from('shops').select('id').eq('owner_id',sellerId).maybeSingle();
   if (existing) return reply({error:'This seller already has a shop; edit it instead.'},409);
   const deliveries = Array.isArray(body.deliveryTimes) ? body.deliveryTimes.filter((d: any)=>d && typeof d.city === 'string' && typeof d.days === 'string').slice(0,50) : [];
-  const {error:shopError} = await service.from('shops').insert({owner_id:sellerId,name:shopName,delivery_times:deliveries,other_cities_days:String(body.otherCitiesDays || '').slice(0,100)});
+  const {error:shopError} = await service.from('shops').insert({owner_id:sellerId,name:shopName,delivery_times:deliveries,other_cities_days:otherCitiesDays});
   if (shopError) return reply({error:shopError.message},400);
   return reply({inviteLink,emailSent,emailError});
 });
