@@ -12,7 +12,16 @@
     }
     return result;
   }
-  window.FINDS_LOAD = async () => {
+  const CACHE_MS=60000; let pending=null;
+  window.FINDS_INVALIDATE = () => { window.FINDS_DATA.loadedAt=0; };
+  window.FINDS_LOAD = async ({force=false}={}) => {
+    const cached=window.FINDS_DATA;
+    if(!force && cached.loadedAt && Date.now()-cached.loadedAt<CACHE_MS) return;
+    if(pending) return pending;
+    pending=fetchCatalogue().finally(()=>{pending=null});
+    return pending;
+  };
+  async function fetchCatalogue() {
     const [shops,products] = await Promise.all([allRows('buyer_shops','id'),allRows('buyer_products','id')]);
     shops.sort((a,b)=>a.sort_order-b.sort_order || a.id.localeCompare(b.id));
     const d=window.FINDS_DATA;
@@ -20,5 +29,6 @@
     d.products=products.map(p=>({id:p.id,shop:p.shop_id,name:p.name,price:p.price,size:p.size,condition:p.condition,style:p.style,itemType:p.item_type,status:p.status,image:p.image,alternateImage:p.alternate_image}));
     // Both public browsing and seller forms use these same editable lists.
     d.styles=[...config.styles]; d.productTypes=[...config.itemTypes];
-  };
+    d.loadedAt=Date.now();
+  }
 })();
