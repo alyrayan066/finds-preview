@@ -12,6 +12,7 @@
       try {
         localStorage.removeItem('finds-theme');
         localStorage.removeItem('finds-sidebar-collapsed');
+        if (localStorage.getItem('finds-sidebar') === 'mini') document.documentElement.classList.add('sidebar-mini');
       } catch {}
     })();
   </script>
@@ -20,8 +21,8 @@
   <link rel="preload" as="font" href="fonts/Inter-Latin-Variable.woff2" type="font/woff2" crossorigin>
   <link rel="preload" as="font" href="fonts/BebasNeue-Latin.woff2" type="font/woff2" crossorigin>
   <link rel="preload" as="image" href="images/finds-logo-blue.svg">
-  <link rel="stylesheet" href="styles.css?v=refine-20261203">
-  <link rel="stylesheet" href="preview-refinements.css?v=refine-20261203">
+  <link rel="stylesheet" href="styles.css?v=sidebar-20261203">
+  <link rel="stylesheet" href="preview-refinements.css?v=sidebar-20261203">
   <link rel="stylesheet" href="dashboard.css?v=refine-20261203">
 </head>
 <body>
@@ -37,13 +38,14 @@
           <a href="#/home" data-nav="home" aria-label="Home"><span class="nav-symbol">01</span><span class="nav-label">Home</span></a>
           <a href="#/shops" data-nav="shops" aria-label="Shops"><span class="nav-symbol">02</span><span class="nav-label">Shops</span></a>
           <a href="#/dashboard" data-nav="dashboard" aria-label="Seller login"><span class="nav-symbol">03</span><span class="nav-label">Seller login</span></a>
-          <a href="#/track" data-nav="track"><span class="nav-symbol">04</span><span class="nav-label">Track order</span></a>
+          <a href="#/track" data-nav="track" aria-label="Track order"><span class="nav-symbol">04</span><span class="nav-label">Track order</span></a>
         </nav>
       </div>
       <div class="sidebar-bottom">
-        <a href="#/settings" data-nav="settings" aria-label="Settings"><span class="sidebar-link-label">Settings</span><span aria-hidden="true"><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span></a>
-        <a href="#/policy" data-nav="policy" aria-label="Policy"><span class="sidebar-link-label">Policy</span><span aria-hidden="true"><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span></a>
+        <a href="#/settings" data-nav="settings" aria-label="Settings"><svg class="mini-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span class="sidebar-link-label">Settings</span><span aria-hidden="true"><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span></a>
+        <a href="#/policy" data-nav="policy" aria-label="Policy"><svg class="mini-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg><span class="sidebar-link-label">Policy</span><span aria-hidden="true"><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span></a>
         <p>Sellers without websites.<br>Now in one place.</p>
+        <button class="sidebar-collapse" id="sidebar-collapse" type="button" aria-controls="site-menu" aria-expanded="true"><svg class="collapse-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/></svg><span class="sidebar-link-label">Collapse menu</span></button>
       </div>
     </aside>
     <div class="page-frame">
@@ -90,6 +92,6 @@
   <script src="stage4.js?v=stage4-20261130"></script>
   <script src="dashboard.js?v=stage4-20261130"></script>
   <script src="orders.js?v=refine-20261203"></script>
-  <script src="app.js?v=refine-20261203"></script>
+  <script src="app.js?v=sidebar-20261203"></script>
 </body>
 </html>
