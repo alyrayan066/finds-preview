@@ -25,8 +25,8 @@
     const [shops,products] = await Promise.all([allRows('buyer_shops','id'),allRows('buyer_products','id')]);
     shops.sort((a,b)=>a.sort_order-b.sort_order || a.id.localeCompare(b.id));
     const d=window.FINDS_DATA;
-    d.shops=shops.map(s=>({id:s.id,name:s.name,description:s.description,logo:s.logo,cover:s.cover,instagram:s.instagram,deliveryTimes:s.delivery_times,otherCitiesDays:s.other_cities_days}));
-    d.products=products.map(p=>({id:p.id,shop:p.shop_id,name:p.name,price:p.price,size:p.size,condition:p.condition,style:p.style,itemType:p.item_type,status:p.status,image:p.image,alternateImage:p.alternate_image}));
+    d.shops=shops.map(s=>({id:s.id,name:s.name,description:s.description,logo:s.logo,cover:s.cover,instagram:s.instagram,deliveryTimes:s.delivery_times,otherCitiesDays:s.other_cities_days,paymentNote:s.payment_note||''}));
+    d.products=products.map(p=>({id:p.id,shop:p.shop_id,name:p.name,price:p.price,size:p.size,condition:p.condition,style:p.style,itemType:p.item_type,status:p.status,image:p.image,alternateImage:p.alternate_image,description:p.description||'',photos:Array.isArray(p.photos)&&p.photos.length?p.photos:[p.image,p.alternate_image].filter(Boolean)}));
     // Both public browsing and seller forms use these same editable lists.
     d.styles=[...config.styles]; d.productTypes=[...config.itemTypes];
     d.loadedAt=Date.now();

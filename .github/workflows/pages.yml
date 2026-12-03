@@ -36,7 +36,7 @@ jobs:
                   with bundle.open(entry) as source, target.open('wb') as dest:
                       shutil.copyfileobj(source, dest)
           # Overlay the verified Stage 2 frontend on the preserved original bundle.
-          for name in ('index.html','app.js','bootstrap.js','config.js','dashboard.css',
+          for name in ('index.html','app.js','account.js','bootstrap.js','config.js','dashboard.css',
                        'dashboard.js','stage4.js','data.js','orders.js','preview-refinements.css',
                        'styles.css','supabase-client.js'):
               shutil.copy2(Path(name), Path('_site') / name)

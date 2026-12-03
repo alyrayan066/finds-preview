@@ -218,7 +218,7 @@
     const order = sold
       ? '<button class="order-button" type="button" disabled>Sold</button><p class="order-note">This piece found its home. Each find is one of a kind, so it won’t be restocked.</p>'
       : `<a class="order-button" href="${orderHref}">Order this piece</a><p class="order-note">You pay the seller directly. After you order, the seller contacts you to arrange payment and delivery.</p>`;
-    const photos = [product.image, product.alternateImage].filter(Boolean);
+    const photos = (product.photos && product.photos.length ? product.photos : [product.image, product.alternateImage]).filter(Boolean);
     const thumbs = photos.length > 1
       ? `<div class="detail-thumbs" role="group" aria-label="Photos">${photos.map((src, index) => `<button type="button" class="detail-thumb${index ? '' : ' is-active'}" data-photo="${escapeHTML(src)}" aria-pressed="${index ? 'false' : 'true'}" aria-label="Show photo ${index + 1} of ${photos.length}">${image(src, '', 'detail-thumb-image').replace(' loading="lazy"', '')}</button>`).join('')}</div>`
       : '';
@@ -226,11 +226,12 @@
     return `${shop ? `<a class="back-link" href="#/shop/${encodeURIComponent(shop.id)}">${arrowIcon('left')} back to ${escapeHTML(shop.name)}</a>` : ''}
       <section class="product-detail">
         <div class="detail-gallery"><div class="detail-image-wrap">${image(product.image, product.name, 'detail-image', true)}${sold ? '<span class="sold-stamp detail-sold">SOLD</span>' : ''}</div>${thumbs}</div>
-        <div class="detail-copy">${shop ? `<a class="detail-shop" href="#/shop/${encodeURIComponent(shop.id)}">${escapeHTML(shop.name)}</a>` : ''}<h1>${escapeHTML(product.name)}</h1><p class="detail-price">${money(product.price)}</p>
+        <div class="detail-copy">${shop ? `<a class="detail-shop" href="#/shop/${encodeURIComponent(shop.id)}">${escapeHTML(shop.name)}</a>` : ''}<h1>${escapeHTML(product.name)}</h1><p class="detail-price">${money(product.price)}</p>${product.description ? `<p class="detail-description">${escapeHTML(product.description)}</p>` : ''}
           <div class="status-pill${sold ? ' status-sold' : ''}"><span></span>${sold ? 'Sold' : 'Available, one of a kind'}</div>
           <dl class="product-facts">${product.size ? `<div><dt>Size</dt><dd>${escapeHTML(product.size)}</dd></div>` : ''}${product.condition ? `<div><dt>Condition</dt><dd>${escapeHTML(product.condition)}</dd></div>` : ''}${product.style ? `<div><dt>Style</dt><dd><a href="${stylePath(product.style)}">${escapeHTML(product.style)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${product.itemType ? `<div><dt>Item</dt><dd><a href="${itemPath(product.itemType)}">${escapeHTML(product.itemType)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${code ? `<div><dt>Product code</dt><dd class="tabular">${escapeHTML(code)}</dd></div>` : ''}</dl>
           <div class="order-area" id="order-area">${order}</div>
           ${shop ? deliveryList(shop) : ''}
+          ${shop && shop.paymentNote ? `<div class="delivery-block payment-block"><h2>Paying the seller</h2><p>${escapeHTML(shop.paymentNote)}</p></div>` : ''}
         </div>
       </section>
       ${more.length ? `<section class="content-section more-from" aria-labelledby="more-title"><div class="section-heading"><div><h2 id="more-title">MORE FROM <span>${escapeHTML(shop.name)}</span></h2></div><a class="text-link" href="#/shop/${encodeURIComponent(shop.id)}">VISIT THE SHOP <b aria-hidden="true">${arrowIcon()}</b></a></div><div class="product-grid">${more.map(productCard).join('')}</div></section>` : ''}
@@ -242,7 +243,9 @@
       <div class="policy-grid">
         <article class="policy-card"><span>01</span><h2>SHIPPING</h2><p>The seller ships your order. Delivery times are estimates and start after payment; confirm the delivery area and any fee with the seller.</p></article>
         <article class="policy-card"><span>02</span><h2>PAYMENT</h2><p>Payment is collected directly by the seller. Finds does not process payments or provide checkout.</p></article>
-        <article class="policy-card"><span>03</span><h2>YOUR DATA & COMPLAINTS</h2><p>We share your name, phone and address with the seller only to deliver your order. The Finds admin can see order history. For complaints or questions about your data, contact ${escapeHTML(data.policyEmail || '[YOUR CONTACT DETAILS]')}.</p></article>
+        <article class="policy-card"><span>03</span><h2>CANCELLING</h2><p>You can cancel instantly from the tracking page until the seller starts preparing your order. While it’s being prepared you can ask the seller to cancel. Once it has shipped it can’t be cancelled, but you can report a problem.</p></article>
+        <article class="policy-card"><span>04</span><h2>BUYER PROTECTION</h2><p>When the seller marks your order delivered you have 3 days to confirm you received it or report a problem. If you report a problem, Finds steps in and talks to you and the seller. If you do nothing, the order completes automatically.</p></article>
+        <article class="policy-card"><span>05</span><h2>YOUR DATA & COMPLAINTS</h2><p>We share your name, phone and address with the seller only to deliver your order. The Finds admin can see order history. For complaints or questions about your data, contact ${escapeHTML(data.policyEmail || '[YOUR CONTACT DETAILS]')}.</p></article>
       </div>`;
   }
 
@@ -343,6 +346,13 @@
       document.body.classList.remove('home-view');
       setActiveNav('dashboard'); closeMenu();
       await window.FINDS_DASH.render(root, route, id);
+      return;
+    }
+    if (route === 'account') {
+      document.body.classList.remove('home-view');
+      setActiveNav('account'); closeMenu();
+      await window.FINDS_ACCOUNT.render(root, id);
+      window.scrollTo(0, 0);
       return;
     }
     if (!window.FINDS_DATA.loadedAt) {

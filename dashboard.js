@@ -1,107 +1,455 @@
 (() => {
-  const c=window.findsClient, cfg=window.FINDS_CONFIG;
-  const esc=x=>String(x??'').replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
-  const cities=['Cairo','Giza','Alexandria','Dakahlia','Red Sea','Beheira','Fayoum','Gharbia','Ismailia','Menofia','Minya','Qalyubia','New Valley','Suez','Aswan','Assiut','Beni Suef','Port Said','Damietta','Sharkia','South Sinai','Kafr El Sheikh','Matrouh','Luxor','Qena','North Sinai','Sohag'];
-  const statuses=[['available','Available'],['ordered','Ordered'],['in_transit','In transit'],['sold','Sold']];
-  const sampleDelivery=s=>s.delivery_is_sample===true || (s.delivery_is_sample==null && ['velvet-loop','cobalt-club','sunday-elsewhere'].includes(s.id) && s.other_cities_days==='3-5' && Array.isArray(s.delivery_times) && s.delivery_times.length===2 && s.delivery_times.some(d=>d.city==='Alexandria'&&d.days==='1-2') && s.delivery_times.some(d=>d.city==='Cairo'&&d.days==='2-3'));
-  const cityOptions=value=>cities.map(s=>`<option ${s===value?'selected':''}>${esc(s)}</option>`).join('');
-  const statusOptions=value=>statuses.map(([k,v])=>`<option value="${k}" ${k===value?'selected':''}>${v}</option>`).join('');
-  const listOptions=(items,value,allowEmpty=false)=>`${allowEmpty?'<option value="">Choose one</option>':''}${items.map(v=>`<option value="${esc(v)}" ${v===value?'selected':''}>${esc(v)}</option>`).join('')}`;
-  const buyerWhatsApp=phone=>{let p=String(phone||'').replace(/\D/g,'');if(p.startsWith('00'))p=p.slice(2);else if(p.startsWith('0'))p='20'+p.slice(1);return /^[1-9]\d{7,14}$/.test(p)?p:''};
-  const messageFor=(o,shop)=>`Hi, this is ${shop.name} about your Finds order ${o.order_number}`;
-  const orderDetails=(o,shop)=>`${o.order_number}\nShop: ${shop.name}\nPiece: ${o.product_name}\nPrice: EGP ${o.price}\nBuyer: ${o.buyer_name}\nPhone: ${o.phone}\nCity: ${o.city}\nAddress: ${o.address}${o.map_link?'\nMap: '+o.map_link:''}`;
-  async function allRows(query){const out=[];for(let n=0;;n+=1000){const {data,error}=await query.range(n,n+999);if(error)throw error;out.push(...data);if(data.length<1000)return out;}}
-  const rows=(delivery=[])=>delivery.map(d=>`<div class="stage-delivery-row"><label>City / governorate<select name="city">${cityOptions(d.city)}</select></label><label>Days<input name="days" value="${esc(d.days)}" required></label><button type="button" data-remove-row class="danger">Remove</button></div>`).join('');
-  const deliveryMarkup=(delivery=[],other='')=>`<div data-delivery>${rows(delivery)}</div><button type="button" data-add-row class="danger">+ Add city</button><label>Other cities — days<input name="otherCitiesDays" value="${esc(other)}" required pattern="[0-9]+([ ]*-[ ]*[0-9]+)?" title="Required: enter a number or range such as 3-5" placeholder="e.g. 3-5"></label>`;
-  const deliveryValues=form=>[...form.querySelectorAll('.stage-delivery-row')].map(row=>({city:row.querySelector('[name=city]').value,days:row.querySelector('[name=days]').value.trim()})).filter(x=>x.days);
-  const attachRows=form=>{form.addEventListener('click',e=>{if(e.target.closest('[data-add-row]')) form.querySelector('[data-delivery]').insertAdjacentHTML('beforeend',rows([{city:'Cairo',days:''}]));if(e.target.closest('[data-remove-row]'))e.target.closest('.stage-delivery-row').remove()})};
-  let selectedShop='', notice='', orderShopFilter='', orderStatusFilter='', timerId;
-  function ticking(){ clearInterval(timerId); const tick=()=>document.querySelectorAll('[data-wait-since]').forEach(el=>{const seconds=Math.max(0,Math.floor((Date.now()-Date.parse(el.dataset.waitSince))/1000));el.textContent=`${Math.floor(seconds/3600)}h ${Math.floor(seconds%3600/60)}m ${seconds%60}s waiting`;});tick();timerId=setInterval(tick,1000); }
-  const fail=e=>{notice=e?.message || String(e);};
-  const msg=()=>notice?`<p class="message" role="status">${esc(notice)}</p>`:'';
-  async function compressed(file){
-    if(!file.type.startsWith('image/'))throw new Error('Please select an image file.');
-    const image=await createImageBitmap(file), scale=Math.min(1,1600/Math.max(image.width,image.height));
-    const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
-    canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);image.close();
-    let quality=.82,blob;do{blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));quality-=.1}while(blob && blob.size>3*1024*1024 && quality>.3);
-    if(!blob||blob.size>3*1024*1024)throw new Error('Photo could not be compressed below 3 MB.');return blob;
+  const c = window.findsClient, cfg = window.FINDS_CONFIG;
+  const esc = x => String(x ?? '').replace(/[&<>"']/g, a => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
+  const cities = ['Cairo','Giza','Alexandria','Dakahlia','Red Sea','Beheira','Fayoum','Gharbia','Ismailia','Menofia','Minya','Qalyubia','New Valley','Suez','Aswan','Assiut','Beni Suef','Port Said','Damietta','Sharkia','South Sinai','Kafr El Sheikh','Matrouh','Luxor','Qena','North Sinai','Sohag'];
+  const conditions = ['New with tags','Like new','Good','Worn'];
+  const sampleDelivery = s => s.delivery_is_sample === true || (s.delivery_is_sample == null && ['velvet-loop','cobalt-club','sunday-elsewhere'].includes(s.id) && s.other_cities_days === '3-5' && Array.isArray(s.delivery_times) && s.delivery_times.length === 2 && s.delivery_times.some(d => d.city === 'Alexandria' && d.days === '1-2') && s.delivery_times.some(d => d.city === 'Cairo' && d.days === '2-3'));
+  const cityOptions = value => cities.map(s => `<option ${s === value ? 'selected' : ''}>${esc(s)}</option>`).join('');
+  const listOptions = (items, value, allowEmpty = false) => `${allowEmpty ? '<option value="">Choose one</option>' : ''}${items.map(v => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(v)}</option>`).join('')}`;
+  const buyerWhatsApp = phone => { let p = String(phone || '').replace(/\D/g, ''); if (p.startsWith('00')) p = p.slice(2); else if (p.startsWith('0')) p = '20' + p.slice(1); return /^[1-9]\d{7,14}$/.test(p) ? p : ''; };
+  const siteUrl = () => location.origin + location.pathname;
+  const trackLink = o => `${siteUrl()}#/track/${o.order_number}`;
+  const orderDetails = (o, shopName) => `${o.order_number}\nShop: ${shopName}\nPiece: ${o.product_name}\nPrice: EGP ${o.price}\nBuyer: ${o.buyer_name}\nPhone: ${o.phone}\nCity: ${o.city}\nAddress: ${o.address}${o.map_link ? '\nMap: ' + o.map_link : ''}`;
+  const money = n => `EGP ${Number(n || 0).toLocaleString('en-US', {maximumFractionDigits: 2})}`;
+  const when = d => d ? new Date(d).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}) : '—';
+  const hoursSince = d => (Date.now() - Date.parse(d)) / 3600000;
+  const cleanError = e => String(e?.message || e || 'Something went wrong').replace(/^FINDS:/, '');
+  async function allRows(query) { const out = []; for (let n = 0; ; n += 1000) { const {data, error} = await query.range(n, n + 999); if (error) throw error; out.push(...data); if (data.length < 1000) return out; } }
+  const rows = (delivery = []) => delivery.map(d => `<div class="stage-delivery-row"><label>City / governorate<select name="city">${cityOptions(d.city)}</select></label><label>Days<input name="days" value="${esc(d.days)}" required pattern="[0-9]+([ ]*-[ ]*[0-9]+)?" placeholder="1-2"></label><button type="button" data-remove-row class="danger">Remove</button></div>`).join('');
+  const deliveryMarkup = (delivery = [], other = '') => `<div data-delivery>${rows(delivery)}</div><button type="button" data-add-row class="danger">+ Add city</button><label>Other cities — days<input name="otherCitiesDays" value="${esc(other)}" required pattern="[0-9]+([ ]*-[ ]*[0-9]+)?" title="Required: enter a number or range such as 3-5" placeholder="e.g. 3-5"></label>`;
+  const deliveryValues = form => [...form.querySelectorAll('.stage-delivery-row')].map(row => ({city: row.querySelector('[name=city]').value, days: row.querySelector('[name=days]').value.trim()})).filter(x => x.days);
+  const attachRows = form => form.addEventListener('click', e => { if (e.target.closest('[data-add-row]')) form.querySelector('[data-delivery]').insertAdjacentHTML('beforeend', rows([{city: 'Cairo', days: ''}])); if (e.target.closest('[data-remove-row]')) e.target.closest('.stage-delivery-row').remove(); });
+
+  let selectedShop = '', notice = '', noticeError = false, orderFilter = 'active', orderShopFilter = '', productFilter = 'all', productSearch = '', editing = null, timerId;
+  const say = (text, isError = false) => { notice = text; noticeError = isError; };
+  const fail = e => say(cleanError(e), true);
+  const msg = () => notice ? `<p class="message${noticeError ? ' is-error' : ''}" role="status">${esc(notice)}</p>` : '';
+  function ticking() { clearInterval(timerId); const tick = () => document.querySelectorAll('[data-due]').forEach(el => { const ms = Date.parse(el.dataset.due) - Date.now(); el.textContent = ms <= 0 ? 'due now' : `${Math.floor(ms / 3600000)}h ${Math.floor(ms % 3600000 / 60000)}m left`; }); tick(); timerId = setInterval(tick, 30000); }
+
+  async function compressed(file) {
+    if (!file.type.startsWith('image/')) throw new Error('Please select an image file.');
+    const image = await createImageBitmap(file), scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+    const canvas = document.createElement('canvas'); canvas.width = Math.max(1, Math.round(image.width * scale)); canvas.height = Math.max(1, Math.round(image.height * scale));
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height); image.close();
+    let quality = .82, blob; do { blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality)); quality -= .1; } while (blob && blob.size > 3 * 1024 * 1024 && quality > .3);
+    if (!blob || blob.size > 3 * 1024 * 1024) throw new Error('Photo could not be compressed below 3 MB.'); return blob;
   }
-  async function upload(file,shop){
-    const blob=await compressed(file), path=`${shop}/${crypto.randomUUID()}.webp`;
-    const {error}=await c.storage.from('product-photos').upload(path,blob,{contentType:'image/webp',upsert:false});if(error)throw error;
+  async function upload(file, shop) {
+    const blob = await compressed(file), path = `${shop}/${crypto.randomUUID()}.webp`;
+    const {error} = await c.storage.from('product-photos').upload(path, blob, {contentType: 'image/webp', upsert: false}); if (error) throw error;
     return c.storage.from('product-photos').getPublicUrl(path).data.publicUrl;
   }
-  async function render(root,route='dashboard',page=''){
-    root.innerHTML='<section class="stage-dashboard"><p class="loading">Loading…</p></section>';
-    const {data:{session},error:sessionError}=await c.auth.getSession();
-    if(route==='set-password'){
-      root.innerHTML=`<section class="stage-dashboard"><h1>SET YOUR PASSWORD</h1>${msg()}${session?'<form id="password-form"><label>New password<input name="password" type="password" minlength="8" required autocomplete="new-password"></label><button>Save password</button></form>':'<p>This invite has expired or is invalid. Ask the admin for a new link.</p>'}</section>`;
-      const form=root.querySelector('#password-form');if(form)form.onsubmit=async e=>{e.preventDefault();const {error}=await c.auth.updateUser({password:form.password.value});if(error){fail(error);return render(root,'set-password')}notice='Password saved. Your seller dashboard is ready.';window.FINDS_INVITE_RETURN=false;location.hash='#/dashboard';render(root,'dashboard');};return;
+  const storagePath = url => { const m = String(url).match(/\/storage\/v1\/object\/public\/product-photos\/(.+)$/); return m ? decodeURIComponent(m[1]) : null; };
+  async function removePhotos(urls) { const paths = urls.map(storagePath).filter(Boolean); if (paths.length) await c.storage.from('product-photos').remove(paths); }
+
+  const orderLabels = {confirmed: 'New', preparing: 'Preparing', shipped: 'Shipped', delivered: 'Delivered', completed: 'Completed', disputed: 'Problem reported', returned: 'Returned', cancelled: 'Cancelled'};
+  const listingLabels = {draft: 'Draft', pending_review: 'In review', published: 'Live', archived: 'Archived', rejected: 'Needs changes'};
+  const saleLabels = {available: 'Available', ordered: 'Reserved', in_transit: 'Reserved', sold: 'Sold'};
+  const reasonLabels = {buyer_cancelled: 'Buyer cancelled', buyer_unreachable: 'Buyer unreachable', buyer_refused_delivery: 'Buyer refused delivery', item_unavailable: 'Item unavailable', seller_timeout: 'Seller didn’t respond in time', admin: 'Cancelled by Finds', legacy: 'Cancelled (before this update)', other: 'Other'};
+  const activeStatuses = ['confirmed','preparing','shipped','delivered','disputed'];
+
+  // ---------- Sign in, password, access ----------
+  function loginPage(root) {
+    document.querySelector('[data-nav="dashboard"] .waiting-count')?.remove();
+    root.innerHTML = `<section class="stage-dashboard"><h1>SELLER LOGIN</h1>${msg()}<form id="login-form"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button>Sign in</button><button type="button" class="danger" id="forgot-password">Forgot password?</button></form><p>Seller accounts are invite-only. To add your store to Finds, contact us at ${esc(cfg.contactDetails)}.</p><p>Shopping on Finds? <a href="#/account">Go to your buyer account</a>.</p></section>`;
+    const form = root.querySelector('#login-form');
+    form.onsubmit = async e => { e.preventDefault(); const {error} = await c.auth.signInWithPassword({email: form.email.value, password: form.password.value}); if (error) fail(error); else say('Signed in.'); render(root); };
+    root.querySelector('#forgot-password').onclick = async () => {
+      const email = form.email;
+      if (!email.value || !email.validity.valid) { email.setCustomValidity('Enter your seller email to reset your password.'); email.reportValidity(); email.setCustomValidity(''); return; }
+      const {error} = await c.auth.resetPasswordForEmail(email.value.trim(), {redirectTo: siteUrl()});
+      say(error ? 'Unable to send the reset email. Ask the admin for a new link.' : 'If the account exists, a password reset email is on its way.', !!error); render(root);
+    };
+  }
+  function passwordPage(root, session) {
+    root.innerHTML = `<section class="stage-dashboard"><h1>SET YOUR PASSWORD</h1>${msg()}${session ? '<form id="password-form"><label>New password<input name="password" type="password" minlength="8" required autocomplete="new-password"></label><button>Save password</button></form>' : '<p>This link has expired or is invalid. Ask for a new one.</p>'}</section>`;
+    const form = root.querySelector('#password-form');
+    if (form) form.onsubmit = async e => {
+      e.preventDefault();
+      const {error} = await c.auth.updateUser({password: form.password.value});
+      if (error) { fail(error); return passwordPage(root, session); }
+      say('Password saved.'); window.FINDS_INVITE_RETURN = false; location.hash = '#/dashboard';
+    };
+  }
+
+  // ---------- Layout ----------
+  const sellerTabs = [['', 'Overview'], ['orders', 'Orders'], ['products', 'Products'], ['shop', 'Shop'], ['balance', 'Balance']];
+  const adminTabs = [['', 'Overview'], ['review', 'Review'], ['orders', 'Orders'], ['products', 'Products'], ['sellers', 'Sellers'], ['commissions', 'Commissions'], ['activity', 'Activity'], ['settings', 'Settings'], ['system-check', 'System']];
+  function shell(ctx, page, body) {
+    const tabs = ctx.admin ? adminTabs : sellerTabs;
+    const badge = k => { const n = ctx.badges?.[k]; return n ? ` <span class="dash-count">${n}</span>` : ''; };
+    const showShop = ctx.shops.length > 1 && ['', 'orders', 'products', 'shop'].includes(page) && !(ctx.admin && page === 'orders');
+    return `<section class="stage-dashboard">
+      <div class="dash-head"><div><h1>${ctx.admin ? 'ADMIN' : 'SELLER'} DASHBOARD</h1><p class="dash-sub">${esc(ctx.session.user.email)}${!ctx.admin && ctx.shop ? ` · ${esc(ctx.shop.name)}` : ''}</p></div><button id="signout" class="danger" type="button">Sign out</button></div>
+      <nav class="dash-tabs" aria-label="Dashboard sections">${tabs.map(([k, v]) => `<a href="#/dashboard${k ? '/' + k : ''}"${k === page ? ' aria-current="page"' : ''}>${v}${badge(k)}</a>`).join('')}</nav>
+      ${showShop ? `<label class="dash-shop-select">Shop<select id="shop-select">${ctx.shops.map(s => `<option value="${esc(s.id)}" ${s.id === selectedShop ? 'selected' : ''}>${esc(s.name)}${ctx.admin ? ` (${esc(s.status)})` : ''}</option>`).join('')}</select></label>` : ''}
+      ${msg()}${body}</section>`;
+  }
+  function bindShell(root, ctx, page) {
+    root.querySelector('#signout').onclick = async () => { await c.auth.signOut(); selectedShop = ''; say('Signed out.'); location.hash = '#/dashboard'; render(root, 'dashboard', ''); };
+    const chooser = root.querySelector('#shop-select');
+    if (chooser) chooser.onchange = () => { selectedShop = chooser.value; editing = null; say(''); render(root, 'dashboard', page); };
+    notice = '';
+  }
+
+  // ---------- Orders ----------
+  function orderActions(o, ctx) {
+    const mine = !ctx.admin || ctx.shops.find(s => s.id === o.shop_id)?.owner_id === ctx.session.user.id;
+    const canAct = (mine || ctx.admin) && !(o.needs_review && !ctx.admin);
+    const a = [];
+    if (canAct && o.cancel_request_status === 'open') a.push(`<div class="dash-callout"><strong>The buyer asked to cancel</strong>${o.cancel_request_reason ? `: “${esc(o.cancel_request_reason)}”` : ''}<div class="dash-row"><button type="button" data-order-act="approve_cancel">Approve and relist</button><button type="button" class="danger" data-toggle="decline-${o.id}">Decline</button></div><form class="dash-inline" id="decline-${o.id}" hidden data-order-form="decline_cancel"><label>Tell the buyer why<input name="note" required minlength="3" maxlength="500"></label><button>Decline request</button></form></div>`);
+    if (canAct) {
+      if (o.status === 'confirmed') a.push('<button type="button" data-order-act="prepare">Start preparing</button>');
+      if (['confirmed', 'preparing'].includes(o.status) && o.cancel_request_status !== 'open') a.push(`<button type="button" data-toggle="ship-${o.id}">Mark shipped</button>`);
+      if (o.status === 'shipped') a.push('<button type="button" data-order-act="deliver">Mark delivered</button>');
+      if (['confirmed', 'preparing', 'shipped'].includes(o.status)) a.push(`<button type="button" class="danger" data-toggle="cancel-${o.id}">Cancel order</button>`);
     }
-    if(sessionError || !session){document.querySelector('[data-nav="dashboard"] .waiting-count')?.remove();root.innerHTML=`<section class="stage-dashboard"><h1>SELLER LOGIN</h1>${msg()}<form id="login-form"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button>Sign in</button><button type="button" class="danger" id="forgot-password">Forgot password?</button></form><p>Seller accounts are invite-only. To add your store to Finds, contact us at ${esc(cfg.contactDetails)}.</p></section>`;const form=root.querySelector('#login-form');form.onsubmit=async e=>{e.preventDefault();const f=e.currentTarget;const {error}=await c.auth.signInWithPassword({email:f.email.value,password:f.password.value});if(error)fail(error);else notice='Signed in.';render(root)};root.querySelector('#forgot-password').onclick=async()=>{const email=form.email;if(!email.value||!email.validity.valid){email.setCustomValidity('Enter your seller email to reset your password.');email.reportValidity();email.setCustomValidity('');return}const {error}=await c.auth.resetPasswordForEmail(email.value.trim(),{redirectTo:location.origin+location.pathname});notice=error?'Unable to send the reset email. Ask the admin for a new link.':'If the account exists, a password reset email is on its way.';render(root)};return;}
-    const {data:profile,error:profileError}=await c.from('profiles').select('role').eq('id',session.user.id).maybeSingle();
-    if(profileError||!profile){root.innerHTML=`<section class="stage-dashboard"><h1>NO SELLER ACCESS</h1><p>This account has not been assigned a seller role.</p><button id="signout">Sign out</button></section>`;root.querySelector('#signout').onclick=async()=>{await c.auth.signOut();notice='Signed out.';render(root)};return;}
-    const admin=profile.role==='admin';
-    const {data:shops,error:shopError}=await c.from('shops').select('*').order('name');
-    if(shopError){fail(shopError);root.innerHTML=`<section class="stage-dashboard"><h1>DASHBOARD</h1>${msg()}</section>`;return;}
-    if(!shops.some(s=>s.id===selectedShop))selectedShop=shops[0]?.id || '';
-    const shop=shops.find(s=>s.id===selectedShop);
-    if((admin && page==='commissions') || (!admin && page==='balance')) return window.FINDS_STAGE4.render(root,{client:c,admin,shops,shop,notice,refresh:message=>{notice=message;render(root,route,page)}});
-    const {data:products,error:productError}=shop?await c.from('products').select('*').eq('shop_id',shop.id).order('name'):{data:[],error:null};
-    if(productError)fail(productError);
-    const {data:waiting,error:orderError}=shop?await c.from('orders').select('*').eq('shop_id',shop.id).eq('status','received').order('created_at',{ascending:false}):{data:[],error:null};
-    if(orderError)fail(orderError);
-    let allOrders=[],logs=[],events=[],allProducts=[],profiles=[],system=null;
-    if(admin){try{
-      [allOrders,logs,events,allProducts,profiles]=await Promise.all([
-        allRows(c.from('orders').select('*').order('created_at',{ascending:false})),
-        allRows(c.rpc('admin_status_log')),allRows(c.from('finds_order_events').select('*').order('occurred_at')),
-        allRows(c.from('products').select('id,shop_id,status')),allRows(c.from('profiles').select('id,role'))]);
-      const check=await c.rpc('finds_system_check');if(check.error)throw check.error;system=check.data;
-    }catch(err){fail(err)}}
-    if(admin && page==='system-check') {let sender='unknown';try{const r=await c.functions.invoke('invite-seller',{body:{action:'sender-status'}});if(!r.error)sender=r.data?.senderStatus||'unknown'}catch{}const senderLabels={custom_smtp_configured:'Custom SMTP configured (delivery not verified)',hook_configured:'Email hook configured (delivery not verified)',default_restricted:'Supabase default sender (team addresses only)',unknown:'Unknown — check read-only management token and Auth email settings'};root.innerHTML=`<section class="stage-dashboard"><a href="#/dashboard">Back to dashboard</a><h1>SYSTEM CHECK</h1>${msg()}<p>Last keep-alive: ${esc(system?.keepAlive?new Date(system.keepAlive).toLocaleString():'Not recorded')}</p><p>Last expiry run: ${esc(system?.expiryRun?new Date(system.expiryRun).toLocaleString():'Not recorded')} · ${esc(system?.expiryStatus||'unknown')}</p><p>Invite email sender: ${esc(senderLabels[sender]||senderLabels.unknown)}</p><p>A scheduled workflow can be checked in GitHub Actions; a run may be delayed on the free tier.</p></section>`;return;}
-    const effective=o=>{const p=allProducts.find(x=>x.id===o.product_id);return p?.status==='sold'&&['confirmed','in_transit'].includes(o.status)?'sold':o.status};
-    const orderCard=o=>{const st=effective(o), age=(Date.now()-Date.parse(o.updated_at||o.created_at))/3600000, limit=st==='confirmed'?cfg.adminOverdueHours?.ordered:st==='in_transit'?cfg.adminOverdueHours?.inTransit:null;
-      const warning=st==='received'?`<strong class="stage-warning" data-wait-since="${esc(o.created_at)}"></strong>`:limit&&age>limit?`<strong class="stage-warning">Overdue: ${Math.floor(age)}h in ${esc(st==='confirmed'?'ordered':'in transit')}</strong>`:'';
-      const timeline=events.filter(e=>e.order_id===o.id);
-      return `<article data-order-shop="${esc(o.shop_id)}" data-order-status="${esc(st)}"><h3>${esc(o.order_number)} · ${esc((shops.find(s=>s.id===o.shop_id)||{}).name||o.shop_id)} · ${esc(o.product_name)} · EGP ${esc(o.price)}</h3><p>${esc(o.buyer_name)} · ${esc(o.phone)} · ${esc(o.city)}<br>${esc(o.address)}${o.map_link?` · <a href="${esc(o.map_link)}" target="_blank" rel="noopener noreferrer">Map pin</a>`:''}<br>${esc(st)} · ${esc(new Date(o.created_at).toLocaleString())}</p>${warning}<details><summary>Order timeline</summary>${timeline.length?`<ol>${timeline.map(e=>`<li>${esc(new Date(e.occurred_at).toLocaleString())} — ${esc(e.actor)}: ${esc(e.message)}</li>`).join('')}</ol>`:'<p>No recorded events. Earlier history was not reconstructed.</p>'}</details><button type="button" class="danger" data-delete-order="${esc(o.order_number)}">Delete test order</button></article>`;};
-    if(admin && page==='status-log') {root.innerHTML=`<section class="stage-dashboard"><a href="#/dashboard">Back to dashboard</a><h1>STATUS LOG</h1>${msg()}${logs.length?logs.map(l=>`<article><p>${esc(l.product_name)} (${esc(l.product_id)}) · ${esc(l.old_status)} → ${esc(l.new_status)} · ${esc(l.actor)} · ${esc(new Date(l.changed_at).toLocaleString())}</p></article>`).join(''):'<p>No status changes yet.</p>'}</section>`;return;}
-    const nav=document.querySelector('[data-nav="dashboard"]');if(nav){const old=nav.querySelector('.waiting-count');if(old)old.remove();if(!admin&&(waiting||[]).length){const badge=document.createElement('span');badge.className='waiting-count';badge.textContent=` (${waiting.length})`;badge.setAttribute('aria-label',`${waiting.length} orders waiting`);nav.appendChild(badge)}}
-    root.innerHTML=`<section class="stage-dashboard"><h1>${admin?'ADMIN':'SELLER'} DASHBOARD</h1><p>${esc(session.user.email)}</p><button id="signout" class="danger">Sign out</button>${msg()}
-      <nav aria-label="Commission pages"><a href="${admin?'#/dashboard/commissions':'#/dashboard/balance'}">${admin?'Commissions':'Balance'}</a></nav>
-      ${admin?`<nav aria-label="Admin pages"><button type="button" data-scroll="admin-orders">All orders</button><a href="#/dashboard/status-log">Status log</a><a href="#/dashboard/system-check">System check</a></nav>${!/^20[0-9]{8,13}$/.test(String(cfg.findsWhatsApp||''))?'<p class="message">Admin warning: configure the Finds WhatsApp number in config.js.</p>':''}<button type="button" id="test-alert">Send test alert</button><p id="alert-result" role="status"></p>`:''}
-      ${shop?`<div class="stage-panel"><h2>WAITING FOR CONFIRMATION <span>(${(waiting||[]).length})</span></h2>${(waiting||[]).length?(waiting||[]).map(o=>`<article><h3>${esc(o.order_number)} · ${esc(o.product_name)} · EGP ${esc(o.price)}</h3><p>${esc(o.buyer_name)} · ${esc(o.phone)} · ${esc(o.city)}<br>${esc(o.address)}${o.map_link?`<br><a href="${esc(o.map_link)}" target="_blank" rel="noopener noreferrer">Map pin</a>`:''}</p><button type="button" data-decision="confirm" data-number="${esc(o.order_number)}">Confirm</button><button type="button" class="danger" data-decision="decline" data-number="${esc(o.order_number)}">Decline</button>${buyerWhatsApp(o.phone)?`<a class="stage-button" href="https://wa.me/${buyerWhatsApp(o.phone)}?text=${encodeURIComponent(messageFor(o,shop))}" target="_blank" rel="noopener noreferrer">Message buyer on WhatsApp</a>`:''}<button type="button" data-copy-order="${esc(o.order_number)}">Copy order details</button></article>`).join(''):'<p>No orders waiting.</p>'}</div>`:''}
-      ${admin?`<form id="invite-form"><h2>CREATE SELLER</h2><div class="rows"><label>Seller email<input name="email" type="email" required></label><label>Shop name<input name="shopName" required maxlength="120"></label></div>${deliveryMarkup()}<label><input type="checkbox" name="sendEmail" checked> Send invite email</label><button>Create seller and invite</button><p>No email is sent when the box is unchecked; a copyable invite link is still generated.</p></form>`:''}
-      ${admin?`<section class="stage-panel" id="admin-orders"><h2>ALL ORDERS</h2><label>Filter by shop<select id="order-shop-filter"><option value="">All shops</option>${shops.map(x=>`<option value="${esc(x.id)}" ${x.id===orderShopFilter?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label><label>Filter by status<select id="order-status-filter"><option value="">All statuses</option>${[['received','Waiting for seller'],['confirmed','Ordered'],['in_transit','In transit'],['sold','Sold'],['cancelled','Cancelled']].map(([k,v])=>`<option value="${k}" ${k===orderStatusFilter?'selected':''}>${v}</option>`).join('')}</select></label>${allOrders.length?allOrders.map(orderCard).join(''):'<p>No orders yet.</p>'}</section><section class="stage-panel"><h2>SHOP OWNERSHIP</h2>${shops.map(x=>`<p>${esc(x.name)} — ${x.owner_id&&profiles.some(p=>p.id===x.owner_id&&p.role==='seller')?'Seller login attached':'⚠ No seller login attached'}</p>`).join('')}</section>`:''}
-      ${shops.length?`<label>Shop<select id="shop-select">${shops.map(s=>`<option value="${esc(s.id)}" ${s.id===selectedShop?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>`:'<p>No shops assigned yet.</p>'}
-      ${shop?`<form id="shop-form"><h2>SHOP DETAILS & DELIVERY</h2>${sampleDelivery(shop)?'<p class="stage-warning">⚠ Sample delivery estimates — replace with real values.</p>':''}<div class="rows"><label>Shop name<input name="name" required value="${esc(shop.name)}"></label><label>Instagram handle<input name="instagram" value="${esc(shop.instagram==='seller_username'?'':shop.instagram)}"></label></div><label>Description<textarea name="description">${esc(shop.description)}</textarea></label>${deliveryMarkup(shop.delivery_times || [],shop.other_cities_days)}<button>Save shop and delivery</button>${admin&&shop.owner_id&&profiles.some(p=>p.id===shop.owner_id&&p.role==='seller')?'<button type="button" class="danger" id="renew-invite">Generate copyable seller link</button><button type="button" class="danger" id="test-reset">Send test password reset</button><div id="invite-result" role="status"></div>':admin&&shop.owner_id?'<p class="stage-warning">Owner is not a seller account. Review the assignment before inviting a seller.</p>':admin?'<label>Seller email to attach<input id="attach-email" type="email" required placeholder="seller@example.com"></label><button type="button" class="danger" id="attach-seller">Attach seller and generate invite link</button><div id="invite-result" role="status"></div>':''}</form>
-      ${admin?`<div class="stage-panel"><h2>ORDERS FOR ${esc(shop.name)}</h2>${allOrders.filter(o=>o.shop_id===shop.id).length?allOrders.filter(o=>o.shop_id===shop.id).map(orderCard).join(''):'<p>No orders for this shop.</p>'}</div>`:''}
-      <div class="stage-panel"><h2>PRODUCTS</h2><div class="stage-table"><table><thead><tr><th>Name</th><th>Price</th><th>Size</th><th>Status</th><th></th></tr></thead><tbody>${(products||[]).map(p=>`<tr><td>${esc(p.name)}</td><td>EGP ${esc(p.price)}</td><td>${esc(p.size)}</td><td><select data-status="${esc(p.id)}">${statusOptions(p.status)}</select></td><td><button type="button" data-edit="${esc(p.id)}">Edit</button></td></tr>`).join('')}</tbody></table></div><button type="button" id="add-product">Add product</button></div>
-      <form id="product-form" hidden><h2 id="product-title">ADD PRODUCT</h2><input type="hidden" name="id"><div class="rows"><label>Name<input name="name" required></label><label>Price (EGP)<input name="price" type="number" min="0" step="0.01" required></label><label>Size<input name="size" required></label><label>Condition<select name="condition"><option>Like new</option><option>Good</option><option>Worn</option></select></label><label>Style<select name="style">${listOptions(cfg.styles,'',true)}</select></label><label>Item type<select name="item_type" required>${listOptions(cfg.itemTypes,'',true)}</select></label><label>Status<select name="status">${statusOptions('available')}</select></label><label>Primary photo<input name="photo" type="file" accept="image/*"></label><label>Alternate photo<input name="alternate" type="file" accept="image/*"></label></div><button>Save product</button><button type="button" id="cancel-product" class="danger">Cancel</button></form>`:''}</section>`;
-    if(admin){
-      const applyFilters=()=>root.querySelectorAll('#admin-orders article').forEach(a=>{a.hidden=!!((orderShopFilter&&a.dataset.orderShop!==orderShopFilter)||(orderStatusFilter&&a.dataset.orderStatus!==orderStatusFilter))});
-      const fs=root.querySelector('#order-shop-filter'),ft=root.querySelector('#order-status-filter');if(fs&&ft){fs.onchange=()=>{orderShopFilter=fs.value;applyFilters()};ft.onchange=()=>{orderStatusFilter=ft.value;applyFilters()};applyFilters()} ticking();
+    const forms = canAct ? `
+      <form class="dash-inline" id="ship-${o.id}" hidden data-order-form="ship"><div class="rows"><label>Courier <small>optional</small><input name="courier" maxlength="120" placeholder="e.g. Bosta, own delivery"></label><label>Tracking note <small>optional</small><input name="tracking" maxlength="300" placeholder="Tracking number or ETA"></label></div><button>Confirm shipped</button></form>
+      <form class="dash-inline" id="cancel-${o.id}" hidden data-order-form="cancel"><label>Reason<select name="reason" required><option value="">Choose a reason</option><option value="buyer_unreachable">Buyer unreachable</option><option value="buyer_refused_delivery">Buyer refused delivery</option><option value="item_unavailable">Item no longer available</option><option value="other">Other</option></select></label><label>Note for the buyer <small>required for “Other”</small><input name="note" maxlength="300"></label>${o.status === 'shipped' ? '<label class="dash-check"><input type="checkbox" name="relist"> I have the piece back; put it on sale again</label>' : ''}<button class="danger">Cancel this order</button></form>` : '';
+    const adminForm = ctx.admin ? `<details class="dash-admin"><summary>${o.status === 'disputed' ? 'Resolve dispute' : o.needs_review ? 'Review this order' : 'Admin decision'}</summary><form class="dash-inline" data-admin-order><div class="rows"><label>Set status<select name="to">${['confirmed','preparing','shipped','delivered','completed','returned','cancelled'].map(s => `<option value="${s}" ${s === o.status ? 'selected' : ''}>${orderLabels[s]}</option>`).join('')}</select></label><label>Note (required, shown in the timeline)<input name="note" required minlength="3" maxlength="1000"></label></div><label class="dash-check"><input type="checkbox" name="relist"> Put the piece back on sale (for cancelled or returned)</label><button>Save decision</button></form><button type="button" class="danger" data-delete-order>Delete test order</button></details>` : '';
+    return `${a.length ? `<div class="dash-row">${a.join('')}</div>` : ''}${forms}${adminForm}`;
+  }
+  function waMessage(o, shopName) {
+    const base = `Hi ${o.buyer_name}, this is ${shopName} about your Finds order ${o.order_number} (${o.product_name}).`;
+    const tail = {confirmed: ' Thanks for your order! Let’s arrange payment and delivery.', preparing: ' We’re preparing your order.', shipped: ` It’s on its way!${o.courier ? ` Courier: ${o.courier}.` : ''}`, delivered: ` We’ve marked it delivered. Please confirm you received it, or report a problem, here: ${trackLink(o)}`}[o.status] || '';
+    return base + tail;
+  }
+  function orderCard(o, ctx) {
+    const shop = ctx.allShops.find(s => s.id === o.shop_id);
+    const wa = buyerWhatsApp(o.phone);
+    const timeline = (ctx.events || []).filter(e => e.order_id === o.id);
+    const responseDue = o.status === 'confirmed' ? new Date(Date.parse(o.created_at) + (ctx.settings?.expiry_hours || 48) * 3600000).toISOString() : null;
+    const flags = [];
+    if (o.needs_review) flags.push('<strong class="stage-warning">Needs admin review: the order and piece status disagreed before the update. Timers are paused.</strong>');
+    if (o.status === 'preparing' && ctx.settings && hoursSince(o.preparing_at || o.updated_at) > ctx.settings.preparing_overdue_days * 24) flags.push(`<strong class="stage-warning">Preparing for over ${ctx.settings.preparing_overdue_days} days</strong>`);
+    if (ctx.admin && o.cancel_request_status === 'open' && ctx.settings && hoursSince(o.cancel_requested_at) > ctx.settings.cancel_request_escalate_hours) flags.push('<strong class="stage-warning">Cancellation request unanswered: admin can decide</strong>');
+    return `<article class="dash-order" data-order="${o.id}" data-number="${esc(o.order_number)}">
+      <header><div><h3>${esc(o.order_number)} · ${esc(o.product_name)}</h3><p class="dash-meta">${ctx.admin ? `${esc(shop?.name || o.shop_id)} · ` : ''}${money(o.price)} · ordered ${esc(when(o.created_at))}</p></div><span class="order-badge status-${esc(o.status)}">${esc(orderLabels[o.status] || o.status)}</span></header>
+      ${flags.join('')}
+      ${responseDue ? `<p class="dash-note">Start preparing within the response window: <strong data-due="${responseDue}"></strong>. Untouched orders are cancelled automatically.</p>` : ''}
+      ${o.status === 'delivered' && o.protection_ends_at ? `<p class="dash-note">Waiting for the buyer to confirm. Completes automatically ${esc(when(o.protection_ends_at))} if no problem is reported.</p>` : ''}
+      ${o.status === 'disputed' ? `<div class="dash-callout is-danger"><strong>Buyer reported: ${esc((o.dispute_reason || 'other').replace(/_/g, ' '))}</strong>${o.dispute_message ? `<p>“${esc(o.dispute_message)}”</p>` : ''}<p>Finds will mediate. ${ctx.admin ? '' : 'Contact the Finds team if you can help resolve it.'}</p></div>` : ''}
+      ${['cancelled', 'returned'].includes(o.status) ? `<p class="dash-note">${esc(reasonLabels[o.cancel_reason] || o.status)}${o.status_note ? ` — “${esc(o.status_note)}”` : ''}</p>` : ''}
+      ${o.cancel_request_status === 'declined' ? `<p class="dash-note">Cancellation request declined: “${esc(o.cancel_request_answer)}”</p>` : ''}
+      <div class="dash-buyer"><p><strong>${esc(o.buyer_name)}</strong> · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.buyer_id ? ' · <span class="dash-tag">Registered buyer</span>' : ''}<br>${esc(o.city)} · ${esc(o.address)}${o.map_link ? ` · <a href="${esc(o.map_link)}" target="_blank" rel="noopener noreferrer">Map pin</a>` : ''}<br>Delivery estimate: ${esc(o.delivery_days)} days${o.courier ? ` · Courier: ${esc(o.courier)}` : ''}${o.tracking_note ? ` · ${esc(o.tracking_note)}` : ''}</p>
+        <div class="dash-row">${wa ? `<a class="stage-button" href="https://wa.me/${wa}?text=${encodeURIComponent(waMessage(o, shop?.name || 'Finds'))}" target="_blank" rel="noopener noreferrer">WhatsApp buyer</a>` : ''}<button type="button" class="danger" data-copy-order>Copy details</button></div></div>
+      ${orderActions(o, ctx)}
+      <details><summary>Timeline</summary>${timeline.length ? `<ol class="dash-timeline">${timeline.map(e => `<li><span>${esc(when(e.occurred_at))}</span> ${esc(e.actor)}: ${esc(e.message)}</li>`).join('')}</ol>` : '<p>No events recorded.</p>'}</details>
+    </article>`;
+  }
+  function bindOrders(root, ctx, page) {
+    root.querySelectorAll('.dash-order').forEach(card => {
+      const id = Number(card.dataset.order), o = ctx.orders.find(x => x.id === id);
+      const run = async (args, button) => {
+        if (button) button.disabled = true;
+        const {error} = await c.rpc('seller_order_action', {p_order: id, ...args});
+        if (error) fail(error); else say(`Order ${o.order_number} updated.`);
+        render(root, 'dashboard', page);
+      };
+      card.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => { const f = card.querySelector('#' + b.dataset.toggle); f.hidden = !f.hidden; f.querySelector('input,select')?.focus(); });
+      card.querySelectorAll('[data-order-act]').forEach(b => b.onclick = () => {
+        const act = b.dataset.orderAct;
+        if (act === 'deliver' && !confirm('Mark this order delivered? The buyer then has a few days to confirm or report a problem.')) return;
+        run({p_action: act, p_relist: act === 'approve_cancel' ? true : null}, b);
+      });
+      card.querySelectorAll('[data-order-form]').forEach(f => f.onsubmit = e => {
+        e.preventDefault(); const act = f.dataset.orderForm;
+        run({p_action: act, p_note: f.elements.note?.value || null, p_reason: f.elements.reason?.value || null, p_relist: f.elements.relist ? f.elements.relist.checked : null, p_courier: f.elements.courier?.value || null, p_tracking: f.elements.tracking?.value || null}, f.querySelector('button'));
+      });
+      card.querySelector('[data-copy-order]').onclick = async e => { try { await navigator.clipboard.writeText(orderDetails(o, ctx.allShops.find(s => s.id === o.shop_id)?.name || '')); e.target.textContent = 'Copied'; } catch { say('Copy failed. Select and copy the details instead.', true); render(root, 'dashboard', page); } };
+      const af = card.querySelector('[data-admin-order]');
+      if (af) af.onsubmit = async e => { e.preventDefault(); af.querySelector('button').disabled = true; const {error} = await c.rpc('admin_order_action', {p_order: id, p_to: af.elements.to.value, p_note: af.elements.note.value, p_relist: af.elements.relist.checked}); if (error) fail(error); else say(`Order ${o.order_number} saved.`); render(root, 'dashboard', page); };
+      const del = card.querySelector('[data-delete-order]');
+      if (del) del.onclick = async () => { if (!confirm(`Delete test order ${o.order_number}? This cannot be undone.`)) return; del.disabled = true; const {error} = await c.rpc('admin_delete_test_order', {num: o.order_number}); if (error) fail(error); else say(`Test order ${o.order_number} deleted.`); render(root, 'dashboard', page); };
+    });
+    ticking();
+  }
+  function ordersPage(ctx) {
+    const groups = {active: o => activeStatuses.includes(o.status), action: o => o.status === 'confirmed' || o.cancel_request_status === 'open' || o.status === 'disputed' || o.needs_review, completed: o => o.status === 'completed', ended: o => ['cancelled', 'returned'].includes(o.status), all: () => true};
+    const names = {action: 'Needs action', active: 'In progress', completed: 'Completed', ended: 'Cancelled & returned', all: 'All'};
+    const list = ctx.orders.filter(o => (!ctx.admin || !orderShopFilter || o.shop_id === orderShopFilter));
+    const shown = list.filter(groups[orderFilter] || groups.active);
+    return `<div class="dash-filters"><div class="dash-chips" role="group" aria-label="Filter orders">${Object.keys(names).map(k => `<button type="button" class="dash-chip" data-filter="${k}" aria-pressed="${k === orderFilter}">${names[k]} <span>${list.filter(groups[k]).length}</span></button>`).join('')}</div>
+      ${ctx.admin ? `<label>Shop<select id="order-shop-filter"><option value="">All shops</option>${ctx.allShops.map(s => `<option value="${esc(s.id)}" ${s.id === orderShopFilter ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>` : ''}</div>
+      ${shown.length ? shown.map(o => orderCard(o, ctx)).join('') : '<p class="dash-empty">No orders here.</p>'}`;
+  }
+  function bindOrderFilters(root, page) {
+    root.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { orderFilter = b.dataset.filter; render(root, 'dashboard', page); });
+    const fs = root.querySelector('#order-shop-filter'); if (fs) fs.onchange = () => { orderShopFilter = fs.value; render(root, 'dashboard', page); };
+  }
+
+  // ---------- Products ----------
+  const thumb = url => url ? `<img class="dash-thumb" src="${esc(url)}" alt="" loading="lazy">` : '<span class="dash-thumb is-empty"></span>';
+  function productRow(p, ctx) {
+    const acts = [];
+    acts.push(`<button type="button" data-edit="${esc(p.id)}">Edit</button>`);
+    if (p.listing_status === 'pending_review') acts.push(`<button type="button" class="danger" data-product-act="withdraw" data-id="${esc(p.id)}">Withdraw</button>`);
+    if (p.listing_status === 'archived') acts.push(`<button type="button" class="danger" data-product-act="unarchive" data-id="${esc(p.id)}">Restore</button>`);
+    else if (!['ordered', 'in_transit'].includes(p.status)) acts.push(`<button type="button" class="danger" data-product-act="archive" data-id="${esc(p.id)}">Archive</button>`);
+    if (p.status === 'available' && p.listing_status === 'published') acts.push(`<button type="button" class="danger" data-product-act="mark_sold" data-id="${esc(p.id)}">Sold elsewhere</button>`);
+    if (p.status === 'sold' && !ctx.orders.some(o => o.product_id === p.id && o.status === 'completed')) acts.push(`<button type="button" class="danger" data-product-act="mark_available" data-id="${esc(p.id)}">Mark available</button>`);
+    if ((!p.published_at || ctx.admin) && !ctx.orders.some(o => o.product_id === p.id)) acts.push(`<button type="button" class="danger" data-product-act="delete" data-id="${esc(p.id)}">Delete</button>`);
+    return `<tr data-name="${esc(p.name.toLowerCase())}"><td>${thumb(p.photos?.[0] || p.image)}</td><td><strong>${esc(p.name)}</strong>${ctx.admin && ctx.showShopCol ? `<br><small>${esc(ctx.allShops.find(s => s.id === p.shop_id)?.name || '')}</small>` : ''}${p.pending_changes ? '<br><span class="dash-tag">Changes in review</span>' : ''}${p.review_note && ['rejected'].includes(p.listing_status) ? `<br><small class="dash-reject">Finds: ${esc(p.review_note)}</small>` : ''}${p.review_note && p.listing_status === 'published' && !p.pending_changes ? `<br><small class="dash-reject">Last edit not approved: ${esc(p.review_note)}</small>` : ''}</td><td>${money(p.price)}</td><td>${esc(p.size)}</td><td><span class="order-badge listing-${esc(p.listing_status)}">${esc(listingLabels[p.listing_status])}</span></td><td>${esc(saleLabels[p.status] || p.status)}</td><td class="dash-actions">${acts.join('')}</td></tr>`;
+  }
+  function productsPage(ctx) {
+    if (editing) return productEditor(ctx);
+    const filters = {all: () => true, draft: p => p.listing_status === 'draft', review: p => p.listing_status === 'pending_review' || !!p.pending_changes, live: p => p.listing_status === 'published', rejected: p => p.listing_status === 'rejected', archived: p => p.listing_status === 'archived'};
+    const names = {all: 'All', draft: 'Drafts', review: 'In review', live: 'Live', rejected: 'Needs changes', archived: 'Archived'};
+    const list = ctx.products.filter(filters[productFilter] || filters.all);
+    if (!ctx.shop) return '<p class="dash-empty">No shop assigned yet.</p>';
+    return `<div class="dash-filters"><div class="dash-chips" role="group" aria-label="Filter products">${Object.keys(names).map(k => `<button type="button" class="dash-chip" data-pfilter="${k}" aria-pressed="${k === productFilter}">${names[k]} <span>${ctx.products.filter(filters[k]).length}</span></button>`).join('')}</div><label>Search<input id="product-search" type="search" value="${esc(productSearch)}" placeholder="Search pieces"></label></div>
+      <button type="button" id="add-product">Add a piece</button>
+      ${ctx.shop.trust_level === 'new' && !ctx.admin ? '<p class="dash-note">New pieces and edits to live pieces are reviewed by Finds before they go public. Lowering a price and marking a piece sold apply immediately.</p>' : ''}
+      ${list.length ? `<div class="stage-table"><table><thead><tr><th></th><th>Piece</th><th>Price</th><th>Size</th><th>Listing</th><th>Sale</th><th></th></tr></thead><tbody>${list.map(p => productRow(p, ctx)).join('')}</tbody></table></div>` : '<p class="dash-empty">No pieces here yet.</p>'}`;
+  }
+  function productEditor(ctx) {
+    const p = editing.product || {};
+    const live = p.listing_status === 'published';
+    const pend = p.pending_changes || {};
+    const val = k => editing.form?.[k] ?? pend[k] ?? p[k] ?? '';
+    const photos = editing.photos;
+    const autoPublish = ctx.admin || (ctx.shop.trust_level === 'trusted' && ctx.settings?.trusted_publishing_enabled);
+    const submitLabel = live ? (autoPublish ? 'Save changes' : 'Send changes for review') : p.listing_status === 'archived' ? 'Save' : autoPublish ? 'Publish' : 'Submit for review';
+    return `<form id="product-form" class="dash-editor"><a href="#" data-cancel-edit>← Back to products</a><h2>${p.id ? 'EDIT PIECE' : 'ADD A PIECE'}</h2>
+      ${p.listing_status === 'rejected' && p.review_note ? `<p class="stage-warning">Finds asked for changes: ${esc(p.review_note)}</p>` : ''}
+      ${p.pending_changes ? '<p class="dash-note">Your latest changes are waiting for review. The live listing still shows the previous version. Saving again replaces the pending changes.</p>' : ''}
+      <div class="dash-photos" aria-label="Photos">${photos.map((u, i) => `<figure><img src="${esc(u)}" alt="Photo ${i + 1}">${i === 0 ? '<figcaption>Cover</figcaption>' : ''}<div class="dash-photo-tools"><button type="button" class="danger" data-move="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move photo ${i + 1} earlier">←</button><button type="button" class="danger" data-move="${i}" data-dir="1" ${i === photos.length - 1 ? 'disabled' : ''} aria-label="Move photo ${i + 1} later">→</button><button type="button" class="danger" data-remove-photo="${i}" aria-label="Remove photo ${i + 1}">×</button></div></figure>`).join('')}
+        ${photos.length < 6 ? `<label class="dash-photo-add">Add photos<input type="file" id="photo-input" accept="image/*" multiple></label>` : ''}</div>
+      <p class="dash-note">Up to 6 photos. The first is the cover. Photos are compressed before upload.</p><p id="photo-status" role="status"></p>
+      <div class="rows"><label>Name<input name="name" required maxlength="120" value="${esc(val('name'))}"></label><label>Price (EGP)<input name="price" type="number" min="0" step="1" required value="${esc(val('price'))}"></label><label>Size<input name="size" maxlength="40" value="${esc(val('size'))}" placeholder="e.g. M, 38, One size"></label><label>Condition<select name="condition">${listOptions(conditions, val('condition') || 'Good')}</select></label><label>Style<select name="style">${listOptions(cfg.styles, val('style'), true)}</select></label><label>Item type<select name="item_type">${listOptions(cfg.itemTypes, val('item_type'), true)}</select></label></div>
+      <label>Description<textarea name="description" maxlength="2000" rows="4" placeholder="Fabric, fit, measurements, any flaws">${esc(val('description'))}</textarea></label>
+      <div class="dash-row">${live || p.listing_status === 'archived' ? '' : '<button type="button" class="danger" data-save="draft">Save draft</button>'}<button type="button" data-save="submit">${submitLabel}</button><button type="button" class="danger" data-cancel-edit>Cancel</button></div><p id="save-status" role="status"></p></form>`;
+  }
+  function bindProducts(root, ctx, page) {
+    root.querySelectorAll('[data-pfilter]').forEach(b => b.onclick = () => { productFilter = b.dataset.pfilter; render(root, 'dashboard', page); });
+    const search = root.querySelector('#product-search'); if (search) search.oninput = () => { productSearch = search.value; const q = productSearch.trim().toLowerCase(); root.querySelectorAll('tr[data-name]').forEach(r => { r.hidden = !!q && !r.dataset.name.includes(q); }); }; if (search?.value) search.oninput();
+    const add = root.querySelector('#add-product'); if (add) add.onclick = () => { editing = {product: null, photos: [], uploaded: []}; render(root, 'dashboard', page); };
+    root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const p = ctx.products.find(x => x.id === b.dataset.edit); editing = {product: p, photos: [...(p.pending_changes?.photos || p.photos || [])], uploaded: []}; render(root, 'dashboard', page); });
+    root.querySelectorAll('[data-product-act]').forEach(b => b.onclick = async () => {
+      const act = b.dataset.productAct, p = ctx.products.find(x => x.id === b.dataset.id);
+      const ask = {delete: `Delete “${p.name}” permanently?`, archive: `Archive “${p.name}”? It will be hidden from the shop.`, mark_sold: `Mark “${p.name}” as sold outside Finds?`}[act];
+      if (ask && !confirm(ask)) return;
+      b.disabled = true;
+      const {error} = await c.rpc('seller_product_action', {p_id: p.id, p_action: act});
+      if (error) fail(error); else { say(`“${p.name}” updated.`); if (act === 'delete') await removePhotos(p.photos || []); }
+      render(root, 'dashboard', page);
+    });
+    const form = root.querySelector('#product-form');
+    if (!form) return;
+    const keep = () => { editing.form = Object.fromEntries(['name','price','size','condition','style','item_type','description'].map(k => [k, form.elements[k].value])); };
+    form.querySelectorAll('[data-cancel-edit]').forEach(b => b.onclick = async e => { e.preventDefault(); await removePhotos(editing.uploaded); editing = null; render(root, 'dashboard', page); });
+    form.querySelectorAll('[data-move]').forEach(b => b.onclick = () => { keep(); const i = Number(b.dataset.move), j = i + Number(b.dataset.dir); [editing.photos[i], editing.photos[j]] = [editing.photos[j], editing.photos[i]]; render(root, 'dashboard', page); });
+    form.querySelectorAll('[data-remove-photo]').forEach(b => b.onclick = () => { keep(); editing.photos.splice(Number(b.dataset.removePhoto), 1); render(root, 'dashboard', page); });
+    const input = form.querySelector('#photo-input');
+    if (input) input.onchange = async () => {
+      keep(); const status = form.querySelector('#photo-status'); const files = [...input.files].slice(0, 6 - editing.photos.length);
+      try {
+        for (const [i, file] of files.entries()) { status.textContent = `Uploading photo ${i + 1} of ${files.length}…`; const url = await upload(file, ctx.shop.id); editing.photos.push(url); editing.uploaded.push(url); }
+      } catch (err) { fail(err); }
+      render(root, 'dashboard', page);
+    };
+    form.querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
+      if (!form.reportValidity()) return;
+      keep(); b.disabled = true; form.querySelector('#save-status').textContent = 'Saving…';
+      const p = editing.product || {};
+      const before = [...(p.photos || []), ...(p.pending_changes?.photos || [])];
+      const {data: id, error} = await c.rpc('seller_save_product', {p: {id: p.id || null, shop_id: ctx.shop.id, ...editing.form, price: Number(editing.form.price), photos: editing.photos, submit: b.dataset.save === 'submit'}});
+      if (error) { b.disabled = false; form.querySelector('#save-status').textContent = cleanError(error); form.querySelector('#save-status').className = 'is-error'; return; }
+      const {data: saved} = await c.from('products').select('photos,pending_changes').eq('id', id).maybeSingle();
+      const still = new Set([...(saved?.photos || []), ...(saved?.pending_changes?.photos || [])]);
+      await removePhotos([...new Set([...before, ...editing.uploaded])].filter(u => !still.has(u)));
+      say(b.dataset.save === 'draft' ? 'Draft saved.' : 'Piece saved.'); editing = null; render(root, 'dashboard', page);
+    });
+  }
+
+  // ---------- Shop ----------
+  function shopPage(ctx) {
+    const shop = ctx.shop;
+    if (!shop) return '<p class="dash-empty">No shop assigned yet.</p>';
+    const owner = ctx.accounts?.find(a => a.id === shop.owner_id);
+    return `${ctx.admin ? `<form id="shop-admin" class="stage-panel"><h2>LISTING & TRUST</h2><div class="rows"><label>Status<select name="status">${['draft','live','suspended'].map(s => `<option value="${s}" ${s === shop.status ? 'selected' : ''}>${{draft: 'Draft (hidden)', live: 'Live', suspended: 'Suspended (hidden)'}[s]}</option>`).join('')}</select></label><label>Trust level<select name="trust">${['new','trusted'].map(s => `<option value="${s}" ${s === shop.trust_level ? 'selected' : ''}>${s === 'new' ? 'New (every piece reviewed)' : 'Trusted (publishes directly when enabled)'}</option>`).join('')}</select></label><label>Sort order<input name="sort" type="number" step="1" value="${esc(shop.sort_order)}"></label></div><p class="dash-note">Going live for the first time starts the commission clock (${esc(shop.commission_free_days)} days free). ${shop.commission_live_at ? `Commission start: ${esc(when(shop.commission_live_at))}.` : 'Commission start: not set.'}${ctx.settings?.trusted_publishing_enabled ? '' : ' Trusted publishing is switched off in Settings, so every shop is reviewed.'}</p><button>Save listing settings</button></form>` : `<p class="dash-note">Shop status: <strong>${esc({draft: 'Draft — not visible yet. Finds will publish it when you’re ready.', live: 'Live', suspended: 'Suspended — hidden from buyers. Contact Finds.'}[shop.status])}</strong></p>`}
+      <form id="shop-form"><h2>SHOP DETAILS & DELIVERY</h2>${sampleDelivery(shop) ? '<p class="stage-warning">⚠ Sample delivery estimates — replace with real values.</p>' : ''}<div class="rows"><label>Shop name<input name="name" required maxlength="120" value="${esc(shop.name)}"></label><label>Instagram handle<input name="instagram" maxlength="31" pattern="@?[A-Za-z0-9._]{0,30}" value="${esc(shop.instagram === 'seller_username' ? '' : shop.instagram)}"></label></div><label>Description<textarea name="description" maxlength="1000">${esc(shop.description)}</textarea></label><label>How buyers pay you<input name="payment_note" maxlength="300" value="${esc(shop.payment_note)}" placeholder="e.g. Cash on delivery or InstaPay before shipping"></label><p class="dash-note">Shown on your pieces, at checkout and on the order confirmation.</p>${deliveryMarkup(shop.delivery_times || [], shop.other_cities_days)}<button>Save shop and delivery</button></form>
+      ${ctx.admin ? `<div class="stage-panel"><h2>SELLER LOGIN</h2>${shop.owner_id ? `<p>${owner ? `${esc(owner.email)} · last sign-in ${esc(when(owner.last_sign_in_at))}` : 'Attached'}</p>${owner?.role === 'seller' ? '<button type="button" class="danger" id="renew-invite">Generate copyable seller link</button><button type="button" class="danger" id="test-reset">Send password reset email</button>' : '<p class="stage-warning">Owner is not a seller account. Review the assignment before inviting a seller.</p>'}` : '<label>Seller email to attach<input id="attach-email" type="email" required placeholder="seller@example.com"></label><button type="button" class="danger" id="attach-seller">Attach seller and generate invite link</button>'}<div id="invite-result" role="status"></div></div>` : ''}`;
+  }
+  function bindShop(root, ctx, page) {
+    const shop = ctx.shop; if (!shop) return;
+    const af = root.querySelector('#shop-admin');
+    if (af) af.onsubmit = async e => { e.preventDefault(); const {error} = await c.rpc('admin_save_shop', {p_shop: shop.id, p_status: af.elements.status.value, p_trust: af.elements.trust.value, p_sort: Number(af.elements.sort.value)}); if (error) fail(error); else say('Listing settings saved.'); render(root, 'dashboard', page); };
+    const sf = root.querySelector('#shop-form');
+    attachRows(sf);
+    sf.onsubmit = async e => { e.preventDefault(); const f = e.currentTarget; const {error} = await c.rpc('seller_save_shop', {p_shop: shop.id, p: {name: f.elements.namedItem('name').value, description: f.description.value, instagram: f.instagram.value.trim(), payment_note: f.payment_note.value, delivery_times: deliveryValues(f), other_cities_days: f.otherCitiesDays.value}}); if (error) fail(error); else say('Shop details saved.'); render(root, 'dashboard', page); };
+    const out = root.querySelector('#invite-result');
+    const showLink = (text, link) => { out.innerHTML = `<p>${esc(text)}</p><label>Link<input readonly value="${esc(link)}"></label><button type="button">Copy link</button>`; out.querySelector('button').onclick = async () => { await navigator.clipboard.writeText(link); out.querySelector('button').textContent = 'Copied'; }; };
+    const invoke = async (button, body) => { button.disabled = true; try { const {data, error} = await c.functions.invoke('invite-seller', {body}); if (error || data?.error) throw error || new Error(data.error); return data; } finally { button.disabled = false; } };
+    const renew = root.querySelector('#renew-invite'); if (renew) renew.onclick = async () => { try { const d = await invoke(renew, {action: 'regenerate', shopId: shop.id}); showLink('Copy this sign-in link and send it to the seller privately.', d.inviteLink); } catch { out.textContent = 'Could not generate a link. Try again.'; } };
+    const reset = root.querySelector('#test-reset'); if (reset) reset.onclick = async () => { if (!confirm('Send a password-reset email to this seller?')) return; try { await invoke(reset, {action: 'test-reset', shopId: shop.id}); out.textContent = 'Reset request accepted by the email service; delivery is not guaranteed.'; } catch (err) { out.textContent = cleanError(err); } };
+    const attach = root.querySelector('#attach-seller'); if (attach) attach.onclick = async () => { const email = root.querySelector('#attach-email'); if (!email.value || !email.validity.valid) { email.reportValidity(); return; } try { const d = await invoke(attach, {action: 'attach-orphan', shopId: shop.id, email: email.value.trim()}); showLink('Seller attached. No email was sent. Copy this link now.', d.inviteLink); } catch (err) { out.textContent = cleanError(err); } };
+  }
+
+  // ---------- Admin pages ----------
+  function sellersPage(ctx) {
+    const count = (id, f) => ctx.allProducts.filter(p => p.shop_id === id && f(p)).length;
+    return `<form id="invite-form"><h2>INVITE A SELLER</h2><p class="dash-note">Creates the seller login and a draft shop. The shop stays hidden until you set it live on its Shop page.</p><div class="rows"><label>Seller email<input name="email" type="email" required></label><label>Shop name<input name="shopName" required maxlength="120"></label></div>${deliveryMarkup()}<label class="dash-check"><input type="checkbox" name="sendEmail" checked> Send invite email</label><button>Create seller and invite</button><p class="dash-note">If the box is unchecked, no email is sent and you get a copyable invite link instead.</p></form>
+      <div class="stage-panel"><h2>SHOPS</h2><div class="stage-table"><table><thead><tr><th>Shop</th><th>Status</th><th>Seller</th><th>Live pieces</th><th>In review</th><th>Commission start</th><th></th></tr></thead><tbody>${ctx.allShops.map(s => { const owner = ctx.accounts.find(a => a.id === s.owner_id); return `<tr><td><strong>${esc(s.name)}</strong><br><small>${esc(s.trust_level)}</small></td><td><span class="order-badge shop-${esc(s.status)}">${esc(s.status)}</span></td><td>${owner ? esc(owner.email) : '<span class="dash-reject">No login attached</span>'}</td><td>${count(s.id, p => p.listing_status === 'published')}</td><td>${count(s.id, p => p.listing_status === 'pending_review' || p.pending_changes)}</td><td>${s.commission_live_at ? esc(when(s.commission_live_at)) : s.status === 'live' ? '<span class="dash-reject">Not set</span>' : '—'}</td><td><button type="button" data-manage="${esc(s.id)}">Manage</button></td></tr>`; }).join('')}</tbody></table></div></div>
+      <div class="stage-panel"><h2>ACCOUNTS</h2><p class="dash-note">${ctx.accounts.filter(a => a.role === 'buyer').length} buyer accounts · ${ctx.accounts.filter(a => a.role === 'seller').length} sellers · ${ctx.accounts.filter(a => a.role === 'admin').length} admins</p><details><summary>Show sellers and admins</summary><ul>${ctx.accounts.filter(a => a.role !== 'buyer').map(a => `<li>${esc(a.email)} — ${esc(a.role)} · last sign-in ${esc(when(a.last_sign_in_at))}</li>`).join('')}</ul></details></div>`;
+  }
+  function bindSellers(root, ctx, page) {
+    root.querySelectorAll('[data-manage]').forEach(b => b.onclick = () => { selectedShop = b.dataset.manage; location.hash = '#/dashboard/shop'; });
+    const invite = root.querySelector('#invite-form'); if (!invite) return;
+    attachRows(invite);
+    invite.onsubmit = async e => {
+      e.preventDefault(); const f = e.currentTarget; const sendEmail = f.sendEmail.checked;
+      if (sendEmail && !confirm(`Send a seller invitation to ${f.email.value}?`)) return;
+      const button = f.querySelector('button:not([type])'); button.disabled = true;
+      try {
+        const {data, error} = await c.functions.invoke('invite-seller', {body: {email: f.email.value, shopName: f.shopName.value, deliveryTimes: deliveryValues(f), otherCitiesDays: f.otherCitiesDays.value, sendEmail}});
+        if (error) throw error; if (data.error) throw new Error(data.error);
+        say(data.emailSent ? 'Invite email sent. The new shop is a draft until you set it live.' : ('Email not sent' + (data.emailError ? `: ${data.emailError}` : '.') + '\nCopy this invite link: ' + data.inviteLink));
+      } catch (err) { fail(err); }
+      render(root, 'dashboard', page);
+    };
+  }
+  const fieldNames = {name: 'Name', description: 'Description', size: 'Size', condition: 'Condition', style: 'Style', item_type: 'Item type', photos: 'Photos', price: 'Price'};
+  function reviewPage(ctx) {
+    const queue = ctx.allProducts.filter(p => p.listing_status === 'pending_review' || p.pending_changes).sort((a, b) => Date.parse(a.submitted_at || a.created_at) - Date.parse(b.submitted_at || b.created_at));
+    const shopName = id => ctx.allShops.find(s => s.id === id)?.name || id;
+    const photoStrip = list => `<div class="dash-review-photos">${(list || []).map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join('') || '<em>No photos</em>'}</div>`;
+    const diff = p => Object.keys(p.pending_changes).filter(k => JSON.stringify(p.pending_changes[k]) !== JSON.stringify(p[k])).map(k => `<tr><th>${fieldNames[k] || k}</th><td>${k === 'photos' ? photoStrip(p[k]) : esc(p[k])}</td><td>${k === 'photos' ? photoStrip(p.pending_changes[k]) : esc(p.pending_changes[k])}</td></tr>`).join('');
+    return queue.length ? queue.map(p => `<article class="dash-review" data-review="${esc(p.id)}"><header><div><h3>${esc(p.name)}</h3><p class="dash-meta">${esc(shopName(p.shop_id))} · ${p.pending_changes ? 'Edit to a live piece' : 'New piece'} · sent ${esc(when(p.submitted_at || p.created_at))}</p></div><span class="order-badge">${p.pending_changes ? 'Edit' : 'New'}</span></header>
+      ${p.pending_changes ? `<div class="stage-table"><table><thead><tr><th></th><th>Live now</th><th>Proposed</th></tr></thead><tbody>${diff(p) || '<tr><td colspan="3">No visible differences.</td></tr>'}</tbody></table></div>` : `${photoStrip(p.photos)}<p><strong>${money(p.price)}</strong> · Size ${esc(p.size || '—')} · ${esc(p.condition)} · ${esc(p.style || 'No style')} · ${esc(p.item_type || 'No type')}</p>${p.description ? `<p>${esc(p.description)}</p>` : '<p class="dash-note">No description.</p>'}`}
+      <form class="dash-inline" data-review-form><label>Note to the seller <small>required to reject</small><input name="note" maxlength="500"></label><div class="dash-row"><button type="button" data-decision="approve">Approve${p.pending_changes ? ' changes' : ' and publish'}</button><button type="button" class="danger" data-decision="reject">Reject</button></div></form></article>`).join('') : '<p class="dash-empty">Nothing is waiting for review.</p>';
+  }
+  function bindReview(root, page) {
+    root.querySelectorAll('[data-review]').forEach(card => card.querySelectorAll('[data-decision]').forEach(b => b.onclick = async () => {
+      const note = card.querySelector('[name=note]');
+      if (b.dataset.decision === 'reject' && note.value.trim().length < 3) { note.setCustomValidity('Tell the seller what to fix.'); note.reportValidity(); note.setCustomValidity(''); return; }
+      b.disabled = true;
+      const {error} = await c.rpc('admin_review_product', {p_id: card.dataset.review, p_decision: b.dataset.decision, p_note: note.value});
+      if (error) fail(error); else say(b.dataset.decision === 'approve' ? 'Approved.' : 'Sent back to the seller.');
+      render(root, 'dashboard', page);
+    }));
+  }
+  function activityPage(ctx) {
+    const shopName = id => ctx.allShops.find(s => s.id === id)?.name || '';
+    const items = [
+      ...ctx.activity.map(a => ({at: a.occurred_at, kind: a.kind, text: `${shopName(a.shop_id) ? shopName(a.shop_id) + ': ' : ''}${a.message}`, who: ctx.accounts.find(x => x.id === a.actor_id)?.email || (a.actor_id ? 'User' : 'System')})),
+      ...ctx.events.map(e => ({at: e.occurred_at, kind: 'order', text: `${ctx.orders.find(o => o.id === e.order_id)?.order_number || 'Order'}: ${e.message}`, who: e.actor})),
+      ...ctx.logs.map(l => ({at: l.changed_at, kind: 'stock', text: `${l.product_name}: ${saleLabels[l.old_status] || l.old_status} → ${saleLabels[l.new_status] || l.new_status}`, who: l.actor}))
+    ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 300);
+    return items.length ? `<ol class="dash-feed">${items.map(i => `<li><span class="dash-feed-time">${esc(when(i.at))}</span><span class="dash-tag">${esc(i.kind)}</span> ${esc(i.text)} <small>— ${esc(i.who)}</small></li>`).join('')}</ol><p class="dash-note">Latest 300 events.</p>` : '<p class="dash-empty">No activity yet.</p>';
+  }
+  function settingsPage(ctx) {
+    const s = ctx.settings || {};
+    const num = (k, label, hint, min, max) => `<label>${label}<input name="${k}" type="number" min="${min}" max="${max}" step="1" required value="${esc(s[k])}"><small>${hint}</small></label>`;
+    return `<form id="settings-form"><h2>ORDERS & PUBLISHING</h2><div class="rows">
+      ${num('expiry_hours', 'Seller response window (hours)', 'Untouched new orders are cancelled after this.', 1, 720)}
+      ${num('protection_days', 'Buyer protection (days)', 'After delivery, before the order completes on its own.', 1, 30)}
+      ${num('presumed_delivery_buffer_days', 'Presumed delivery buffer (days)', 'Added to the delivery estimate for shipped orders.', 0, 30)}
+      ${num('preparing_overdue_days', 'Preparing overdue flag (days)', 'Flags slow orders for you; no auto-cancel.', 1, 60)}
+      ${num('cancel_request_escalate_hours', 'Cancellation request escalation (hours)', 'After this, unanswered requests are flagged for you.', 1, 720)}
+      ${num('max_active_orders_per_phone', 'Open orders per phone', 'Limits how many pieces one phone can reserve at once.', 1, 20)}
+      </div><label class="dash-check"><input type="checkbox" name="trusted_publishing_enabled" ${s.trusted_publishing_enabled ? 'checked' : ''}> Let trusted shops publish without review</label><button>Save settings</button></form>`;
+  }
+  function bindSettings(root, page) {
+    const f = root.querySelector('#settings-form'); if (!f) return;
+    f.onsubmit = async e => { e.preventDefault(); const p = {}; ['expiry_hours','protection_days','presumed_delivery_buffer_days','preparing_overdue_days','cancel_request_escalate_hours','max_active_orders_per_phone'].forEach(k => { p[k] = Number(f.elements[k].value); }); p.trusted_publishing_enabled = f.elements.trusted_publishing_enabled.checked; const {error} = await c.rpc('admin_save_settings', {p}); if (error) fail(error); else say('Settings saved.'); render(root, 'dashboard', page); };
+  }
+  async function systemPage(ctx) {
+    let system = null, sender = 'unknown';
+    try { const r = await c.rpc('finds_system_check'); if (r.error) throw r.error; system = r.data; } catch (err) { fail(err); }
+    try { const r = await c.functions.invoke('invite-seller', {body: {action: 'sender-status'}}); if (!r.error) sender = r.data?.senderStatus || 'unknown'; } catch {}
+    const senderLabels = {custom_smtp_configured: 'Custom SMTP configured (delivery not verified)', hook_configured: 'Email hook configured (delivery not verified)', default_restricted: 'Supabase default sender (team addresses only)', unknown: 'Unknown — check read-only management token and Auth email settings'};
+    return `<div class="stage-panel"><p>Last keep-alive: ${esc(system?.keepAlive ? new Date(system.keepAlive).toLocaleString() : 'Not recorded')}</p><p>Last order timer run: ${esc(system?.expiryRun ? new Date(system.expiryRun).toLocaleString() : 'Not recorded')} · ${esc(system?.expiryStatus || 'unknown')}</p><p>Invite and account email sender: ${esc(senderLabels[sender] || senderLabels.unknown)}</p><p>A scheduled workflow can be checked in GitHub Actions; a run may be delayed on the free tier.</p>${!/^20[0-9]{8,13}$/.test(String(cfg.findsWhatsApp || '')) ? '<p class="stage-warning">Configure the Finds WhatsApp number in config.js.</p>' : ''}<button type="button" id="test-alert">Send test Telegram alert</button><p id="alert-result" role="status"></p></div>`;
+  }
+  function bindSystem(root) {
+    const alertButton = root.querySelector('#test-alert');
+    if (alertButton) alertButton.onclick = async () => { alertButton.disabled = true; const out = root.querySelector('#alert-result'); try { const {data, error} = await c.functions.invoke('orders', {body: {action: 'test-alert'}}); if (error) throw error; out.textContent = data.sent ? 'Test alert sent.' : (data.reason || 'Alert failed. Check the server configuration.'); } catch { out.textContent = 'Test alert failed. Check the server configuration.'; } finally { alertButton.disabled = false; } };
+  }
+  function overviewPage(ctx) {
+    const o = ctx.orders, stat = (n, label, href) => `<a class="dash-stat" href="${href}"><strong>${n}</strong><span>${label}</span></a>`;
+    if (ctx.admin) {
+      const review = ctx.allProducts.filter(p => p.listing_status === 'pending_review' || p.pending_changes).length;
+      const liveNoStart = ctx.allShops.filter(s => s.status === 'live' && !s.commission_live_at);
+      const escalated = o.filter(x => x.cancel_request_status === 'open' && hoursSince(x.cancel_requested_at) > (ctx.settings?.cancel_request_escalate_hours || 24));
+      const attention = o.filter(x => x.status === 'disputed' || x.needs_review || escalated.includes(x));
+      return `<div class="dash-stats">${stat(review, 'pieces waiting for review', '#/dashboard/review')}${stat(o.filter(x => x.status === 'disputed').length, 'open disputes', '#/dashboard/orders')}${stat(o.filter(x => activeStatuses.includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(o.filter(x => x.status === 'completed').length, 'completed orders', '#/dashboard/orders')}${stat(ctx.allShops.filter(s => s.status === 'live').length, 'live shops', '#/dashboard/sellers')}</div>
+        ${liveNoStart.length ? `<p class="stage-warning">Live shops without a commission start date: ${liveNoStart.map(s => esc(s.name)).join(', ')}. Set it on the Commissions page.</p>` : ''}
+        <h2>NEEDS YOUR ATTENTION</h2>${attention.length ? attention.map(x => orderCard(x, ctx)).join('') : '<p class="dash-empty">Nothing needs you right now.</p>'}`;
     }
-    root.querySelector('#signout').onclick=async()=>{await c.auth.signOut();selectedShop='';notice='Signed out.';render(root)};
-    root.querySelectorAll('[data-scroll]').forEach(b=>b.onclick=()=>root.querySelector('#'+b.dataset.scroll)?.scrollIntoView({behavior:'smooth'}));
-    root.querySelectorAll('[data-copy-order]').forEach(b=>b.onclick=async()=>{const order=(waiting||[]).find(o=>o.order_number===b.dataset.copyOrder);try{await navigator.clipboard.writeText(orderDetails(order,shop));b.textContent='Copied'}catch{notice='Copy failed. Please select and copy the order details.';render(root)}});
-    root.querySelectorAll('[data-delete-order]').forEach(b=>b.onclick=async()=>{const n=b.dataset.deleteOrder;if(!confirm(`Delete test order ${n}? This cannot be undone.`))return;b.disabled=true;const {error}=await c.rpc('admin_delete_test_order',{num:n});notice=error?error.message:`Test order ${n} deleted.`;render(root)});
-    const alertButton=root.querySelector('#test-alert');if(alertButton)alertButton.onclick=async()=>{alertButton.disabled=true;const out=root.querySelector('#alert-result');try{const {data,error}=await c.functions.invoke('orders',{body:{action:'test-alert'}});if(error)throw error;out.textContent=data.sent?'Test alert sent.':(data.reason||'Alert failed. Check the server configuration.')}catch{out.textContent='Test alert failed. Check the server configuration.'}finally{alertButton.disabled=false}};
-    const reset=root.querySelector('#test-reset');if(reset)reset.onclick=async()=>{if(!confirm('Send a password-reset email to the seller attached to this shop?'))return;reset.disabled=true;const out=root.querySelector('#invite-result');try{const {data,error}=await c.functions.invoke('invite-seller',{body:{action:'test-reset',shopId:shop.id}});if(error||data.error)throw error||new Error(data.error);out.textContent='Reset request accepted by the email service; delivery is not guaranteed.'}catch(err){out.textContent=err.message||'Could not send reset email.'}finally{reset.disabled=false}};
-    const attach=root.querySelector('#attach-seller');if(attach)attach.onclick=async()=>{const email=root.querySelector('#attach-email');if(!email.value||!email.validity.valid){email.reportValidity();return}attach.disabled=true;const out=root.querySelector('#invite-result');try{const {data,error}=await c.functions.invoke('invite-seller',{body:{action:'attach-orphan',shopId:shop.id,email:email.value.trim()}});if(error||data.error)throw error||new Error(data.error);out.innerHTML=`<p>Seller attached. No email was sent. Copy this link now.</p><label>Invite link<input readonly value="${esc(data.inviteLink)}"></label><button type="button">Copy link</button>`;out.querySelector('button').onclick=async()=>{await navigator.clipboard.writeText(data.inviteLink);out.querySelector('button').textContent='Copied'}}catch(err){out.textContent=err.message||'Could not attach seller.'}finally{attach.disabled=false}};
-    const renew=root.querySelector('#renew-invite');if(renew)renew.onclick=async()=>{renew.disabled=true;const out=root.querySelector('#invite-result');try{const {data,error}=await c.functions.invoke('invite-seller',{body:{action:'regenerate',shopId:shop.id}});if(error||data.error)throw error||new Error(data.error);out.innerHTML=`<label>Copyable seller link<input readonly value="${esc(data.inviteLink)}"></label><button type="button">Copy link</button>`;out.querySelector('button').onclick=async()=>{await navigator.clipboard.writeText(data.inviteLink);out.querySelector('button').textContent='Copied'}}catch(err){out.textContent='Could not generate a link. Try again.'}finally{renew.disabled=false}};
-    root.querySelectorAll('[data-decision]').forEach(button=>button.onclick=async()=>{button.disabled=true;const {error}=await c.rpc('seller_order_decision',{num:button.dataset.number,decision:button.dataset.decision});notice=error?error.message:`Order ${button.dataset.number} ${button.dataset.decision==='confirm'?'confirmed':'declined'}.`;render(root)});
-    const chooser=root.querySelector('#shop-select');if(chooser)chooser.onchange=()=>{selectedShop=chooser.value;notice='';render(root)};
-    const invite=root.querySelector('#invite-form');if(invite){attachRows(invite);invite.onsubmit=async e=>{e.preventDefault();const f=e.currentTarget;const sendEmail=f.sendEmail.checked;if(sendEmail&&!confirm(`Send a seller invitation to ${f.email.value}?`))return;const button=f.querySelector('button[type=submit]')||f.querySelector('button:not([type])');if(button)button.disabled=true;try{const {data,error}=await c.functions.invoke('invite-seller',{body:{email:f.email.value,shopName:f.shopName.value,deliveryTimes:deliveryValues(f),otherCitiesDays:f.otherCitiesDays.value,sendEmail}});if(error)throw error;if(data.error)throw new Error(data.error);notice=data.emailSent?'Invite email sent.':('Email not sent'+(data.emailError?`: ${data.emailError}`:'.')+'\nCopy this invite link: '+data.inviteLink);selectedShop='';}catch(err){fail(err)}render(root)};}
-    const sf=root.querySelector('#shop-form');if(sf){attachRows(sf);sf.onsubmit=async e=>{e.preventDefault();const f=e.currentTarget;const {error}=await c.from('shops').update({name:f.elements.namedItem('name').value.trim(),description:f.description.value,instagram:f.instagram.value.trim(),delivery_times:deliveryValues(f),other_cities_days:f.otherCitiesDays.value,delivery_is_sample:JSON.stringify(deliveryValues(f))===JSON.stringify(shop.delivery_times||[]) && f.otherCitiesDays.value===shop.other_cities_days ? shop.delivery_is_sample : false}).eq('id',shop.id);notice=error?error.message:'Shop details saved.';render(root)}}
-    root.querySelectorAll('[data-status]').forEach(el=>el.onchange=async()=>{const {error}=await c.from('products').update({status:el.value}).eq('id',el.dataset.status);notice=error?error.message:'Status saved and logged.';render(root)});
-    const pf=root.querySelector('#product-form');if(pf){
-      const choose=(select,value,allowed)=>{select.querySelector('[data-legacy]')?.remove();if(value&&!allowed.includes(value)){const option=document.createElement('option');option.value=value;option.textContent=`${value} (existing)`;option.dataset.legacy='true';select.appendChild(option)}select.value=value||''};
-      const fill=p=>{pf.hidden=false;pf.elements.namedItem('id').value=p?.id||'';pf.elements.namedItem('name').value=p?.name||'';pf.price.value=p?.price??'';pf.size.value=p?.size||'';pf.condition.value=p?.condition||'Good';choose(pf.elements.namedItem('style'),p?.style||'',cfg.styles);choose(pf.item_type,p?.item_type||'',cfg.itemTypes);pf.status.value=p?.status||'available';pf.photo.value='';pf.alternate.value='';root.querySelector('#product-title').textContent=p?'EDIT PRODUCT':'ADD PRODUCT';pf.scrollIntoView({behavior:'smooth'})};
-      root.querySelector('#add-product').onclick=()=>fill(null);root.querySelector('#cancel-product').onclick=()=>{pf.hidden=true};root.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>fill(products.find(p=>p.id===b.dataset.edit)));
-      pf.onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,button=f.querySelector('button');button.disabled=true;try{const existing=products.find(p=>p.id===f.elements.namedItem('id').value);const payload={shop_id:shop.id,name:f.elements.namedItem('name').value.trim(),price:Number(f.price.value),size:f.size.value,condition:f.condition.value,style:f.elements.namedItem('style').value.trim(),item_type:f.item_type.value.trim(),status:f.status.value};if(f.photo.files[0])payload.image=await upload(f.photo.files[0],shop.id);if(f.alternate.files[0])payload.alternate_image=await upload(f.alternate.files[0],shop.id);const query=existing?c.from('products').update(payload).eq('id',existing.id):c.from('products').insert(payload);const {error}=await query;if(error)throw error;notice='Product saved.'}catch(err){fail(err)}render(root)};
+    const todo = o.filter(x => x.status === 'confirmed' || x.cancel_request_status === 'open' || x.status === 'disputed');
+    const rejected = ctx.products.filter(p => p.listing_status === 'rejected').length;
+    return `${ctx.shop?.status === 'draft' ? '<p class="dash-note">Your shop is a draft and not visible to buyers yet. Add pieces now; Finds will set your shop live.</p>' : ''}
+      <div class="dash-stats">${stat(o.filter(x => x.status === 'confirmed').length, 'new orders to start', '#/dashboard/orders')}${stat(o.filter(x => ['preparing','shipped','delivered'].includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.products.filter(p => p.listing_status === 'published' && p.status === 'available').length, 'pieces for sale', '#/dashboard/products')}${stat(ctx.products.filter(p => p.listing_status === 'pending_review' || p.pending_changes).length, 'pieces in review', '#/dashboard/products')}${rejected ? stat(rejected, 'pieces need changes', '#/dashboard/products') : ''}${stat(o.filter(x => x.status === 'completed').length, 'completed sales', '#/dashboard/balance')}</div>
+      <h2>TO DO</h2>${todo.length ? todo.map(x => orderCard(x, ctx)).join('') : '<p class="dash-empty">You’re all caught up.</p>'}`;
+  }
+
+  // ---------- Data and routing ----------
+  async function render(root, route = 'dashboard', page = '') {
+    if (page === 'status-log') page = 'activity';
+    root.innerHTML = '<section class="stage-dashboard"><p class="loading">Loading…</p></section>';
+    const {data: {session}, error: sessionError} = await c.auth.getSession();
+    if (route === 'set-password') return passwordPage(root, session);
+    if (sessionError || !session) return loginPage(root);
+    const {data: profile, error: profileError} = await c.from('profiles').select('role').eq('id', session.user.id).maybeSingle();
+    if (!profileError && (!profile || profile.role === 'buyer')) { location.hash = '#/account'; return; }
+    if (profileError) { root.innerHTML = `<section class="stage-dashboard"><h1>DASHBOARD UNAVAILABLE</h1><p>${esc(cleanError(profileError))}</p></section>`; return; }
+    const admin = profile.role === 'admin';
+    try {
+      const allShops = await allRows(c.from('shops').select('*').order('sort_order').order('name'));
+      const shops = admin ? allShops : allShops.filter(s => s.owner_id === session.user.id);
+      if (!shops.some(s => s.id === selectedShop)) selectedShop = shops[0]?.id || '';
+      const shop = shops.find(s => s.id === selectedShop);
+      if ((admin && page === 'commissions') || (!admin && page === 'balance')) {
+        const ctx = {session, admin, shops, allShops, shop, badges: {}};
+        root.innerHTML = shell(ctx, page, '<div id="stage4-root"></div>');
+        bindShell(root, ctx, page);
+        const orders = await allRows(c.from('orders').select('id,order_number,shop_id,product_name,price,status,delivered_at,protection_ends_at,completed_at').order('created_at', {ascending: false}));
+        return window.FINDS_STAGE4.render(root.querySelector('#stage4-root'), {client: c, admin, shops: allShops, shop, orders, notice: '', refresh: message => { say(message); render(root, route, page); }});
+      }
+      const settingsQ = c.from('finds_order_settings').select('*').maybeSingle();
+      const ordersQ = allRows(c.from('orders').select('*').order('created_at', {ascending: false}));
+      const productsQ = allRows(admin ? c.from('products').select('*').order('updated_at', {ascending: false}) : c.from('products').select('*').order('updated_at', {ascending: false}));
+      const eventsQ = allRows(c.from('finds_order_events').select('*').order('occurred_at'));
+      const [settingsR, orders, allProducts, events] = await Promise.all([settingsQ, ordersQ, productsQ, eventsQ]);
+      const ctx = {session, admin, shops, allShops, shop, settings: settingsR.data, orders: admin ? orders : orders.filter(o => shops.some(s => s.id === o.shop_id)), allProducts, events};
+      ctx.products = shop ? allProducts.filter(p => p.shop_id === shop.id) : [];
+      if (admin) {
+        const [accounts, activity, logs] = await Promise.all([allRows(c.rpc('admin_accounts')), allRows(c.from('finds_activity').select('*').order('occurred_at', {ascending: false})), allRows(c.rpc('admin_status_log'))]);
+        Object.assign(ctx, {accounts, activity, logs});
+      }
+      ctx.badges = admin
+        ? {review: allProducts.filter(p => p.listing_status === 'pending_review' || p.pending_changes).length, orders: orders.filter(o => o.status === 'disputed' || o.needs_review).length}
+        : {orders: ctx.orders.filter(o => o.status === 'confirmed' || o.cancel_request_status === 'open').length, products: ctx.products.filter(p => p.listing_status === 'rejected').length};
+      const nav = document.querySelector('[data-nav="dashboard"]');
+      if (nav) { nav.querySelector('.waiting-count')?.remove(); const n = admin ? 0 : ctx.badges.orders; if (n) { const b = document.createElement('span'); b.className = 'waiting-count'; b.textContent = ` (${n})`; b.setAttribute('aria-label', `${n} orders need action`); nav.appendChild(b); } }
+      const tabs = [...(admin ? adminTabs : sellerTabs).map(t => t[0]), ...(admin ? ['shop'] : [])];
+      if (!tabs.includes(page)) page = '';
+      let body;
+      if (page === 'orders') body = ordersPage(ctx);
+      else if (page === 'products') { ctx.showShopCol = false; body = productsPage(ctx); }
+      else if (page === 'shop') body = shopPage(ctx);
+      else if (page === 'sellers') body = sellersPage(ctx);
+      else if (page === 'review') body = reviewPage(ctx);
+      else if (page === 'activity') body = activityPage(ctx);
+      else if (page === 'settings') body = settingsPage(ctx);
+      else if (page === 'system-check') body = await systemPage(ctx);
+      else body = overviewPage(ctx);
+      root.innerHTML = shell(ctx, page, body);
+      bindShell(root, ctx, page);
+      bindOrders(root, ctx, page);
+      if (page === 'orders') bindOrderFilters(root, page);
+      if (page === 'products') bindProducts(root, ctx, page);
+      if (page === 'shop') bindShop(root, ctx, page);
+      if (page === 'sellers') bindSellers(root, ctx, page);
+      if (page === 'review') bindReview(root, page);
+      if (page === 'settings') bindSettings(root, page);
+      if (page === 'system-check') bindSystem(root);
+    } catch (err) {
+      root.innerHTML = `<section class="stage-dashboard"><h1>DASHBOARD UNAVAILABLE</h1><p class="message is-error">${esc(cleanError(err))}</p><button type="button" id="retry">Try again</button><button type="button" class="danger" id="signout">Sign out</button></section>`;
+      root.querySelector('#retry').onclick = () => render(root, route, page);
+      root.querySelector('#signout').onclick = async () => { await c.auth.signOut(); render(root); };
     }
   }
-  window.FINDS_DASH={render};
+  window.FINDS_DASH = {render};
 })();
