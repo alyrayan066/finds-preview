@@ -22,7 +22,7 @@
   <link rel="preload" as="font" href="fonts/BebasNeue-Latin.woff2" type="font/woff2" crossorigin>
   <link rel="preload" as="image" href="images/finds-logo-blue.svg">
   <link rel="stylesheet" href="styles.css?v=sidebar-20261203">
-  <link rel="stylesheet" href="preview-refinements.css?v=sidebar-20261203">
+  <link rel="stylesheet" href="preview-refinements.css?v=sidebar-20261203b">
   <link rel="stylesheet" href="dashboard.css?v=refine-20261203">
 </head>
 <body>
@@ -32,6 +32,7 @@
       <div class="sidebar-top">
         <div class="sidebar-brand-row">
           <a class="sidebar-brand logo-swap" href="#/home" aria-label="finds home"><img class="logo-dark" src="images/finds-logo-blue.svg" alt=""></a>
+          <button class="sidebar-collapse" id="sidebar-collapse" type="button" aria-controls="site-menu" aria-expanded="true" aria-label="Collapse menu"><svg class="collapse-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/></svg></button>
           <button class="drawer-close" id="drawer-close" type="button" aria-label="Close navigation">×</button>
         </div>
         <nav class="sidebar-nav" aria-label="Primary">
@@ -45,7 +46,6 @@
         <a href="#/settings" data-nav="settings" aria-label="Settings"><svg class="mini-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span class="sidebar-link-label">Settings</span><span aria-hidden="true"><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span></a>
         <a href="#/policy" data-nav="policy" aria-label="Policy"><svg class="mini-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg><span class="sidebar-link-label">Policy</span><span aria-hidden="true"><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span></a>
         <p>Sellers without websites.<br>Now in one place.</p>
-        <button class="sidebar-collapse" id="sidebar-collapse" type="button" aria-controls="site-menu" aria-expanded="true"><svg class="collapse-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/></svg><span class="sidebar-link-label">Collapse menu</span></button>
       </div>
     </aside>
     <div class="page-frame">
@@ -92,6 +92,6 @@
   <script src="stage4.js?v=stage4-20261130"></script>
   <script src="dashboard.js?v=stage4-20261130"></script>
   <script src="orders.js?v=refine-20261203"></script>
-  <script src="app.js?v=sidebar-20261203"></script>
+  <script src="app.js?v=sidebar-20261203b"></script>
 </body>
 </html>
