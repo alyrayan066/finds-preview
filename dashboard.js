@@ -40,7 +40,7 @@
   const storagePath = url => { const m = String(url).match(/\/storage\/v1\/object\/public\/product-photos\/(.+)$/); return m ? decodeURIComponent(m[1]) : null; };
   async function removePhotos(urls) { const paths = urls.map(storagePath).filter(Boolean); if (paths.length) await c.storage.from('product-photos').remove(paths); }
 
-  const orderLabels = {confirmed: 'New', preparing: 'Confirmed', shipped: 'Shipped', delivered: 'Delivered', completed: 'Completed', disputed: 'Problem reported', returned: 'Returned', cancelled: 'Cancelled'};
+  const orderLabels = {confirmed: 'Confirmed', preparing: 'Preparing', shipped: 'In transit', delivered: 'Delivered', completed: 'Completed', disputed: 'Problem reported', returned: 'Returned', cancelled: 'Cancelled'};
   const listingLabels = {draft: 'Draft', pending_review: 'In review', published: 'Live', archived: 'Archived', rejected: 'Needs changes'};
   const saleLabels = {available: 'Available', ordered: 'Reserved', in_transit: 'Reserved', sold: 'Sold'};
   const reasonLabels = {buyer_cancelled: 'Buyer cancelled', buyer_unreachable: 'Buyer unreachable', buyer_refused_delivery: 'Buyer refused delivery', item_unavailable: 'Item unavailable', seller_timeout: 'Seller didn’t confirm in time', admin: 'Cancelled by Finds', legacy: 'Cancelled (before this update)', other: 'Other'};
@@ -97,8 +97,7 @@
     const a = [];
     if (canAct && o.cancel_request_status === 'open') a.push(`<div class="dash-callout"><strong>The buyer asked to cancel</strong>${o.cancel_request_reason ? `: “${esc(o.cancel_request_reason)}”` : ''}<div class="dash-row"><button type="button" data-order-act="approve_cancel">Approve and relist</button><button type="button" class="danger" data-toggle="decline-${o.id}">Decline</button></div><form class="dash-inline" id="decline-${o.id}" hidden data-order-form="decline_cancel"><label>Tell the buyer why<input name="note" required minlength="3" maxlength="500"></label><button>Decline request</button></form></div>`);
     if (canAct) {
-      if (o.status === 'confirmed') a.push('<button type="button" data-order-act="prepare">Confirm order</button>');
-      if (['confirmed', 'preparing'].includes(o.status) && o.cancel_request_status !== 'open') a.push(`<button type="button" data-toggle="ship-${o.id}">Mark shipped</button>`);
+      if (['confirmed', 'preparing'].includes(o.status) && o.cancel_request_status !== 'open') a.push(`<button type="button" data-toggle="ship-${o.id}">Mark in transit</button>`);
       if (o.status === 'shipped') a.push('<button type="button" data-order-act="deliver">Mark delivered</button>');
       if (['confirmed', 'preparing', 'shipped'].includes(o.status)) a.push(`<button type="button" class="danger" data-toggle="cancel-${o.id}">Cancel order</button>`);
     }
@@ -118,15 +117,14 @@
   function orderCard(o, ctx) {
     const shop = ctx.allShops.find(s => s.id === o.shop_id);
     const timeline = (ctx.events || []).filter(e => e.order_id === o.id);
-    const responseDue = o.status === 'confirmed' ? new Date(Date.parse(o.created_at) + (ctx.settings?.expiry_hours || 48) * 3600000).toISOString() : null;
     const flags = [];
     if (o.needs_review) flags.push('<strong class="stage-warning">Needs admin review: the order and piece status disagreed before the update. Timers are paused.</strong>');
-    if (o.status === 'preparing' && ctx.settings && hoursSince(o.preparing_at || o.updated_at) > ctx.settings.preparing_overdue_days * 24) flags.push(`<strong class="stage-warning">Confirmed over ${ctx.settings.preparing_overdue_days} days ago and not shipped yet</strong>`);
+    if (['confirmed', 'preparing'].includes(o.status) && ctx.settings && hoursSince(o.created_at) > ctx.settings.preparing_overdue_days * 24) flags.push(`<strong class="stage-warning">Ordered over ${ctx.settings.preparing_overdue_days} days ago and not in transit yet</strong>`);
     if (ctx.admin && o.cancel_request_status === 'open' && ctx.settings && hoursSince(o.cancel_requested_at) > ctx.settings.cancel_request_escalate_hours) flags.push('<strong class="stage-warning">Cancellation request unanswered: admin can decide</strong>');
     return `<article class="dash-order" data-order="${o.id}" data-number="${esc(o.order_number)}">
       <header><div><h3>${esc(o.order_number)} · ${esc(o.product_name)}</h3><p class="dash-meta">${ctx.admin ? `${esc(shop?.name || o.shop_id)} · ` : ''}${money(o.price)} · ordered ${esc(when(o.created_at))}</p></div><span class="order-badge status-${esc(o.status)}">${esc(orderLabels[o.status] || o.status)}</span></header>
       ${flags.join('')}
-      ${responseDue ? `<p class="dash-note">Confirm this order within <strong data-due="${responseDue}"></strong>, or it’s cancelled automatically. The buyer gets an email as soon as you confirm.</p>` : ''}
+      ${o.status === 'confirmed' ? '<p class="dash-note">Confirmed automatically and the piece is reserved. Contact the buyer to arrange payment and delivery, then mark it in transit.</p>' : ''}
       ${o.status === 'delivered' && o.protection_ends_at ? `<p class="dash-note">Waiting for the buyer to confirm. Completes automatically ${esc(when(o.protection_ends_at))} if no problem is reported.</p>` : ''}
       ${o.status === 'disputed' ? `<div class="dash-callout is-danger"><strong>Buyer reported: ${esc((o.dispute_reason || 'other').replace(/_/g, ' '))}</strong>${o.dispute_message ? `<p>“${esc(o.dispute_message)}”</p>` : ''}<p>Finds will mediate. ${ctx.admin ? '' : 'Contact the Finds team if you can help resolve it.'}</p></div>` : ''}
       ${['cancelled', 'returned'].includes(o.status) ? `<p class="dash-note">${esc(reasonLabels[o.cancel_reason] || o.status)}${o.status_note ? ` — “${esc(o.status_note)}”` : ''}</p>` : ''}
@@ -316,11 +314,13 @@
     const shopName = id => ctx.allShops.find(s => s.id === id)?.name || id;
     const photoStrip = list => `<div class="dash-review-photos">${(list || []).map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join('') || '<em>No photos</em>'}</div>`;
     const diff = p => Object.keys(p.pending_changes).filter(k => JSON.stringify(p.pending_changes[k]) !== JSON.stringify(p[k])).map(k => `<tr><th>${fieldNames[k] || k}</th><td>${k === 'photos' ? photoStrip(p[k]) : esc(p[k])}</td><td>${k === 'photos' ? photoStrip(p.pending_changes[k]) : esc(p.pending_changes[k])}</td></tr>`).join('');
-    return queue.length ? queue.map(p => `<article class="dash-review" data-review="${esc(p.id)}"><header><div><h3>${esc(p.name)}</h3><p class="dash-meta">${esc(shopName(p.shop_id))} · ${p.pending_changes ? 'Edit to a live piece' : 'New piece'} · sent ${esc(when(p.submitted_at || p.created_at))}</p></div><span class="order-badge">${p.pending_changes ? 'Edit' : 'New'}</span></header>
+    return queue.length ? queue.map(p => `<article class="dash-review" data-review="${esc(p.id)}"><header><div><h3>${esc(p.name)}</h3><p class="dash-meta">${esc(shopName(p.shop_id))} · ${p.pending_changes ? 'Edit to a live piece' : 'New piece'} · sent ${esc(when(p.submitted_at || p.created_at))}</p></div><span class="order-badge">${p.pending_changes ? 'Edit' : p.import_ref ? 'Imported' : 'New'}</span></header>
+      ${p.import_ref && !p.pending_changes ? `<p class="dash-note">Imported from ${esc(p.import_ref)}${p.import_notes ? `. <strong>Check:</strong> ${esc(p.import_notes)}` : ''}</p>` : ''}
       ${p.pending_changes ? `<div class="stage-table"><table><thead><tr><th></th><th>Live now</th><th>Proposed</th></tr></thead><tbody>${diff(p) || '<tr><td colspan="3">No visible differences.</td></tr>'}</tbody></table></div>` : `${photoStrip(p.photos)}<p><strong>${money(p.price)}</strong> · Size ${esc(p.size || '—')} · ${esc(p.condition)} · ${esc(p.style || 'No style')} · ${esc(p.item_type || 'No type')}</p>${p.description ? `<p>${esc(p.description)}</p>` : '<p class="dash-note">No description.</p>'}`}
-      <form class="dash-inline" data-review-form><label>Note to the seller <small>required to reject</small><input name="note" maxlength="500"></label><div class="dash-row"><button type="button" data-decision="approve">Approve${p.pending_changes ? ' changes' : ' and publish'}</button><button type="button" class="danger" data-decision="reject">Reject</button></div></form></article>`).join('') : '<p class="dash-empty">Nothing is waiting for review.</p>';
+      <form class="dash-inline" data-review-form><label>Note to the seller <small>required to reject</small><input name="note" maxlength="500"></label><div class="dash-row"><button type="button" data-decision="approve">Approve${p.pending_changes ? ' changes' : ' and publish'}</button><button type="button" class="danger" data-decision="reject">Reject</button>${p.pending_changes ? '' : '<button type="button" class="danger" data-review-edit>Edit first</button>'}</div></form></article>`).join('') : '<p class="dash-empty">Nothing is waiting for review.</p>';
   }
-  function bindReview(root, page) {
+  function bindReview(root, page, ctx) {
+    root.querySelectorAll('[data-review-edit]').forEach(b => b.onclick = () => { const p = ctx.allProducts.find(x => x.id === b.closest('[data-review]').dataset.review); selectedShop = p.shop_id; editing = {product: p, photos: [...(p.photos || [])], uploaded: []}; location.hash = '#/dashboard/products'; });
     root.querySelectorAll('[data-review]').forEach(card => card.querySelectorAll('[data-decision]').forEach(b => b.onclick = async () => {
       const note = card.querySelector('[name=note]');
       if (b.dataset.decision === 'reject' && note.value.trim().length < 3) { note.setCustomValidity('Tell the seller what to fix.'); note.reportValidity(); note.setCustomValidity(''); return; }
@@ -343,17 +343,16 @@
     const s = ctx.settings || {};
     const num = (k, label, hint, min, max) => `<label>${label}<input name="${k}" type="number" min="${min}" max="${max}" step="1" required value="${esc(s[k])}"><small>${hint}</small></label>`;
     return `<form id="settings-form"><h2>ORDERS & PUBLISHING</h2><div class="rows">
-      ${num('expiry_hours', 'Seller response window (hours)', 'New orders the seller hasn’t confirmed are cancelled after this.', 1, 720)}
       ${num('protection_days', 'Buyer protection (days)', 'After delivery, before the order completes on its own.', 1, 30)}
       ${num('presumed_delivery_buffer_days', 'Presumed delivery buffer (days)', 'Added to the delivery estimate for shipped orders.', 0, 30)}
-      ${num('preparing_overdue_days', 'Not shipped after confirming (days)', 'Flags slow orders for you; no auto-cancel.', 1, 60)}
+      ${num('preparing_overdue_days', 'Not in transit after (days)', 'Notifies the seller and you once; nothing is cancelled.', 1, 60)}
       ${num('cancel_request_escalate_hours', 'Cancellation request escalation (hours)', 'After this, unanswered requests are flagged for you.', 1, 720)}
       ${num('max_active_orders_per_phone', 'Open orders per phone', 'Limits how many pieces one phone can reserve at once.', 1, 20)}
       </div><label class="dash-check"><input type="checkbox" name="trusted_publishing_enabled" ${s.trusted_publishing_enabled ? 'checked' : ''}> Let trusted shops publish without review</label><h2>EMAILS</h2><label class="dash-check"><input type="checkbox" name="email_buyers" ${s.email_buyers !== false ? 'checked' : ''}> Email buyers when their order is placed and at every update</label><label class="dash-check"><input type="checkbox" name="email_sellers" ${s.email_sellers !== false ? 'checked' : ''}> Email sellers about new orders, cancellation requests and problems</label><button>Save settings</button></form>`;
   }
   function bindSettings(root, page) {
     const f = root.querySelector('#settings-form'); if (!f) return;
-    f.onsubmit = async e => { e.preventDefault(); const p = {}; ['expiry_hours','protection_days','presumed_delivery_buffer_days','preparing_overdue_days','cancel_request_escalate_hours','max_active_orders_per_phone'].forEach(k => { p[k] = Number(f.elements[k].value); }); p.trusted_publishing_enabled = f.elements.trusted_publishing_enabled.checked; p.email_buyers = f.elements.email_buyers.checked; p.email_sellers = f.elements.email_sellers.checked; const {error} = await c.rpc('admin_save_settings', {p}); if (error) fail(error); else say('Settings saved.'); render(root, 'dashboard', page); };
+    f.onsubmit = async e => { e.preventDefault(); const p = {}; ['protection_days','presumed_delivery_buffer_days','preparing_overdue_days','cancel_request_escalate_hours','max_active_orders_per_phone'].forEach(k => { p[k] = Number(f.elements[k].value); }); p.trusted_publishing_enabled = f.elements.trusted_publishing_enabled.checked; p.email_buyers = f.elements.email_buyers.checked; p.email_sellers = f.elements.email_sellers.checked; const {error} = await c.rpc('admin_save_settings', {p}); if (error) fail(error); else say('Settings saved.'); render(root, 'dashboard', page); };
   }
   function emailHealth(ctx) {
     const week = (ctx.emails || []).filter(e => Date.now() - Date.parse(e.created_at) < 7 * 86400000);
@@ -385,7 +384,7 @@
     const todo = o.filter(x => x.status === 'confirmed' || x.cancel_request_status === 'open' || x.status === 'disputed');
     const rejected = ctx.products.filter(p => p.listing_status === 'rejected').length;
     return `${ctx.shop?.status === 'draft' ? '<p class="dash-note">Your shop is a draft and not visible to buyers yet. Add pieces now; Finds will set your shop live.</p>' : ''}
-      <div class="dash-stats">${stat(o.filter(x => x.status === 'confirmed').length, 'new orders to confirm', '#/dashboard/orders')}${stat(o.filter(x => ['preparing','shipped','delivered'].includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.products.filter(p => p.listing_status === 'published' && p.status === 'available').length, 'pieces for sale', '#/dashboard/products')}${stat(ctx.products.filter(p => p.listing_status === 'pending_review' || p.pending_changes).length, 'pieces in review', '#/dashboard/products')}${rejected ? stat(rejected, 'pieces need changes', '#/dashboard/products') : ''}${stat(o.filter(x => x.status === 'completed').length, 'completed sales', '#/dashboard/balance')}</div>
+      <div class="dash-stats">${stat(o.filter(x => x.status === 'confirmed').length, 'new orders to send', '#/dashboard/orders')}${stat(o.filter(x => ['preparing','shipped','delivered'].includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.products.filter(p => p.listing_status === 'published' && p.status === 'available').length, 'pieces for sale', '#/dashboard/products')}${stat(ctx.products.filter(p => p.listing_status === 'pending_review' || p.pending_changes).length, 'pieces in review', '#/dashboard/products')}${rejected ? stat(rejected, 'pieces need changes', '#/dashboard/products') : ''}${stat(o.filter(x => x.status === 'completed').length, 'completed sales', '#/dashboard/balance')}</div>
       <h2>TO DO</h2>${todo.length ? todo.map(x => orderCard(x, ctx)).join('') : '<p class="dash-empty">You’re all caught up.</p>'}`;
   }
 
@@ -447,7 +446,7 @@
       if (page === 'products') bindProducts(root, ctx, page);
       if (page === 'shop') bindShop(root, ctx, page);
       if (page === 'sellers') bindSellers(root, ctx, page);
-      if (page === 'review') bindReview(root, page);
+      if (page === 'review') bindReview(root, page, ctx);
       if (page === 'settings') bindSettings(root, page);
       if (page === 'system-check') bindSystem(root);
     } catch (err) {

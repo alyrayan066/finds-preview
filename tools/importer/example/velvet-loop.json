@@ -1,0 +1,29 @@
+{
+  "shop": "velvet-loop",
+  "source": "Instagram @thevelvetloop, prepared from posts the seller sent on 2 Dec",
+  "products": [
+    {
+      "ref": "https://www.instagram.com/p/C9aBcD12xyZ/",
+      "caption": "Plaid wool mini skirt 🖤 Size M\nLike new · 450 EGP\nDM to order #vintage #90s",
+      "style": "90s Vintage",
+      "images": ["photos/plaid-1.jpg", "photos/plaid-2.jpg"],
+      "posted_at": "2026-11-20"
+    },
+    {
+      "ref": "https://www.instagram.com/p/C9eFgH34uvW/",
+      "name": "Black mesh long-sleeve top",
+      "price": 300,
+      "size": "S",
+      "condition": "Good",
+      "type": "Tops",
+      "style": "Y2K",
+      "description": "Sheer mesh, fitted. Small pull near the cuff (see photo 3).",
+      "images": ["photos/mesh-1.jpg", "https://example.com/mesh-2.jpg"]
+    },
+    {
+      "ref": "https://www.instagram.com/p/C8zzYy56rst/",
+      "caption": "Denim jacket SOLD ✅ thank you!",
+      "images": ["photos/denim.jpg"]
+    }
+  ]
+}

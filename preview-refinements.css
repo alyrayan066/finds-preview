@@ -490,3 +490,23 @@ a.order-button{text-decoration:none}
 }
 .finds-form[hidden],.order-subform[hidden]{display:none}
 .checkout-head.account-head{max-width:none}
+
+/* Checkout: optional delivery pin */
+.pin-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.pin-panel{margin-top:4px}
+.pin-panel[hidden]{display:none}
+.pin-map{height:320px;width:100%;border:1px solid var(--line, rgba(255,255,255,.18));background:#1d2026}
+.pin-map .leaflet-control-attribution{font-size:11px}
+@media (max-width:760px){.pin-map{height:260px}}
+
+/* Notifications */
+.notifications-page .checkout-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px;justify-content:space-between}
+.notification-list{list-style:none;margin:24px 0 0;padding:0;border-top:1px solid var(--line-strong)}
+.notification a{display:grid;gap:4px;padding:16px 4px 16px 18px;border-bottom:1px solid var(--line-strong);color:var(--text);text-decoration:none;position:relative}
+.notification a:hover,.notification a:focus-visible{background:var(--accent-soft)}
+.notification.is-unread a::before{content:"";position:absolute;left:4px;top:23px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.notification-title{font-weight:600}
+.notification.is-unread .notification-title{color:var(--accent-text)}
+.notification-body{color:var(--muted, #aab1bd);font-size:var(--fs-sm)}
+.notification-time{color:var(--muted, #aab1bd);font-size:12px}
+.sidebar-nav a[hidden]{display:none}

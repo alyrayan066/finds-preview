@@ -172,15 +172,16 @@ select pg_temp.ok((select rate = 0 and amount = 0 from public.finds_commissions 
 insert into t_ids select 'ot', public.place_finds_order((select v from t_ids where k = 'p3'), 'Timeout', '01112340003', 'Cairo', 'Street 1, building 2', null, null, 'guest@finds.invalid')->>'orderNumber';
 insert into t_ids select 'op', public.place_finds_order((select v from t_ids where k = 'p4'), 'Presumed', '01112340004', 'Cairo', 'Street 1, building 2', null, null, 'guest@finds.invalid')->>'orderNumber';
 insert into t_ids select 'oa', public.place_finds_order((select v from t_ids where k = 'p5'), 'Auto', '01112340005', 'Cairo', 'Street 1, building 2', null, null, 'guest@finds.invalid')->>'orderNumber';
-update public.orders set created_at = now() - interval '49 hours' where order_number = (select v from t_ids where k = 'ot');
+update public.orders set created_at = now() - interval '5 days' where order_number = (select v from t_ids where k = 'ot');
 select public.finds_set_order_status(id, 'shipped', 'Seller') from public.orders where order_number = (select v from t_ids where k = 'op');
 update public.orders set shipped_at = now() - interval '9 days' where order_number = (select v from t_ids where k = 'op');
 select public.finds_set_order_status(id, 'shipped', 'Seller') from public.orders where order_number = (select v from t_ids where k = 'oa');
 select public.finds_set_order_status(id, 'delivered', 'Seller') from public.orders where order_number = (select v from t_ids where k = 'oa');
 update public.orders set protection_ends_at = now() - interval '1 minute' where order_number = (select v from t_ids where k = 'oa');
 select pg_temp.ok(public.expire_finds_orders() = 3, 'timers act on three orders');
-select pg_temp.ok((select status || cancel_reason from public.orders where order_number = (select v from t_ids where k = 'ot')) = 'cancelledseller_timeout', 'seller timeout');
-select pg_temp.ok((select status from public.products where id = (select v from t_ids where k = 'p3')) = 'available', 'timed-out piece relisted');
+select pg_temp.ok((select status = 'confirmed' and overdue_alerted_at is not null from public.orders where order_number = (select v from t_ids where k = 'ot')), 'unshipped order is flagged, not cancelled');
+select pg_temp.ok((select status from public.products where id = (select v from t_ids where k = 'p3')) = 'ordered', 'flagged order keeps the piece reserved');
+select pg_temp.ok((select count(*) from public.finds_notifications where kind = 'order_overdue') = 2, 'seller and admin told once about the unshipped order');
 select pg_temp.ok((select status from public.orders where order_number = (select v from t_ids where k = 'op')) = 'delivered', 'presumed delivered (5 days + 3 buffer)');
 select pg_temp.ok((select status || completed_via from public.orders where order_number = (select v from t_ids where k = 'oa')) = 'completedauto', 'protection expiry completes');
 select pg_temp.ok((select count(*) from public.finds_commissions where shop_id = 't-one' and status <> 'Void') = 2, 'auto completion charged once');
@@ -263,7 +264,8 @@ select pg_temp.ok((select count(*) from public.buyer_products) > 0, 'anon reads 
 reset role;
 
 -- ---------- Order emails ----------
-select pg_temp.ok((select count(*) from public.finds_emails e join public.orders o on o.id = e.order_id where o.order_number = (select v from t_ids where k = 'ot') and e.recipient = 'seller' and e.kind = 'cancelled') = 1, 'seller emailed when an order times out');
+select public.expire_finds_orders();
+select pg_temp.ok((select count(*) from public.finds_notifications where kind = 'order_overdue') = 2, 'overdue alert is not repeated');
 set local role authenticated;
 select pg_temp.act('70000000-0000-4000-8000-000000000001');
 select pg_temp.ok((select count(*) from public.finds_emails) = 0, 'sellers cannot read the email log');
@@ -297,6 +299,74 @@ update public.shops set status = 'live' where id = 't-one';
 update public.finds_order_settings set email_buyers = false, email_sellers = false;
 insert into t_ids select 'oe', public.place_finds_order((select pr.id from public.products pr join public.shops sh on sh.id = pr.shop_id where pr.status = 'available' and pr.listing_status = 'published' and sh.status = 'live' limit 1), 'Quiet', '01012348888', 'Cairo', 'Street 1, building 2', null, null, 'quiet@finds.invalid')->>'orderNumber';
 select pg_temp.ok(not exists (select 1 from public.finds_emails e join public.orders o on o.id = e.order_id where o.order_number = (select v from t_ids where k = 'oe')), 'emails can be switched off in settings');
+
+-- ---------- Repeated submissions ----------
+update public.shops set status = 'live' where id = 't-two';
+insert into public.products(id, shop_id, name, price, condition, status, listing_status, photos)
+  values ('t-retry-piece', 't-two', 'Retry piece', 250, 'Good', 'available', 'published', array['http://127.0.0.1:54321/storage/v1/object/public/product-photos/t-two/f.webp']);
+insert into t_ids values ('free2', 't-retry-piece');
+insert into t_ids select 'rk', public.place_finds_order((select v from t_ids where k = 'free2'), 'Retry', '01012347777', 'Cairo', 'Street 1, building 2', null, null, 'retry@finds.invalid', 'key-0000-1111-2222-3333')->>'orderNumber';
+select pg_temp.ok(public.place_finds_order((select v from t_ids where k = 'free2'), 'Retry', '01012347777', 'Cairo', 'Street 1, building 2', null, null, 'retry@finds.invalid', 'key-0000-1111-2222-3333')->>'orderNumber' = (select v from t_ids where k = 'rk'), 'same submission returns the same order');
+select pg_temp.ok((select count(*) from public.orders where request_key = 'key-0000-1111-2222-3333') = 1, 'repeated submission creates one order');
+select pg_temp.fails($$select public.place_finds_order((select v from t_ids where k = 'free2'), 'Other', '01012346666', 'Cairo', 'Street 1, building 2', null, null, 'other@finds.invalid', 'key-9999-1111-2222-3333')$$, 'a new submission for a reserved piece is refused');
+select pg_temp.fails($$select public.place_finds_order((select v from t_ids where k = 'p1'), 'Retry', '01012347777', 'Cairo', 'Street 1, building 2', null, null, 'retry@finds.invalid', 'key-0000-1111-2222-3333')$$, 'a key reused for another piece is refused');
+
+-- ---------- Notifications ----------
+select pg_temp.ok((select count(*) from public.finds_notifications n where n.user_id = '70000000-0000-4000-8000-000000000001' and n.kind = 'order_new') >= 3, 'seller notified of each new order');
+select pg_temp.ok(exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000004' and kind = 'order_confirmed'), 'registered buyer notified on order');
+select pg_temp.ok(exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000004' and kind = 'order_shipped' and title like '%in transit%'), 'registered buyer notified when in transit');
+select pg_temp.ok(exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000003' and kind = 'order_disputed'), 'admin notified of a dispute');
+select pg_temp.ok(exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000001' and kind in ('review_approved','review_rejected')), 'seller notified of review decisions');
+select pg_temp.ok(exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000003' and kind = 'payment_sent'), 'admin notified of a reported payment');
+select pg_temp.ok(exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000001' and kind = 'payment_received'), 'seller notified the payment arrived');
+select pg_temp.ok(not exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000002' and title like '%' || (select v from t_ids where k = 'o1') || '%'), 'other sellers get nothing about this shop');
+set local role authenticated;
+select pg_temp.act('70000000-0000-4000-8000-000000000002');
+select pg_temp.ok((select count(*) from public.finds_notifications where user_id <> '70000000-0000-4000-8000-000000000002') = 0, 'users only read their own notifications');
+select pg_temp.fails($$insert into public.finds_notifications(user_id, kind, title) values ('70000000-0000-4000-8000-000000000001', 'x', 'fake')$$, 'users cannot write notifications');
+select pg_temp.fails($$update public.finds_notifications set title = 'x'$$, 'users cannot edit notifications');
+select pg_temp.act('70000000-0000-4000-8000-000000000001');
+select pg_temp.ok(public.mark_notifications_read(array[(select min(id) from public.finds_notifications)]) = 1, 'mark one read');
+select pg_temp.ok(public.mark_notifications_read() > 0, 'mark all read');
+select pg_temp.ok(not exists (select 1 from public.finds_notifications where read_at is null), 'nothing left unread');
+select pg_temp.act('70000000-0000-4000-8000-000000000002');
+select pg_temp.ok(public.mark_notifications_read() >= 0, 'marking runs for any user');
+reset role;
+select pg_temp.ok(exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000003' and read_at is null), 'reading never touches other users');
+set local role anon;
+select pg_temp.fails($$select * from public.finds_notifications$$, 'anon reading notifications');
+reset role;
+
+-- ---------- Imports ----------
+insert into storage.objects(bucket_id, name) values ('product-photos', 't-two/imp-aaa.webp'), ('product-photos', 't-two/imp-bbb.webp');
+set local role authenticated;
+select pg_temp.act('70000000-0000-4000-8000-000000000002');
+select pg_temp.fails($$select public.admin_import_product('t-two', '{"import_ref":"ig:A1","name":"x","price":100,"condition":"Good","photos":[]}')$$, 'seller cannot import');
+select pg_temp.act('70000000-0000-4000-8000-000000000003');
+create temp table t_imp as select public.admin_import_product('t-two', jsonb_build_object('import_ref', 'ig:A1', 'import_hash', repeat('a', 64), 'name', 'Imported skirt',
+  'price', 450, 'size', 'M', 'condition', 'Like new', 'item_type', 'Skirts', 'import_notes', 'Price read from the caption',
+  'photos', jsonb_build_array('http://127.0.0.1:54321/storage/v1/object/public/product-photos/t-two/imp-aaa.webp'))) j;
+select pg_temp.ok((select j->>'result' from t_imp) = 'created', 'admin imports a piece');
+select pg_temp.ok((select listing_status || import_ref from public.products where id = (select j->>'id' from t_imp)) = 'pending_reviewig:A1', 'imported piece waits for review');
+select pg_temp.ok(not exists (select 1 from public.buyer_products where id = (select j->>'id' from t_imp)), 'imported piece is not public');
+select pg_temp.ok(public.admin_import_product('t-two', jsonb_build_object('import_ref', 'ig:A1', 'name', 'Imported skirt', 'price', 450, 'condition', 'Good',
+  'photos', jsonb_build_array('http://127.0.0.1:54321/storage/v1/object/public/product-photos/t-two/imp-aaa.webp')))->>'result' = 'exists', 'same reference is not imported twice');
+select pg_temp.ok(public.admin_import_product('t-two', jsonb_build_object('import_ref', 'ig:OTHER', 'import_hash', repeat('a', 64), 'name', 'Same photo', 'price', 300, 'condition', 'Good',
+  'photos', jsonb_build_array('http://127.0.0.1:54321/storage/v1/object/public/product-photos/t-two/imp-aaa.webp')))->>'result' = 'exists', 'same first photo is not imported twice');
+select pg_temp.fails($$select public.admin_import_product('t-two', jsonb_build_object('import_ref', 'ig:B2', 'name', 'Bad price', 'price', 0, 'condition', 'Good', 'photos', jsonb_build_array('http://127.0.0.1:54321/storage/v1/object/public/product-photos/t-two/imp-bbb.webp')))$$, 'import with a zero price');
+select pg_temp.fails($$select public.admin_import_product('t-two', jsonb_build_object('import_ref', 'ig:B3', 'name', 'No photo', 'price', 100, 'condition', 'Good', 'photos', '[]'::jsonb))$$, 'import without photos');
+select pg_temp.fails($$select public.admin_import_product('t-two', jsonb_build_object('import_ref', 'ig:B4', 'name', 'Wrong folder', 'price', 100, 'condition', 'Good', 'photos', jsonb_build_array('http://127.0.0.1:54321/storage/v1/object/public/product-photos/t-one/a1.webp')))$$, 'import with another shop photo');
+select pg_temp.fails($$select public.admin_import_product('no-such-shop', '{"import_ref":"x","name":"x","price":100,"condition":"Good"}')$$, 'import into a missing shop');
+select public.admin_import_finished('t-two', 1, 3, 'test.json');
+reset role;
+select pg_temp.ok(exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000002' and kind = 'import'), 'seller told about imported pieces');
+select pg_temp.ok(exists (select 1 from public.finds_activity where kind = 'import' and shop_id = 't-two'), 'import logged in activity');
+select pg_temp.ok((select count(*) from public.finds_notifications where kind = 'review' and title like '%Imported skirt%') = 0, 'imported pieces are announced once, not one by one');
+set local role authenticated;
+select pg_temp.act('70000000-0000-4000-8000-000000000003');
+select public.admin_review_product((select j->>'id' from t_imp), 'approve');
+select pg_temp.ok((select listing_status from public.products where id = (select j->>'id' from t_imp)) = 'published', 'admin approves an imported piece');
+reset role;
 
 select 'marketplace core: all checks passed' as result;
 rollback;

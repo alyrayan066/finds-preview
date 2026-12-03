@@ -4,19 +4,19 @@ What this release adds, how to deploy it safely, and what is still missing.
 
 ## What changed
 
-**Orders** now follow the approved lifecycle: `confirmed → preparing → shipped → delivered → completed`, plus `disputed`, `returned` and `cancelled` (with a reason). On screen, `confirmed` is shown as **Placed** and `preparing` as **Confirmed by seller**.
+**Orders** follow the lifecycle `confirmed → shipped → delivered → completed`, plus `disputed`, `returned` and `cancelled` (with a reason). On screen, `shipped` is shown as **In transit**. (`preparing` still exists for older orders and admin corrections, but sellers no longer need it.) Stage 5 made confirmation automatic; see `docs/STAGE-5-IMPORTS-ORDERING.md`.
 
-- Placing an order reserves the piece and puts it in the seller's dashboard (Orders tab, with a count on the menu). The seller confirms it there with **Confirm order**.
-- Buyers can cancel instantly until the seller confirms, ask the seller to cancel after that (until shipping), and confirm receipt or report a problem once `shipped`/`delivered`.
+- Placing an order reserves the piece and confirms the order straight away. It appears in the seller's dashboard (Orders tab, with a count on the menu); the seller marks it in transit, then delivered.
+- Buyers can cancel until the order is in transit, and confirm receipt or report a problem once it's in transit or delivered.
 - Marking `delivered` starts a buyer-protection period (3 days by default). The order completes when the buyer confirms, when the period ends with no problem reported, or when the admin decides.
-- Timers (in the existing scheduled `expire_finds_orders()` job): new orders the seller hasn't confirmed are cancelled after the response window (48 h); shipped orders are presumed delivered after the delivery estimate + 3 days; delivered orders complete after the protection period.
+- Timers (in the existing scheduled `expire_finds_orders()` job): orders not in transit after 4 days are flagged to the seller and admin (nothing is cancelled); shipped orders are presumed delivered after the delivery estimate + 3 days; delivered orders complete after the protection period.
 - Phone numbers must be Egyptian mobiles and are stored as `+201…`. One phone can hold at most 2 open orders (setting).
 
 **Commissions** are created only when an order completes, from the order's own price. An order placed within the shop's first 14 days (from its commission start) is recorded at 0%; after that, 10%. Cancelled and returned orders are never charged, and a completed order later returned is voided (or becomes a credit if already paid). Marking a piece "sold elsewhere" carries no commission. The existing InstaPay payment reporting is unchanged.
 
 **Emails, no WhatsApp.** WhatsApp is removed from the order flow (the confirmation-page button, the seller dashboard buttons and the Finds number in `config.js`). Every buyer gives an email at checkout (signed-in buyers' account email is filled in). Order changes queue emails in a new `finds_emails` table, and the `orders` Edge Function sends them through Brevo's free plan:
 
-- Buyer: order placed (receipt), seller confirmed, shipped, delivered (please confirm or report), completed (when automatic or decided by Finds), cancelled, returned, cancellation request declined.
+- Buyer: order confirmed (receipt), in transit, delivered (please confirm or report), completed (when automatic or decided by Finds), cancelled, returned, cancellation request declined.
 - Seller: new order (with the buyer's details), cancellation request, problem reported, order cancelled by the buyer, the timer or Finds, returned.
 - Admin: every email for an order is listed on its card (sent, queued or failed, with the error), System shows the last 7 days, and Settings has switches to turn buyer or seller emails off.
 - Emails go out right after the action. Anything that couldn't be sent is retried by a scheduled job (below) up to 3 times; emails older than a day are dropped rather than arriving out of date. An email failure never blocks an order.
@@ -46,7 +46,7 @@ Migration `supabase/migrations/202612030006_marketplace_core.sql` changes produc
 Do these back to back, ideally at a quiet time. Between steps 2 and 4 the old site would be talking to the new database, so sellers' old dashboard saves would fail.
 
 1. Take a backup (Supabase dashboard → Database → Backups, or `python backup.py`).
-2. Apply the migration: paste `supabase/migrations/202612030006_marketplace_core.sql` into the SQL Editor and run it once. It runs in a single transaction: if anything fails, nothing changes.
+2. Apply the migrations in order: paste `supabase/migrations/202612030006_marketplace_core.sql` into the SQL Editor and run it once, then `supabase/migrations/202612040007_imports_notifications.sql` (Stage 5). Each runs in a single transaction: if anything fails, nothing changes.
 3. Set the email secrets, then deploy the updated Edge Function (see "Setting up emails" below): `supabase functions deploy orders` (the `invite-seller` function is unchanged).
 4. Merge the pull request. GitHub Pages publishes the new frontend.
 5. Open the admin dashboard → Orders → "Needs action" and decide on any orders flagged for review.

@@ -17,8 +17,8 @@ alter table public.finds_order_settings
   add column trusted_publishing_enabled boolean not null default false,
   add column email_buyers boolean not null default true,
   add column email_sellers boolean not null default true;
--- expiry_hours keeps its meaning: hours a seller has to confirm a new order
--- before it is cancelled and the piece relisted.
+-- Orders are confirmed automatically, so expiry_hours is no longer used by the
+-- timers; preparing_overdue_days flags orders that haven't shipped.
 
 -- Free-text activity feed for admin (product reviews, shop changes, settings).
 create table public.finds_activity (
@@ -227,7 +227,8 @@ alter table public.orders
   add column dispute_message text not null default '' check (length(dispute_message) <= 1000),
   add column disputed_at timestamptz,
   add column resolution_note text not null default '' check (length(resolution_note) <= 1000),
-  add column needs_review boolean not null default false;
+  add column needs_review boolean not null default false,
+  add column request_key text unique check (request_key ~ '^[A-Za-z0-9-]{16,64}$');
 
 -- Existing orders: only clear cases are mapped. Orders whose product status
 -- disagrees with the order are flagged for admin review and ignored by timers.
@@ -279,7 +280,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   o public.orders%rowtype; s public.finds_order_settings%rowtype;
   relist boolean; note text = nullif(trim(coalesce(p_note, '')), '');
-  labels jsonb = '{"confirmed":"Order placed","preparing":"Confirmed by the seller","shipped":"Shipped","delivered":"Delivered","completed":"Completed","disputed":"Problem reported","returned":"Returned","cancelled":"Cancelled"}';
+  labels jsonb = '{"confirmed":"Confirmed","preparing":"Preparing","shipped":"In transit","delivered":"Delivered","completed":"Completed","disputed":"Problem reported","returned":"Returned","cancelled":"Cancelled"}';
 begin
   select * into o from public.orders where id = p_order for update;
   if not found then raise exception 'Order not found'; end if;
@@ -385,11 +386,25 @@ create trigger finds_guard_product_shop before update of shop_id on public.produ
 -- ---------------------------------------------------------------------------
 drop function public.place_finds_order(text,text,text,text,text,text);
 create function public.place_finds_order(
-  pid text, buyer text, buyer_phone text, buyer_city text, buyer_address text, pin text, buyer_user uuid default null, buyer_email text default null
+  pid text, buyer text, buyer_phone text, buyer_city text, buyer_address text, pin text, buyer_user uuid default null,
+  buyer_email text default null, request_key text default null
 ) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare p public.products%rowtype; s public.shops%rowtype; days text; o public.orders%rowtype; ph text; lim int; em text;
 begin
+  -- A repeated submission (double tap, network retry) carries the same key and gets
+  -- the order it already created instead of a second order or an error.
+  if request_key is not null then
+    if request_key !~ '^[A-Za-z0-9-]{16,64}$' then raise exception 'FINDS:Check your details and try again.'; end if;
+    perform pg_advisory_xact_lock(hashtextextended('finds-request:' || request_key, 0));
+    select * into o from public.orders where orders.request_key = place_finds_order.request_key;
+    if found then
+      if o.product_id is distinct from pid then raise exception 'FINDS:Check your details and try again.'; end if;
+      select * into s from public.shops where id = o.shop_id;
+      return jsonb_build_object('orderNumber', o.order_number, 'deliveryDays', o.delivery_days, 'productName', o.product_name,
+        'shopName', s.name, 'price', o.price, 'city', o.city, 'paymentNote', s.payment_note, 'email', o.buyer_email, 'repeated', true);
+    end if;
+  end if;
   ph = public.finds_normalize_phone(buyer_phone);
   if ph is null then raise exception 'FINDS:Enter an Egyptian mobile number, e.g. 010 1234 5678'; end if;
   em = lower(trim(coalesce(nullif(trim(coalesce(buyer_email, '')), ''), (select u.email from auth.users u where u.id = buyer_user), '')));
@@ -414,15 +429,14 @@ begin
   select * into s from public.shops where id = p.shop_id;
   select x->>'days' into days from jsonb_array_elements(s.delivery_times) x where lower(x->>'city') = lower(trim(buyer_city)) limit 1;
   days = coalesce(nullif(days, ''), nullif(s.other_cities_days, ''), 'Not specified');
-  insert into public.orders(product_id, shop_id, product_name, price, buyer_name, phone, city, address, map_link, delivery_days, status, buyer_id, buyer_email)
-  values (p.id, p.shop_id, p.name, p.price, trim(buyer), ph, trim(buyer_city), trim(buyer_address), pin, days, 'confirmed', buyer_user, em)
+  insert into public.orders(product_id, shop_id, product_name, price, buyer_name, phone, city, address, map_link, delivery_days, status, buyer_id, buyer_email, request_key)
+  values (p.id, p.shop_id, p.name, p.price, trim(buyer), ph, trim(buyer_city), trim(buyer_address), pin, days, 'confirmed', buyer_user, em, request_key)
   returning * into o;
   return jsonb_build_object('orderNumber', o.order_number, 'deliveryDays', o.delivery_days, 'productName', o.product_name,
-    'shopName', s.name, 'price', o.price, 'city', o.city, 'paymentNote', s.payment_note, 'email', em,
-    'responseHours', (select expiry_hours from public.finds_order_settings where singleton));
+    'shopName', s.name, 'price', o.price, 'city', o.city, 'paymentNote', s.payment_note, 'email', em);
 end $$;
-revoke all on function public.place_finds_order(text,text,text,text,text,text,uuid,text) from public, anon, authenticated;
-grant execute on function public.place_finds_order(text,text,text,text,text,text,uuid,text) to service_role;
+revoke all on function public.place_finds_order(text,text,text,text,text,text,uuid,text,text) from public, anon, authenticated;
+grant execute on function public.place_finds_order(text,text,text,text,text,text,uuid,text,text) to service_role;
 
 -- What a buyer may see about their own order, and what they can do next.
 create function public.finds_order_for_buyer(o public.orders) returns jsonb
@@ -440,8 +454,7 @@ language sql stable security definer set search_path = '' as $$
     'dispute', case when o.disputed_at is null then null else jsonb_build_object(
       'reason', o.dispute_reason, 'at', o.disputed_at, 'resolution', o.resolution_note) end,
     'actions', to_jsonb(array_remove(array[
-      case when o.status = 'confirmed' then 'cancel' end,
-      case when o.status = 'preparing' and o.cancel_request_status is null then 'request_cancel' end,
+      case when o.status in ('confirmed','preparing') then 'cancel' end,
       case when o.status in ('shipped','delivered') then 'confirm' end,
       case when o.status in ('shipped','delivered') then 'report' end], null)))
   from public.shops s left join public.products p on p.id = o.product_id where s.id = o.shop_id
@@ -473,7 +486,7 @@ begin
   select * into o from public.orders where id = p_order for update;
   if not found then raise exception 'FINDS:Order not found.'; end if;
   if p_action = 'cancel' then
-    if o.status <> 'confirmed' then raise exception 'FINDS:This order can no longer be cancelled instantly.'; end if;
+    if o.status not in ('confirmed','preparing') then raise exception 'FINDS:This order is already on its way and can no longer be cancelled. You can report a problem once it arrives.'; end if;
     o = public.finds_set_order_status(o.id, 'cancelled', 'Buyer', msg, true, 'buyer_cancelled');
   elsif p_action = 'request_cancel' then
     if o.status <> 'preparing' then raise exception 'FINDS:Cancellation can only be requested after the seller has confirmed and before shipping.'; end if;

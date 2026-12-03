@@ -23,8 +23,8 @@
   const money = n => `EGP ${Number(n).toLocaleString('en-US')}`;
   const when = d => d ? new Date(d).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : '';
 
-  const labels = {confirmed:'Placed', preparing:'Confirmed by seller', shipped:'Shipped', delivered:'Delivered', completed:'Completed', disputed:'Problem reported', returned:'Returned', cancelled:'Cancelled'};
-  const cancelReasons = {buyer_cancelled:'You cancelled this order.', buyer_unreachable:'The seller couldn’t reach you.', buyer_refused_delivery:'The delivery was refused.', item_unavailable:'The seller no longer has this piece.', seller_timeout:'The seller didn’t confirm the order in time, so it was cancelled automatically.', admin:'Finds cancelled this order.', legacy:'This order was cancelled.', other:'The seller cancelled this order.'};
+  const labels = {confirmed:'Confirmed', preparing:'Preparing', shipped:'In transit', delivered:'Delivered', completed:'Completed', disputed:'Problem reported', returned:'Returned', cancelled:'Cancelled'};
+  const cancelReasons = {buyer_cancelled:'You cancelled this order.', buyer_unreachable:'The seller couldn’t reach you.', buyer_refused_delivery:'The delivery was refused.', item_unavailable:'The seller no longer has this piece.', seller_timeout:'The seller didn’t respond in time, so it was cancelled automatically.', admin:'Finds cancelled this order.', legacy:'This order was cancelled.', other:'The seller cancelled this order.'};
   const problemReasons = [['not_received','I didn’t receive it'],['not_as_described','It’s not as described'],['damaged','It arrived damaged'],['wrong_item','I received the wrong item'],['other','Something else']];
 
   async function session() {
@@ -33,9 +33,9 @@
   }
 
   function timeline(o) {
-    const steps = [['confirmed', o.createdAt], ['preparing', o.preparingAt], ['shipped', o.shippedAt], ['delivered', o.deliveredAt], ['completed', o.completedAt]];
+    const steps = [['confirmed', o.createdAt], ['shipped', o.shippedAt], ['delivered', o.deliveredAt], ['completed', o.completedAt]];
     const order = steps.map(s => s[0]);
-    const reached = Math.max(order.indexOf(o.status === 'disputed' ? 'delivered' : o.status), steps.reduce((n, s, i) => s[1] ? i : n, 0));
+    const reached = Math.max(order.indexOf(o.status === 'disputed' ? 'delivered' : o.status === 'preparing' ? 'confirmed' : o.status), steps.reduce((n, s, i) => s[1] ? i : n, 0));
     return `<ol class="order-steps" aria-label="Order progress">${steps.map(([key, at], i) => {
       const state = i < reached || o.status === 'completed' ? 'is-done' : i === reached && !['cancelled','returned'].includes(o.status) ? 'is-current' : '';
       return `<li class="${state}"><span class="step-dot" aria-hidden="true"></span><span class="step-name">${labels[key]}</span>${at ? `<span class="step-time">${esc(when(at))}</span>` : ''}</li>`;
@@ -45,8 +45,8 @@
   function statusMessage(o) {
     const deadline = o.protectionEndsAt ? new Date(o.protectionEndsAt).toLocaleString('en-GB', {weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : '';
     switch (o.status) {
-      case 'confirmed': return 'Your order is placed and the piece is reserved for you. We’ll email you as soon as the seller confirms it.';
-      case 'preparing': return 'The seller confirmed your order and is preparing it. They’ll contact you to arrange payment and delivery.';
+      case 'confirmed': return 'Your order is confirmed and the piece is reserved for you. The seller will contact you to arrange payment and delivery.';
+      case 'preparing': return 'The seller is preparing your order. They’ll contact you to arrange payment and delivery.';
       case 'shipped': return `Your order is on its way${o.courier ? ` with ${esc(o.courier)}` : ''}.${o.trackingNote ? ` ${esc(o.trackingNote)}` : ''} Once it arrives, confirm you received it.`;
       case 'delivered': return `The seller marked this order delivered. Confirm you received it, or report a problem before <strong>${esc(deadline)}</strong>. If you do nothing, the order completes automatically.`;
       case 'completed': return o.completedVia === 'auto' ? 'This order completed automatically after the protection period.' : o.completedVia === 'admin' ? 'Finds reviewed this order and marked it complete.' : 'You confirmed you received this order. Enjoy your find!';
@@ -159,7 +159,7 @@
       return;
     }
     const days = !result.deliveryDays || result.deliveryDays === 'Not specified' ? 'The seller will confirm your delivery time.' : `${esc(result.deliveryDays)} days after payment`;
-    root.innerHTML = `<section class="checkout confirm-page"><div class="state-panel is-success"><p class="eyebrow">Waiting for the seller</p><h1>ORDER <span>PLACED</span></h1><p class="order-number"><span>Your order number</span><strong>${esc(result.orderNumber)}</strong></p><p>The piece is reserved for you. We sent a confirmation to <strong>${esc(result.email)}</strong>. ${esc(result.shopName)} has ${esc(result.responseHours || 48)} hours to confirm your order, and we’ll email you as soon as they do. Then they’ll contact you to arrange payment and delivery.</p><p>${result.signedIn ? 'You’ll find this order in your account.' : 'Save your order number to track your order.'}</p><dl class="confirm-list"><div><dt>Piece</dt><dd>${esc(result.productName)}</dd></div><div><dt>Shop</dt><dd>${esc(result.shopName)}</dd></div><div><dt>Price</dt><dd>${money(result.price)}</dd></div><div><dt>Delivery to ${esc(result.city)}</dt><dd>${days}</dd></div>${result.paymentNote ? `<div><dt>Paying the seller</dt><dd>${esc(result.paymentNote)}</dd></div>` : ''}</dl><p class="field-hint">Changed your mind? You can cancel from the tracking page until the seller confirms your order.</p><div class="confirm-actions"><a class="order-button" href="#/track/${encodeURIComponent(result.orderNumber)}">Track this order</a></div></div></section>`;
+    root.innerHTML = `<section class="checkout confirm-page"><div class="state-panel is-success"><p class="eyebrow">Order placed</p><h1>ORDER <span>CONFIRMED</span></h1><p class="order-number"><span>Your order number</span><strong>${esc(result.orderNumber)}</strong></p><p>The piece is reserved for you. We sent the details to <strong>${esc(result.email)}</strong>. ${esc(result.shopName)} will contact you to arrange payment and delivery.</p><p>${result.signedIn ? 'You’ll find this order in your account.' : 'Save your order number to track your order.'}</p><dl class="confirm-list"><div><dt>Piece</dt><dd>${esc(result.productName)}</dd></div><div><dt>Shop</dt><dd>${esc(result.shopName)}</dd></div><div><dt>Price</dt><dd>${money(result.price)}</dd></div><div><dt>Delivery to ${esc(result.city)}</dt><dd>${days}</dd></div>${result.paymentNote ? `<div><dt>Paying the seller</dt><dd>${esc(result.paymentNote)}</dd></div>` : ''}</dl><p class="field-hint">Changed your mind? You can cancel from the tracking page until the order is in transit.</p><div class="confirm-actions"><a class="order-button" href="#/track/${encodeURIComponent(result.orderNumber)}">Track this order</a></div></div></section>`;
   }
 
   async function order(root, id) {
@@ -178,29 +178,60 @@
     const localPhone = ph => ph ? ph.replace(/^\+2/, '') : '';
     const addressFields = [['Area','address-level3'],['Street','address-line1'],['Building',''],['Floor',''],['Apartment',''],['Landmark','']];
     const required = k => ['area','street','building'].includes(k);
-    root.innerHTML = `<section class="checkout"><a class="back-link" href="#/product/${encodeURIComponent(p.id)}">← back to the piece</a><div class="checkout-head"><h1>ORDER THIS <span>PIECE</span></h1><p>Tell the seller where it should go. Nothing is charged here: the seller contacts you to arrange payment and delivery.</p>${s ? '' : '<p class="field-hint">Ordering as a guest. <a href="#/account">Sign in</a> to save your details and see your orders in one place.</p>'}</div><div class="checkout-layout"><aside class="checkout-summary" aria-label="Your piece"><img src="${esc(p.image)}" alt="" decoding="async"><div><p class="summary-shop">${esc(shop?.name || '')}</p><p class="summary-name">${esc(p.name)}</p><p class="summary-meta">${p.size ? `Size ${esc(p.size)}` : ''}</p><p class="summary-price">${money(p.price)}</p>${shop?.paymentNote ? `<p class="summary-meta"><strong>Payment:</strong> ${esc(shop.paymentNote)}</p>` : ''}</div></aside><form id="order-form" class="finds-form"><fieldset><legend>Your details</legend><div class="form-grid">${field('Name', `<input name="name" required minlength="2" maxlength="120" autocomplete="name" value="${esc(profile?.full_name || '')}">`)}${field('Phone', `<input name="phone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="01X XXXX XXXX" value="${esc(localPhone(profile?.phone))}">`)}${field('Email <small>for your order confirmation</small>', `<input name="email" type="email" required maxlength="254" autocomplete="email" value="${esc(s?.user?.email || '')}">`, ' field-wide')}</div></fieldset><fieldset><legend>Delivery address</legend>${addresses.length ? field('Saved address', `<select id="saved-address"><option value="">Enter a new address</option>${addresses.map(a => `<option value="${a.id}">${esc(a.label || a.area)} · ${esc(a.street)}, ${esc(a.city)}</option>`).join('')}</select>`, ' field-wide') : ''}<div class="form-grid">${field('City / governorate', `<select name="city" required><option value="">Choose city</option>${cities.map(x => `<option>${esc(x)}</option>`).join('')}</select>`, ' field-wide')}${addressFields.map(([x, ac]) => field(`${x}${required(x.toLowerCase()) ? '' : ' <small>Optional</small>'}`, `<input name="${x.toLowerCase()}"${required(x.toLowerCase()) ? ' required' : ''} maxlength="150"${ac ? ` autocomplete="${ac}"` : ''}>`)).join('')}</div>${s ? '<label class="check-row"><input name="save" type="checkbox"><span>Save this address to my account</span></label>' : ''}</fieldset><fieldset><legend>Location pin <small>Optional</small></legend><button type="button" id="location" class="button-secondary">Use my current location</button><p id="location-message" class="field-hint">You can order without a location pin. It helps the courier find you.</p></fieldset><div class="order-rules"><p><strong>Before you order:</strong> you pay the seller directly. We email you when the seller confirms. You can cancel instantly until then. After the seller marks your order delivered, you have 3 days to confirm or report a problem.</p></div><label class="check-row"><input name="consent" type="checkbox" required><span>I agree that my name, phone and address are shared with the seller to deliver my order, and that Finds emails me about it.</span></label><button class="order-button">Place order</button><p id="feedback" role="status" class="form-feedback"></p></form></div></section>`;
+    root.innerHTML = `<section class="checkout"><a class="back-link" href="#/product/${encodeURIComponent(p.id)}">← back to the piece</a><div class="checkout-head"><h1>ORDER THIS <span>PIECE</span></h1><p>Tell the seller where it should go. Nothing is charged here: the seller contacts you to arrange payment and delivery.</p>${s ? '' : '<p class="field-hint">Ordering as a guest. <a href="#/account">Sign in</a> to save your details and see your orders in one place.</p>'}</div><div class="checkout-layout"><aside class="checkout-summary" aria-label="Your piece"><img src="${esc(p.image)}" alt="" decoding="async"><div><p class="summary-shop">${esc(shop?.name || '')}</p><p class="summary-name">${esc(p.name)}</p><p class="summary-meta">${p.size ? `Size ${esc(p.size)}` : ''}</p><p class="summary-price">${money(p.price)}</p>${shop?.paymentNote ? `<p class="summary-meta"><strong>Payment:</strong> ${esc(shop.paymentNote)}</p>` : ''}</div></aside><form id="order-form" class="finds-form"><fieldset><legend>Your details</legend><div class="form-grid">${field('Name', `<input name="name" required minlength="2" maxlength="120" autocomplete="name" value="${esc(profile?.full_name || '')}">`)}${field('Phone', `<input name="phone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="01X XXXX XXXX" value="${esc(localPhone(profile?.phone))}">`)}${field('Email <small>for your order confirmation</small>', `<input name="email" type="email" required maxlength="254" autocomplete="email" value="${esc(s?.user?.email || '')}">`, ' field-wide')}</div></fieldset><fieldset><legend>Delivery address</legend>${addresses.length ? field('Saved address', `<select id="saved-address"><option value="">Enter a new address</option>${addresses.map(a => `<option value="${a.id}">${esc(a.label || a.area)} · ${esc(a.street)}, ${esc(a.city)}</option>`).join('')}</select>`, ' field-wide') : ''}<div class="form-grid">${field('City / governorate', `<select name="city" required><option value="">Choose city</option>${cities.map(x => `<option>${esc(x)}</option>`).join('')}</select>`, ' field-wide')}${addressFields.map(([x, ac]) => field(`${x}${required(x.toLowerCase()) ? '' : ' <small>Optional</small>'}`, `<input name="${x.toLowerCase()}"${required(x.toLowerCase()) ? ' required' : ''} maxlength="150"${ac ? ` autocomplete="${ac}"` : ''}>`)).join('')}</div>${s ? '<label class="check-row"><input name="save" type="checkbox"><span>Save this address to my account</span></label>' : ''}</fieldset><fieldset><legend>Delivery location <small>Optional</small></legend><p class="field-hint">A map pin helps the courier find your door. It’s shared only with the seller of this piece. You can skip it and use the written address.</p><div class="pin-actions"><button type="button" id="location" class="button-secondary">Use my location</button><button type="button" id="pick-map" class="button-secondary">Choose on the map</button></div><div id="pin-panel" class="pin-panel" hidden><div id="pin-map" class="pin-map" aria-label="Map: drag the pin or tap the map to move it"></div><div class="pin-actions"><button type="button" id="pin-confirm" class="button-secondary">Confirm this location</button><button type="button" id="pin-remove" class="text-button">Remove pin</button></div></div><p id="location-message" class="field-hint" role="status"></p></fieldset><div class="order-rules"><p><strong>Before you order:</strong> you pay the seller directly. Your order is confirmed as soon as you place it. You can cancel it until it’s in transit. After the seller marks your order delivered, you have 3 days to confirm or report a problem.</p></div><label class="check-row"><input name="consent" type="checkbox" required><span>I agree that my name, phone and address are shared with the seller to deliver my order, and that Finds emails me about it.</span></label><button class="order-button">Place order</button><p id="feedback" role="status" class="form-feedback"></p></form></div></section>`;
     const f = root.querySelector('#order-form');
     const fill = a => { f.elements.city.value = a?.city || ''; addressKeys.forEach(k => { f.elements[k].value = a?.[k] || ''; }); if (f.elements.save) f.elements.save.checked = false; };
     const saved = root.querySelector('#saved-address');
     if (saved) { saved.onchange = () => fill(addresses.find(a => String(a.id) === saved.value)); saved.value = String(addresses[0].id); fill(addresses[0]); }
-    let pin = null;
+    let pin = null, map = null, marker = null;
+    const requestKey = crypto.randomUUID();
+    const panel = root.querySelector('#pin-panel'), msg = root.querySelector('#location-message');
+    const note = (text, state = '') => { msg.textContent = text; msg.className = `field-hint${state ? ` is-${state}` : ''}`; };
+    const centers = {Alexandria: [31.2001, 29.9187], Cairo: [30.0444, 31.2357], Giza: [30.0131, 31.2089]};
+    const loadMap = () => window.L ? Promise.resolve() : new Promise((ok, bad) => {
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'vendor/leaflet/leaflet.css'; document.head.appendChild(css);
+      const js = document.createElement('script'); js.src = 'vendor/leaflet/leaflet.js'; js.onload = ok; js.onerror = bad; document.head.appendChild(js);
+    });
+    const moved = () => { pin = null; note('Pin moved. Confirm this location to use it.'); };
+    async function openMap(lat, lng, zoom) {
+      try { await loadMap(); } catch { note('The map couldn’t load. You can continue with your written address.'); return false; }
+      panel.hidden = false;
+      if (!map) {
+        map = L.map(root.querySelector('#pin-map'), {scrollWheelZoom: false});
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+        marker = L.marker([lat, lng], {draggable: true, title: 'Delivery location'}).addTo(map);
+        marker.on('dragend', moved);
+        map.on('click', e => { marker.setLatLng(e.latlng); moved(); });
+      } else marker.setLatLng([lat, lng]);
+      map.setView([lat, lng], zoom); setTimeout(() => map.invalidateSize(), 0);
+      pin = null; return true;
+    }
     root.querySelector('#location').onclick = () => {
-      const msg = root.querySelector('#location-message');
-      if (!navigator.geolocation) { msg.textContent = 'Location unavailable. You can continue with your address.'; msg.className = 'field-hint'; return; }
-      msg.textContent = 'Finding location…'; msg.className = 'field-hint';
-      navigator.geolocation.getCurrentPosition(pos => {
-        pin = `https://www.google.com/maps?q=${pos.coords.latitude},${pos.coords.longitude}`;
-        msg.textContent = pos.coords.accuracy > 100 ? 'Location pin added, but it’s approximate. Make sure your written address is complete.' : 'Location pin added.';
-        msg.className = 'field-hint is-success';
-      }, () => { pin = null; msg.textContent = 'Location unavailable. You can continue with your address.'; msg.className = 'field-hint'; }, {timeout:10000});
+      if (!navigator.geolocation) { note('Your browser can’t share its location. Choose on the map or use your written address.'); return; }
+      note('Asking your browser for your location…');
+      navigator.geolocation.getCurrentPosition(async pos => {
+        if (await openMap(pos.coords.latitude, pos.coords.longitude, 17))
+          note(pos.coords.accuracy > 100 ? `This is approximate (about ${Math.round(pos.coords.accuracy)} m). Drag the pin to your building, then confirm.` : 'Check the pin, drag it if needed, then confirm.');
+      }, () => note('Location wasn’t shared. Choose on the map or use your written address.'), {timeout: 10000, enableHighAccuracy: true});
     };
+    root.querySelector('#pick-map').onclick = async () => {
+      const c = centers[f.elements.city.value];
+      if (await openMap(...(c || [30.6, 30.9]), c ? 13 : 6)) note('Tap the map or drag the pin to your building, then confirm.');
+    };
+    root.querySelector('#pin-confirm').onclick = () => {
+      const {lat, lng} = marker.getLatLng();
+      pin = `https://www.google.com/maps?q=${lat.toFixed(5)},${lng.toFixed(5)}`;
+      note('Location confirmed. The seller will see this pin with your address.', 'success');
+    };
+    root.querySelector('#pin-remove').onclick = () => { pin = null; panel.hidden = true; note('Pin removed. Your written address will be used.'); };
     f.onsubmit = async e => {
       e.preventDefault();
       const button = f.querySelector('button:not([type])'), out = f.querySelector('#feedback');
+      if (!panel.hidden && !pin) { setFeedback(out, 'Confirm the map pin, or remove it, before placing your order.', 'error'); return; }
       button.disabled = true; setFeedback(out, 'Placing order…', 'pending');
       try {
         const address = addressKeys.filter(k => f.elements[k].value.trim()).map(k => `${k[0].toUpperCase() + k.slice(1)}: ${f.elements[k].value.trim()}`).join(', ');
-        result = await call({action:'place', productId:id, name:f.elements.name.value, phone:f.elements.phone.value, email:f.elements.email.value.trim(), city:f.elements.city.value, address, mapLink:pin, consent:f.elements.consent.checked});
+        result = await call({action:'place', productId:id, name:f.elements.name.value, phone:f.elements.phone.value, email:f.elements.email.value.trim(), city:f.elements.city.value, address, mapLink:pin, requestKey, consent:f.elements.consent.checked});
         result = {...result, productName:result.productName || p.name, shopName:result.shopName || shop?.name || '', price:result.price ?? p.price, city:result.city || f.elements.city.value, signedIn:!!s};
         if (s && f.elements.save?.checked) {
           const row = {city:f.elements.city.value}; addressKeys.forEach(k => { row[k] = f.elements[k].value.trim(); });
