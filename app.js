@@ -453,7 +453,6 @@
     html.classList.toggle('sidebar-mini', mini);
     collapseButton.setAttribute('aria-expanded', String(!mini));
     collapseButton.setAttribute('aria-label', mini ? 'Expand menu' : 'Collapse menu');
-    collapseButton.querySelector('.sidebar-link-label').textContent = mini ? 'Expand menu' : 'Collapse menu';
     try { localStorage.setItem('finds-sidebar', mini ? 'mini' : 'full'); } catch {}
   }
   setSidebarMini(document.documentElement.classList.contains('sidebar-mini'), false);
