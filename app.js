@@ -266,7 +266,7 @@
 
   function closeMenu() {
     menu.classList.remove('menu-open');
-    menu.setAttribute('aria-hidden', String(!window.matchMedia('(min-width: 1025px)').matches));
+    menu.setAttribute('aria-hidden', String(!window.matchMedia('(min-width: 761px)').matches));
     scrim.hidden = true;
     menuToggle.setAttribute('aria-expanded', 'false');
     menuToggle.setAttribute('aria-label', 'Open navigation');
@@ -442,6 +442,26 @@
     menuToggle.setAttribute('aria-expanded', String(open));
     menuToggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
     document.body.classList.toggle('menu-visible', open);
+  });
+  const collapseButton = document.getElementById('sidebar-collapse');
+  function setSidebarMini(mini, animate = true) {
+    const html = document.documentElement;
+    if (animate) {
+      html.classList.add('sidebar-animating');
+      window.setTimeout(() => { html.classList.remove('sidebar-animating'); fillTicker(); }, 280);
+    }
+    html.classList.toggle('sidebar-mini', mini);
+    collapseButton.setAttribute('aria-expanded', String(!mini));
+    collapseButton.setAttribute('aria-label', mini ? 'Expand menu' : 'Collapse menu');
+    collapseButton.querySelector('.sidebar-link-label').textContent = mini ? 'Expand menu' : 'Collapse menu';
+    try { localStorage.setItem('finds-sidebar', mini ? 'mini' : 'full'); } catch {}
+  }
+  setSidebarMini(document.documentElement.classList.contains('sidebar-mini'), false);
+  collapseButton.addEventListener('click', () => setSidebarMini(!document.documentElement.classList.contains('sidebar-mini')));
+  document.addEventListener('keydown', event => {
+    if (event.key === '[' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.target.closest('input, textarea, select, [contenteditable="true"]') && window.matchMedia('(min-width: 761px)').matches) {
+      setSidebarMini(!document.documentElement.classList.contains('sidebar-mini'));
+    }
   });
   drawerClose.addEventListener('click', closeMenu);
   scrim.addEventListener('click', closeMenu);

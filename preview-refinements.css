@@ -378,3 +378,39 @@ a.order-button{text-decoration:none}
   .product-card,.shop-card,.product-card.reveal-on-scroll.is-visible,.shop-card.reveal-on-scroll.is-visible{transform:none!important}
 }
 @media(max-width:760px){body:has(#sticky-order) .site-footer{padding-bottom:calc(84px + env(safe-area-inset-bottom))}}
+
+/* Collapsible sidebar (tablet and desktop). The phone drawer is unchanged. */
+.mini-icon,.collapse-icon{width:18px;height:18px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mini-icon{display:none}
+.sidebar-collapse{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;margin-top:var(--space-3);padding:8px 3px;border:0;border-top:1px solid var(--border);background:transparent;color:var(--text-2);font:700 10px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;cursor:pointer;transition:color .18s ease}
+.sidebar-collapse:hover{color:var(--accent-text)}
+.collapse-icon{transition:transform .24s var(--ease-out)}
+.sidebar-animating .sidebar,.sidebar-animating .page-frame{transition:width .24s var(--ease-out),margin-left .24s var(--ease-out),padding .24s var(--ease-out)}
+
+@media(min-width:761px){
+  .sidebar-mini{--sidebar-width:76px}
+  .sidebar-mini .sidebar{padding:20px 12px 18px}
+  .sidebar-mini .sidebar-brand-row{justify-content:center}
+  .sidebar-mini .sidebar-brand{width:50px}
+  .sidebar-mini .sidebar-nav{margin-top:30px}
+  .sidebar-mini .sidebar-nav a{justify-content:center;padding:0;overflow:visible}
+  .sidebar-mini .sidebar-nav a:before{left:-12px;transform:scaleY(0);transition:transform .2s ease}
+  .sidebar-mini .sidebar-nav a:hover:before,.sidebar-mini .sidebar-nav a.active:before{transform:scaleY(1)}
+  .sidebar-mini .sidebar-nav a:after{display:none}
+  .sidebar-mini .nav-symbol{font-size:12px;font-weight:800;color:var(--text)}
+  .sidebar-mini .sidebar-nav .active .nav-symbol,.sidebar-mini .sidebar-nav a:hover .nav-symbol{color:var(--accent-text)}
+  .sidebar-mini .sidebar-bottom>a{justify-content:center;padding:12px 0;color:var(--text-2)}
+  .sidebar-mini .sidebar-bottom>a:hover,.sidebar-mini .sidebar-bottom>a.active{color:var(--accent-text)}
+  .sidebar-mini .sidebar-bottom>a>span[aria-hidden]{display:none}
+  .sidebar-mini .mini-icon{display:block}
+  .sidebar-mini .sidebar-bottom p{display:none}
+  .sidebar-mini .sidebar-collapse{justify-content:center;padding:10px 0}
+  .sidebar-mini .collapse-icon{transform:rotate(180deg)}
+
+  /* Labels fly out as tooltips while collapsed */
+  .sidebar-mini .sidebar-nav a,.sidebar-mini .sidebar-bottom>a,.sidebar-mini .sidebar-collapse{position:relative}
+  .sidebar-mini .nav-label,.sidebar-mini .sidebar-link-label{position:absolute;z-index:50;left:calc(100% + 14px);top:50%;padding:7px 10px;border:1px solid var(--accent);background:var(--sidebar);box-shadow:3px 3px 0 var(--hard-shadow);color:var(--text);font:700 11px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;opacity:0;pointer-events:none;transform:translate(-4px,-50%);transition:opacity .15s ease,transform .15s ease}
+  .sidebar-mini a:hover .nav-label,.sidebar-mini a:focus-visible .nav-label,.sidebar-mini a:hover .sidebar-link-label,.sidebar-mini a:focus-visible .sidebar-link-label,.sidebar-mini .sidebar-collapse:hover .sidebar-link-label,.sidebar-mini .sidebar-collapse:focus-visible .sidebar-link-label{opacity:1;transform:translate(0,-50%)}
+}
+@media(max-width:760px){.sidebar-collapse{display:none}}
+@media(prefers-reduced-motion:reduce){.sidebar-animating .sidebar,.sidebar-animating .page-frame,.collapse-icon{transition:none}}
