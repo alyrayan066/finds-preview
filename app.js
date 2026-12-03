@@ -23,6 +23,12 @@
   const slug = value => String(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const shopFor = id => data.shops.find(shop => shop.id === id);
   const productsFor = id => data.products.filter(product => product.shop === id);
+  const isSold = product => product.status !== 'available';
+  const availableFirst = (a, b) => Number(isSold(a)) - Number(isSold(b));
+  const publicCode = id => /^FN-\d+$/i.test(String(id)) ? String(id).toUpperCase() : '';
+  const pieces = count => `${count} ${count === 1 ? 'piece' : 'pieces'}`;
+  const dayRange = value => String(value ?? '').replace(/\s*-\s*/g, '–');
+  const instagramHandle = shop => shop.instagram && shop.instagram !== 'seller_username' ? shop.instagram.replace(/^@/, '') : '';
   const stylePath = style => `#/style/${encodeURIComponent(slug(style))}`;
   const itemPath = item => `#/item/${encodeURIComponent(slug(item))}`;
   const browsePath = (style = '', item = '') => style && item
@@ -37,6 +43,12 @@
 
   function image(src, alt, className = '', eager = false) {
     return `<img class="${className}" src="${escapeHTML(src)}?v=refined-20261122" alt="${escapeHTML(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+  }
+
+  function deliveryList(shop) {
+    const rows = (shop.deliveryTimes || []).filter(row => row && row.city && row.days);
+    if (!rows.length && !shop.otherCitiesDays) return '';
+    return `<div class="delivery-block"><h2 class="block-title">Delivery times</h2><dl class="delivery-list">${rows.map(row => `<div><dt>${escapeHTML(row.city)}</dt><dd>${escapeHTML(dayRange(row.days))} days</dd></div>`).join('')}${shop.otherCitiesDays ? `<div><dt>Other cities</dt><dd>${escapeHTML(dayRange(shop.otherCitiesDays))} days</dd></div>` : ''}</dl><p class="block-note">Estimates from the seller, counted after payment.</p></div>`;
   }
 
   function styleStrip(activeStyle = '', activeItem = '') {
@@ -63,38 +75,38 @@
 
   function productCard(product) {
     const shop = shopFor(product.shop);
-    const sold = product.status === 'sold';
+    const sold = isSold(product);
+    const href = `#/product/${encodeURIComponent(product.id)}`;
     const alternate = product.alternateImage
-      ? image(product.alternateImage, `${product.name} alternate view`, 'product-image product-image-alt')
+      ? image(product.alternateImage, '', 'product-image product-image-alt')
       : '';
     return `<article class="product-card${sold ? ' is-sold' : ''}">
-      <a class="product-image-link" href="#/product/${encodeURIComponent(product.id)}" aria-label="View ${escapeHTML(product.name)}">
-        ${image(product.image, product.name, 'product-image product-image-primary')}${alternate}
+      <a class="product-image-link" href="${href}" tabindex="-1" aria-hidden="true">
+        ${image(product.image, '', 'product-image product-image-primary')}${alternate}
         ${product.style ? `<span class="product-style">${escapeHTML(product.style)}</span>` : ''}
-        <span class="product-id">${escapeHTML(product.id)}</span>
         ${sold ? '<span class="sold-stamp">SOLD</span>' : ''}
       </a>
       <div class="product-card-copy">
-        <div class="product-title-row">
-          <a class="product-name" href="#/product/${encodeURIComponent(product.id)}">${escapeHTML(product.name)}</a>
-          <span class="product-price">${money(product.price)}</span>
-        </div>
-        <div class="product-size-row"><span>SIZE <b>${escapeHTML(product.size)}</b></span><a href="#/shop/${encodeURIComponent(shop.id)}">${escapeHTML(shop.name)}</a></div>
+        <a class="product-name" href="${href}">${escapeHTML(product.name)}${sold ? '<span class="visually-hidden">, sold</span>' : ''}</a>
+        <div class="product-meta"><span class="product-price">${money(product.price)}</span>${product.size ? `<span class="product-size">Size <b>${escapeHTML(product.size)}</b></span>` : ''}</div>
+        ${shop ? `<a class="product-shop" href="#/shop/${encodeURIComponent(shop.id)}">${escapeHTML(shop.name)}</a>` : ''}
       </div>
     </article>`;
   }
 
-  function shopCard(shop, index) {
-    const count = productsFor(shop.id).length;
+  function shopCard(shop) {
+    const all = productsFor(shop.id);
+    const available = all.filter(product => !isSold(product)).length;
+    const label = available ? `${available} available now` : all.length ? 'All pieces sold' : 'New shop';
     return `<article class="shop-card">
-      <a class="shop-cover-link" href="#/shop/${encodeURIComponent(shop.id)}" aria-label="Visit ${escapeHTML(shop.name)}">
-        ${image(shop.cover, `${shop.name} sample cover`, 'shop-cover')}
-        <span class="cover-label">SAMPLE SHOP · 0${index + 1}</span>
+      <a class="shop-cover-link" href="#/shop/${encodeURIComponent(shop.id)}" tabindex="-1" aria-hidden="true">
+        ${image(shop.cover, '', 'shop-cover')}
+        <span class="cover-label${available ? ' has-stock' : ''}">${label}</span>
       </a>
       <div class="shop-card-body">
-        ${image(shop.logo, `${shop.name} placeholder logo`, 'shop-avatar')}
-        <div class="shop-summary"><a class="shop-name" href="#/shop/${encodeURIComponent(shop.id)}">${escapeHTML(shop.name)}</a><p>${escapeHTML(shop.description)}</p></div>
-        <span class="shop-count"><b>${String(count).padStart(2, '0')}</b><small>PIECES</small></span>
+        ${image(shop.logo, '', 'shop-avatar')}
+        <div class="shop-summary"><a class="shop-name" href="#/shop/${encodeURIComponent(shop.id)}">${escapeHTML(shop.name)}</a>${shop.description ? `<p>${escapeHTML(shop.description)}</p>` : ''}</div>
+        <span class="shop-count" aria-label="${pieces(all.length)}"><b>${String(all.length).padStart(2, '0')}</b><small>${all.length === 1 ? 'PIECE' : 'PIECES'}</small></span>
       </div>
     </article>`;
   }
@@ -118,34 +130,46 @@
         <div><h2 id="shops-title">MEET THE <span>SHOPS</span></h2></div>
         <a class="text-link" href="#/shops">ALL SHOPS <b aria-hidden="true">${arrowIcon()}</b></a>
       </div>
-      <div class="shop-grid">${data.shops.map((shop, index) => shopCard(shop, index)).join('')}</div>
+      <div class="shop-grid">${data.shops.map(shopCard).join('')}</div>
+    </section>
+    ${availableNow()}`;
+  }
+
+  function availableNow() {
+    const available = data.products.filter(product => !isSold(product)).slice(0, 8);
+    if (!available.length) return '';
+    return `<section class="content-section" aria-labelledby="available-title">
+      <div class="section-heading">
+        <div><h2 id="available-title">AVAILABLE <span>NOW</span></h2></div>
+        <a class="text-link" href="#/items">ALL ITEMS <b aria-hidden="true">${arrowIcon()}</b></a>
+      </div>
+      <div class="product-grid">${available.map(productCard).join('')}</div>
     </section>`;
   }
 
   function shopsPage() {
     return `<section class="page-intro"><h1>MEET THE <span>SHOPS</span></h1><p>Meet the people behind the pieces.</p></section>
-      <div class="shop-grid shop-grid-page">${data.shops.map((shop, index) => shopCard(shop, index)).join('')}</div>`;
+      <div class="shop-grid shop-grid-page">${data.shops.map(shopCard).join('')}</div>`;
   }
 
   function filteredProductsPage(style = '', item = '', markAll = false) {
     const products = data.products.filter(product => (!style || product.style === style) && (!item || product.itemType === item))
-      .sort((a, b) => Number(a.status === 'sold') - Number(b.status === 'sold'));
-    const pieceLabel = products.length === 1 ? 'PIECE' : 'PIECES';
-    const eyebrow = style && item ? `STYLE + ITEM · ${products.length} ${pieceLabel}`
-      : style ? `THE STYLE EDIT · ${products.length} ${pieceLabel}`
-      : item ? `SHOP BY ITEM · ${products.length} ${pieceLabel}`
-      : `ALL CLOTHING · ${products.length} ${pieceLabel}`;
-    const heading = style && item ? `${style} · ${item}` : style || item || 'ALL';
+      .sort(availableFirst);
+    const availableCount = products.filter(product => !isSold(product)).length;
+    const eyebrow = `${pieces(products.length)}${products.length ? `, ${availableCount} available` : ''}`;
+    const heading = style && item ? `${style} ${item}` : style || item || 'ALL';
     const headingEnd = style || item ? 'FINDS' : 'ITEMS';
-    const description = style && item ? `Pieces matching ${style} + ${item} from every shop. Available finds come first.`
-      : style ? 'Pieces from every shop, gathered by style. Available finds come first.'
-      : item ? `Browse ${item.toLowerCase()} from every shop. Available finds come first.`
-      : 'Browse clothing from all shops. Choose a style or item above to narrow the results.';
-    const resets = `${style ? `<a class="text-link item-reset" href="${browsePath('', item)}">CLEAR STYLE · ${escapeHTML(style)}</a>` : ''}${item ? `<a class="text-link item-reset" href="${browsePath(style, '')}">CLEAR ITEM · ${escapeHTML(item)}</a>` : ''}`;
+    const description = style && item ? `${item} in the ${style} style, from every shop. Available pieces come first.`
+      : style ? `Pieces in the ${style} style, from every shop. Available pieces come first.`
+      : item ? `${item} from every shop. Available pieces come first.`
+      : 'Clothing from every shop. Pick a style or an item above to narrow it down.';
+    const resets = `${style ? `<a class="filter-chip" href="${browsePath('', item)}" aria-label="Remove style filter ${escapeHTML(style)}">Style: ${escapeHTML(style)}<span aria-hidden="true">×</span></a>` : ''}${item ? `<a class="filter-chip" href="${browsePath(style, '')}" aria-label="Remove item filter ${escapeHTML(item)}">Item: ${escapeHTML(item)}<span aria-hidden="true">×</span></a>` : ''}`;
+    const emptyCopy = style && item ? `Nothing in ${style} ${item.toLowerCase()} right now. Remove one filter to see more.`
+      : 'Nothing here right now. New pieces are added as sellers list them.';
     const resultMarkup = products.length
       ? `<div class="product-grid">${products.map(productCard).join('')}</div>`
-      : `<div class="empty-state" role="status"><h2>NO MATCHES</h2><p>Nothing matches ${escapeHTML(style)} + ${escapeHTML(item)}. Clear either filter to broaden the results.</p></div>`;
-    return `${styleStrip(style, item)}${itemStrip(item, style, markAll || (!item && Boolean(style)))}<section class="page-intro style-intro item-intro"><p class="eyebrow">${eyebrow}</p><h1>${escapeHTML(heading)} <span>${headingEnd}</span></h1><p>${escapeHTML(description)}</p>${resets ? `<div class="filter-reset-row" aria-label="Clear filters">${resets}</div>` : ''}</section>${resultMarkup}`;
+      : `<div class="empty-state" role="status"><h2>NO MATCHES</h2><p>${escapeHTML(emptyCopy)}</p><a class="text-link" href="#/items">SEE ALL ITEMS <b aria-hidden="true">${arrowIcon()}</b></a></div>`;
+    return `${styleStrip(style, item)}${itemStrip(item, style, markAll || (!item && Boolean(style)))}<section class="page-intro style-intro item-intro"><p class="eyebrow">${eyebrow}</p><h1>${escapeHTML(heading)} <span>${headingEnd}</span></h1><p>${escapeHTML(description)}</p>${resets ? `<div class="filter-reset-row" aria-label="Active filters">${resets}</div>` : ''}</section>${resultMarkup}`;
   }
 
   function stylePage(styleSlug) {
@@ -171,14 +195,16 @@
   function shopPage(id) {
     const shop = shopFor(id);
     if (!shop) return notFound();
-    const products = productsFor(id)
-      .sort((a, b) => Number(a.status === 'sold') - Number(b.status === 'sold'));
+    const products = productsFor(id).sort(availableFirst);
+    const available = products.filter(product => !isSold(product)).length;
+    const handle = instagramHandle(shop);
     return `<section class="storefront">
-      <div class="store-cover-wrap">${image(shop.cover, `${shop.name} cover`, 'store-cover', true)}<span class="store-cover-sticker">SAMPLE COVER ✦</span></div>
-      <div class="store-heading">${image(shop.logo, `${shop.name} placeholder logo`, 'store-logo')}<div><p class="eyebrow">INDEPENDENT SELLER</p><h1>${escapeHTML(shop.name)}</h1><p class="store-description">${escapeHTML(shop.description)}</p>${(shop.deliveryTimes || []).map(d => `<p>${escapeHTML(d.city)}: ${escapeHTML(d.days)} days</p>`).join('')}${shop.otherCitiesDays ? `<p>Other cities: ${escapeHTML(shop.otherCitiesDays)} days</p>` : ''}</div></div>
-      <div class="store-products-head"><h2>THE COLLECTION <span>(${products.length})</span></h2><span>AVAILABLE AND SOLD</span></div>
-      <div class="product-grid">${products.map(productCard).join('')}</div>
-      ${shop.instagram && shop.instagram !== 'seller_username' ? `<footer class="store-contact"><a href="https://www.instagram.com/${encodeURIComponent(shop.instagram.replace(/^@/,''))}" target="_blank" rel="noopener noreferrer">INSTAGRAM @${escapeHTML(shop.instagram.replace(/^@/,''))} <span aria-hidden="true">${arrowIcon()}</span></a></footer>` : ''}
+      <div class="store-cover-wrap">${image(shop.cover, '', 'store-cover', true)}</div>
+      <div class="store-heading">${image(shop.logo, '', 'store-logo')}<div class="store-identity"><p class="eyebrow">INDEPENDENT SELLER</p><h1>${escapeHTML(shop.name)}</h1>${shop.description ? `<p class="store-description">${escapeHTML(shop.description)}</p>` : ''}
+        <ul class="store-stats"><li><b>${available}</b> available</li><li><b>${products.length - available}</b> sold</li>${handle ? `<li><a href="https://www.instagram.com/${encodeURIComponent(handle)}" target="_blank" rel="noopener noreferrer">Instagram @${escapeHTML(handle)} <span aria-hidden="true">${arrowIcon()}</span></a></li>` : ''}</ul></div></div>
+      ${deliveryList(shop)}
+      <div class="store-products-head"><h2>THE COLLECTION <span>(${products.length})</span></h2>${products.length ? '<span>Available pieces first</span>' : ''}</div>
+      ${products.length ? `<div class="product-grid">${products.map(productCard).join('')}</div>` : `<div class="empty-state" role="status"><h2>NOTHING LISTED YET</h2><p>${escapeHTML(shop.name)} hasn’t added any pieces. Browse other shops in the meantime.</p><a class="text-link" href="#/items">SEE ALL ITEMS <b aria-hidden="true">${arrowIcon()}</b></a></div>`}
     </section>`;
   }
 
@@ -186,17 +212,29 @@
     const product = data.products.find(item => item.id === id);
     if (!product) return notFound();
     const shop = shopFor(product.shop);
-    const sold = product.status === 'sold';
-    const order = sold ? '<button class="order-button" type="button" disabled>SOLD · NOT AVAILABLE</button>' : `<a class="order-button inline-button" href="#/order/${encodeURIComponent(product.id)}">ORDER</a>`;
-    return `<a class="back-link" href="#/shop/${encodeURIComponent(shop.id)}">${arrowIcon('left')} BACK TO ${escapeHTML(shop.name)}</a>
+    const sold = isSold(product);
+    const code = publicCode(product.id);
+    const orderHref = `#/order/${encodeURIComponent(product.id)}`;
+    const order = sold
+      ? '<button class="order-button" type="button" disabled>Sold</button><p class="order-note">This piece found its home. Each find is one of a kind, so it won’t be restocked.</p>'
+      : `<a class="order-button" href="${orderHref}">Order this piece</a><p class="order-note">You pay the seller directly. After you order, the seller contacts you to arrange payment and delivery.</p>`;
+    const photos = [product.image, product.alternateImage].filter(Boolean);
+    const thumbs = photos.length > 1
+      ? `<div class="detail-thumbs" role="group" aria-label="Photos">${photos.map((src, index) => `<button type="button" class="detail-thumb${index ? '' : ' is-active'}" data-photo="${escapeHTML(src)}" aria-pressed="${index ? 'false' : 'true'}" aria-label="Show photo ${index + 1} of ${photos.length}">${image(src, '', 'detail-thumb-image').replace(' loading="lazy"', '')}</button>`).join('')}</div>`
+      : '';
+    const more = shop ? productsFor(shop.id).filter(item => item.id !== product.id && !isSold(item)).slice(0, 4) : [];
+    return `${shop ? `<a class="back-link" href="#/shop/${encodeURIComponent(shop.id)}">${arrowIcon('left')} back to ${escapeHTML(shop.name)}</a>` : ''}
       <section class="product-detail">
-        <div class="detail-image-wrap">${image(product.image, product.name, 'detail-image', true)}${sold ? '<span class="sold-stamp detail-sold">SOLD</span>' : ''}${product.alternateImage ? `<button type="button" class="danger" data-photo-toggle data-primary="${escapeHTML(product.image)}" data-alternate="${escapeHTML(product.alternateImage)}">View alternate photo</button>` : ''}</div>
-        <div class="detail-copy"><p class="eyebrow">${sold ? 'FOUND ITS HOME' : 'ONE OF A KIND'}</p><p class="product-id">${escapeHTML(product.id)}</p><h1>${escapeHTML(product.name)}</h1><p class="detail-price">${money(product.price)}</p>
-          <div class="status-pill${sold ? ' status-sold' : ''}"><span></span>${sold ? 'SOLD' : 'AVAILABLE'}</div>
-          <dl class="product-facts"><div><dt>SIZE</dt><dd>${escapeHTML(product.size)}</dd></div><div><dt>CONDITION</dt><dd>${escapeHTML(product.condition)}</dd></div>${product.style ? `<div><dt>STYLE</dt><dd><a href="${stylePath(product.style)}">${escapeHTML(product.style)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}<div><dt>ITEM TYPE</dt><dd>${escapeHTML(product.itemType || 'Not specified')}</dd></div><div><dt>SHOP</dt><dd><a href="#/shop/${encodeURIComponent(shop.id)}">${escapeHTML(shop.name)}&nbsp;${arrowIcon()}</a></dd></div><div><dt>PRODUCT ID</dt><dd>${escapeHTML(product.id)}</dd></div></dl>
-          <div class="order-area">${order}</div>
+        <div class="detail-gallery"><div class="detail-image-wrap">${image(product.image, product.name, 'detail-image', true)}${sold ? '<span class="sold-stamp detail-sold">SOLD</span>' : ''}</div>${thumbs}</div>
+        <div class="detail-copy">${shop ? `<a class="detail-shop" href="#/shop/${encodeURIComponent(shop.id)}">${escapeHTML(shop.name)}</a>` : ''}<h1>${escapeHTML(product.name)}</h1><p class="detail-price">${money(product.price)}</p>
+          <div class="status-pill${sold ? ' status-sold' : ''}"><span></span>${sold ? 'Sold' : 'Available, one of a kind'}</div>
+          <dl class="product-facts">${product.size ? `<div><dt>Size</dt><dd>${escapeHTML(product.size)}</dd></div>` : ''}${product.condition ? `<div><dt>Condition</dt><dd>${escapeHTML(product.condition)}</dd></div>` : ''}${product.style ? `<div><dt>Style</dt><dd><a href="${stylePath(product.style)}">${escapeHTML(product.style)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${product.itemType ? `<div><dt>Item</dt><dd><a href="${itemPath(product.itemType)}">${escapeHTML(product.itemType)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${code ? `<div><dt>Product code</dt><dd class="tabular">${escapeHTML(code)}</dd></div>` : ''}</dl>
+          <div class="order-area" id="order-area">${order}</div>
+          ${shop ? deliveryList(shop) : ''}
         </div>
-      </section>`;
+      </section>
+      ${more.length ? `<section class="content-section more-from" aria-labelledby="more-title"><div class="section-heading"><div><h2 id="more-title">MORE FROM <span>${escapeHTML(shop.name)}</span></h2></div><a class="text-link" href="#/shop/${encodeURIComponent(shop.id)}">VISIT THE SHOP <b aria-hidden="true">${arrowIcon()}</b></a></div><div class="product-grid">${more.map(productCard).join('')}</div></section>` : ''}
+      ${sold ? '' : `<div class="sticky-order" id="sticky-order" aria-hidden="true"><div class="sticky-order-copy"><span>${escapeHTML(product.name)}</span><b>${money(product.price)}</b></div><a class="order-button" href="${orderHref}" tabindex="-1">Order</a></div>`}`;
   }
 
   function policyPage() {
@@ -236,9 +274,45 @@
   }
 
   let renderedOnce = false;
+  let renderCount = 0;
+  let stickyObserver = null;
+
+  function loadingState(route) {
+    const cards = Array.from({ length: route === 'shops' || route === 'home' ? 3 : 8 }, () => '<div class="skeleton-card"><div class="skeleton-block"></div><div class="skeleton-line"></div><div class="skeleton-line is-short"></div></div>').join('');
+    const grid = route === 'shops' || route === 'home' ? 'shop-grid' : 'product-grid';
+    return `<div class="loading-state"><span class="visually-hidden" role="status">Loading pieces…</span>${route === 'home' ? '' : '<div class="skeleton-title"></div>'}<div class="${grid}" aria-hidden="true">${cards}</div></div>`;
+  }
+
+  function bindGallery() {
+    const main = root.querySelector('.detail-image');
+    const thumbs = [...root.querySelectorAll('.detail-thumb')];
+    if (!main || !thumbs.length) return;
+    thumbs.forEach(thumb => thumb.addEventListener('click', () => {
+      main.src = `${thumb.dataset.photo}?v=refined-20261122`;
+      thumbs.forEach(other => {
+        const active = other === thumb;
+        other.classList.toggle('is-active', active);
+        other.setAttribute('aria-pressed', String(active));
+      });
+    }));
+  }
+
+  function bindStickyOrder() {
+    if (stickyObserver) { stickyObserver.disconnect(); stickyObserver = null; }
+    const bar = root.querySelector('#sticky-order');
+    const area = root.querySelector('#order-area');
+    if (!bar || !area || !('IntersectionObserver' in window)) return;
+    stickyObserver = new IntersectionObserver(([entry]) => {
+      const show = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+      bar.classList.toggle('is-visible', show);
+      bar.setAttribute('aria-hidden', String(!show));
+      bar.querySelector('a').tabIndex = show ? 0 : -1;
+    });
+    stickyObserver.observe(area);
+  }
 
   function revealPageContent() {
-    const elements = [...root.querySelectorAll('.section-heading, .page-intro, .shop-card, .product-card, .store-cover-wrap, .store-heading, .store-products-head, .product-detail, .policy-card, .store-contact')];
+    const elements = [...root.querySelectorAll('.section-heading, .page-intro, .shop-card, .product-card, .store-cover-wrap, .store-heading, .delivery-block, .store-products-head, .product-detail, .policy-card')];
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
       elements.forEach(element => element.classList.add('is-visible'));
       return;
@@ -253,7 +327,7 @@
     }, { threshold: 0.12, rootMargin: '0px 0px -24px 0px' });
     elements.forEach((element, index) => {
       element.classList.add('reveal-on-scroll');
-      element.style.setProperty('--reveal-delay', `${(index % 8) * 60}ms`);
+      element.style.setProperty('--reveal-delay', `${Math.min(index, 6) * 45}ms`);
       observer.observe(element);
     });
   }
@@ -265,15 +339,28 @@
     const route = window.FINDS_INVITE_RETURN || location.hash.startsWith('#access_token=') ? 'set-password' : (parts[0] || 'home');
     const id = parts[1] || '';
     if (route === 'dashboard' || route === 'set-password') {
+      if (window.FINDS_INVALIDATE) window.FINDS_INVALIDATE();
       document.body.classList.remove('home-view');
       setActiveNav('dashboard'); closeMenu();
       await window.FINDS_DASH.render(root, route, id);
       return;
     }
+    if (!window.FINDS_DATA.loadedAt) {
+      document.body.classList.toggle('home-view', route === 'home');
+      root.innerHTML = loadingState(route);
+      root.setAttribute('aria-busy', 'true');
+    }
+    const renderId = ++renderCount;
     try { await window.FINDS_LOAD(); } catch (error) {
-      root.innerHTML = '<section class="stage-dashboard"><h1>DATABASE OFFLINE</h1><p>Please try again later.</p></section>';
+      if (renderId !== renderCount) return;
+      root.removeAttribute('aria-busy');
+      document.body.classList.remove('home-view');
+      root.innerHTML = `<section class="state-panel" role="alert"><h1>COULDN’T LOAD <span>FINDS</span></h1><p>The shop list didn’t load. Check your connection, then try again.</p><button class="order-button inline-button" type="button" data-retry>Try again</button></section>`;
+      root.querySelector('[data-retry]').onclick = () => render();
       console.error('Finds database:', error); return;
     }
+    if (renderId !== renderCount) return;
+    root.removeAttribute('aria-busy');
     if (route === 'order' || route === 'track' || route === 'order-confirmation') {
       document.body.classList.remove('home-view'); setActiveNav(route); closeMenu();
       if (route === 'order') window.FINDS_ORDERS.order(root,id);
@@ -293,14 +380,9 @@
       : route === 'settings' ? settingsPage()
       : notFound();
     root.innerHTML = page;
-    const photoToggle = root.querySelector('[data-photo-toggle]');
-    if (photoToggle) photoToggle.onclick = () => {
-      const img = root.querySelector('.detail-image');
-      const alternate = photoToggle.dataset.showing !== 'alternate';
-      img.src = alternate ? photoToggle.dataset.alternate : photoToggle.dataset.primary;
-      photoToggle.dataset.showing = alternate ? 'alternate' : 'primary';
-      photoToggle.textContent = alternate ? 'View primary photo' : 'View alternate photo';
-    };
+    bindGallery();
+    root.querySelectorAll('img').forEach(img => { if (img.complete && img.naturalWidth) img.classList.add('is-loaded'); });
+    bindStickyOrder();
     document.body.classList.toggle('home-view', route === 'home');
     setActiveNav(route);
     closeMenu();
@@ -313,7 +395,10 @@
       window.setTimeout(() => document.body.classList.remove('route-changing'), 370);
     }
     renderedOnce = true;
-    document.title = `${route === 'home' ? 'finds' : route === 'product' ? (data.products.find(item => item.id === id)?.name || 'finds') : route.charAt(0).toUpperCase() + route.slice(1)} — finds`;
+    const titled = route === 'product' ? data.products.find(item => item.id === id)?.name
+      : route === 'shop' ? shopFor(id)?.name
+      : route === 'home' ? '' : route.charAt(0).toUpperCase() + route.slice(1);
+    document.title = titled ? `${titled} — finds` : 'finds — Your style. All in one place.';
   }
 
   function fillTicker() {
@@ -407,6 +492,13 @@
   window.addEventListener('scroll', updateHeroParallax, { passive: true });
   window.addEventListener('resize', updateHeroParallax);
   updateHeroParallax();
+
+  document.addEventListener('load', event => {
+    if (event.target.tagName === 'IMG') event.target.classList.add('is-loaded');
+  }, true);
+  document.addEventListener('error', event => {
+    if (event.target.tagName === 'IMG') event.target.classList.add('is-loaded', 'is-broken');
+  }, true);
 
   render();
 })();
