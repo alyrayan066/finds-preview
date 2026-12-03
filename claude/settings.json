@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh api -X PUT repos/alyrayan066/finds-preview/pulls/*/merge*)"
+    ]
+  }
+}
