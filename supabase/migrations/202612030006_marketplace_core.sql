@@ -14,9 +14,11 @@ alter table public.finds_order_settings
   add column cancel_request_escalate_hours integer not null default 24 check (cancel_request_escalate_hours between 1 and 720),
   add column preparing_overdue_days integer not null default 4 check (preparing_overdue_days between 1 and 60),
   add column max_active_orders_per_phone integer not null default 2 check (max_active_orders_per_phone between 1 and 20),
-  add column trusted_publishing_enabled boolean not null default false;
--- expiry_hours keeps its meaning: hours a seller has to start preparing before
--- an untouched order is cancelled and the piece relisted.
+  add column trusted_publishing_enabled boolean not null default false,
+  add column email_buyers boolean not null default true,
+  add column email_sellers boolean not null default true;
+-- expiry_hours keeps its meaning: hours a seller has to confirm a new order
+-- before it is cancelled and the piece relisted.
 
 -- Free-text activity feed for admin (product reviews, shop changes, settings).
 create table public.finds_activity (
@@ -205,6 +207,7 @@ drop index if exists public.orders_one_active_product;
 alter table public.orders drop constraint orders_status_check;
 alter table public.orders
   add column buyer_id uuid references auth.users(id) on delete set null,
+  add column buyer_email text check (buyer_email is null or (length(buyer_email) <= 254 and buyer_email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$')),
   add column cancel_reason text check (cancel_reason in ('buyer_cancelled','buyer_unreachable','buyer_refused_delivery','item_unavailable','seller_timeout','admin','legacy','other')),
   add column status_note text not null default '' check (length(status_note) <= 500),
   add column courier text not null default '' check (length(courier) <= 120),
@@ -276,7 +279,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   o public.orders%rowtype; s public.finds_order_settings%rowtype;
   relist boolean; note text = nullif(trim(coalesce(p_note, '')), '');
-  labels jsonb = '{"confirmed":"Confirmed","preparing":"Preparing","shipped":"Shipped","delivered":"Delivered","completed":"Completed","disputed":"Problem reported","returned":"Returned","cancelled":"Cancelled"}';
+  labels jsonb = '{"confirmed":"Order placed","preparing":"Confirmed by the seller","shipped":"Shipped","delivered":"Delivered","completed":"Completed","disputed":"Problem reported","returned":"Returned","cancelled":"Cancelled"}';
 begin
   select * into o from public.orders where id = p_order for update;
   if not found then raise exception 'Order not found'; end if;
@@ -382,13 +385,17 @@ create trigger finds_guard_product_shop before update of shop_id on public.produ
 -- ---------------------------------------------------------------------------
 drop function public.place_finds_order(text,text,text,text,text,text);
 create function public.place_finds_order(
-  pid text, buyer text, buyer_phone text, buyer_city text, buyer_address text, pin text, buyer_user uuid default null
+  pid text, buyer text, buyer_phone text, buyer_city text, buyer_address text, pin text, buyer_user uuid default null, buyer_email text default null
 ) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare p public.products%rowtype; s public.shops%rowtype; days text; o public.orders%rowtype; ph text; lim int;
+declare p public.products%rowtype; s public.shops%rowtype; days text; o public.orders%rowtype; ph text; lim int; em text;
 begin
   ph = public.finds_normalize_phone(buyer_phone);
   if ph is null then raise exception 'FINDS:Enter an Egyptian mobile number, e.g. 010 1234 5678'; end if;
+  em = lower(trim(coalesce(nullif(trim(coalesce(buyer_email, '')), ''), (select u.email from auth.users u where u.id = buyer_user), '')));
+  if length(em) > 254 or em !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
+    raise exception 'FINDS:Enter a valid email address so we can send your order confirmation.';
+  end if;
   if length(trim(coalesce(buyer, ''))) not between 2 and 120 or length(trim(coalesce(buyer_city, ''))) not between 2 and 50
     or length(trim(coalesce(buyer_address, ''))) not between 10 and 1000
     or (pin is not null and pin !~ '^https://www\.google\.com/maps\?q=-?[0-9]+(\.[0-9]+)?,-?[0-9]+(\.[0-9]+)?$') then
@@ -407,14 +414,15 @@ begin
   select * into s from public.shops where id = p.shop_id;
   select x->>'days' into days from jsonb_array_elements(s.delivery_times) x where lower(x->>'city') = lower(trim(buyer_city)) limit 1;
   days = coalesce(nullif(days, ''), nullif(s.other_cities_days, ''), 'Not specified');
-  insert into public.orders(product_id, shop_id, product_name, price, buyer_name, phone, city, address, map_link, delivery_days, status, buyer_id)
-  values (p.id, p.shop_id, p.name, p.price, trim(buyer), ph, trim(buyer_city), trim(buyer_address), pin, days, 'confirmed', buyer_user)
+  insert into public.orders(product_id, shop_id, product_name, price, buyer_name, phone, city, address, map_link, delivery_days, status, buyer_id, buyer_email)
+  values (p.id, p.shop_id, p.name, p.price, trim(buyer), ph, trim(buyer_city), trim(buyer_address), pin, days, 'confirmed', buyer_user, em)
   returning * into o;
   return jsonb_build_object('orderNumber', o.order_number, 'deliveryDays', o.delivery_days, 'productName', o.product_name,
-    'shopName', s.name, 'price', o.price, 'city', o.city, 'paymentNote', s.payment_note);
+    'shopName', s.name, 'price', o.price, 'city', o.city, 'paymentNote', s.payment_note, 'email', em,
+    'responseHours', (select expiry_hours from public.finds_order_settings where singleton));
 end $$;
-revoke all on function public.place_finds_order(text,text,text,text,text,text,uuid) from public, anon, authenticated;
-grant execute on function public.place_finds_order(text,text,text,text,text,text,uuid) to service_role;
+revoke all on function public.place_finds_order(text,text,text,text,text,text,uuid,text) from public, anon, authenticated;
+grant execute on function public.place_finds_order(text,text,text,text,text,text,uuid,text) to service_role;
 
 -- What a buyer may see about their own order, and what they can do next.
 create function public.finds_order_for_buyer(o public.orders) returns jsonb
@@ -468,7 +476,7 @@ begin
     if o.status <> 'confirmed' then raise exception 'FINDS:This order can no longer be cancelled instantly.'; end if;
     o = public.finds_set_order_status(o.id, 'cancelled', 'Buyer', msg, true, 'buyer_cancelled');
   elsif p_action = 'request_cancel' then
-    if o.status <> 'preparing' then raise exception 'FINDS:Cancellation can only be requested while the seller is preparing.'; end if;
+    if o.status <> 'preparing' then raise exception 'FINDS:Cancellation can only be requested after the seller has confirmed and before shipping.'; end if;
     if o.cancel_request_status is not null then raise exception 'FINDS:A cancellation request was already made for this order.'; end if;
     update public.orders set cancel_request_status = 'open', cancel_request_reason = left(msg, 500),
       cancel_requested_at = now(), updated_at = now() where id = o.id returning * into o;
@@ -526,7 +534,7 @@ begin
   who = case when public.owns_finds_shop(o.shop_id) then 'Seller' else 'Admin' end;
   if o.needs_review and not admin then raise exception 'This order is waiting for an admin review'; end if;
   if p_action = 'prepare' then
-    if o.status <> 'confirmed' then raise exception 'Only a newly confirmed order can move to preparing'; end if;
+    if o.status <> 'confirmed' then raise exception 'Only a new order can be confirmed'; end if;
     perform public.finds_set_order_status(o.id, 'preparing', who, p_note);
   elsif p_action = 'ship' then
     if o.status not in ('confirmed','preparing') then raise exception 'This order can''t be marked shipped now'; end if;
@@ -609,7 +617,7 @@ begin
   select * into s from public.finds_order_settings where singleton;
   for r in select id from public.orders where status = 'confirmed' and not needs_review
       and created_at < now() - s.expiry_hours * interval '1 hour' for update skip locked loop
-    perform public.finds_set_order_status(r.id, 'cancelled', 'Website', 'The seller didn''t start the order in time', true, 'seller_timeout');
+    perform public.finds_set_order_status(r.id, 'cancelled', 'Website', 'The seller didn''t confirm the order in time', true, 'seller_timeout');
     n = n + 1;
   end loop;
   for r in select id from public.orders where status = 'shipped' and not needs_review
@@ -627,6 +635,116 @@ begin
 end $$;
 revoke all on function public.finds_order_timers() from public, anon, authenticated;
 grant execute on function public.finds_order_timers() to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Order emails. Order changes queue emails here; the orders Edge Function sends
+-- them (the email service key lives only in Edge Function secrets).
+-- ---------------------------------------------------------------------------
+create table public.finds_emails (
+  id bigint generated always as identity primary key,
+  order_id bigint not null references public.orders(id) on delete cascade,
+  recipient text not null check (recipient in ('buyer','seller')),
+  kind text not null,
+  to_email text not null,
+  status text not null default 'pending' check (status in ('pending','sending','sent','failed','skipped')),
+  attempts integer not null default 0,
+  last_error text not null default '',
+  created_at timestamptz not null default now(),
+  claimed_at timestamptz,
+  sent_at timestamptz
+);
+create index finds_emails_queue on public.finds_emails(id) where status in ('pending','sending');
+create index finds_emails_order on public.finds_emails(order_id);
+alter table public.finds_emails enable row level security;
+revoke all on public.finds_emails from public, anon, authenticated;
+grant select on public.finds_emails to authenticated;
+grant all on public.finds_emails to service_role;
+create policy finds_emails_admin_read on public.finds_emails for select to authenticated using (public.is_finds_admin());
+
+create function public.finds_queue_order_emails() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare s public.finds_order_settings%rowtype; seller text; q text[] = '{}'; item text;
+begin
+  select * into s from public.finds_order_settings where singleton;
+  if tg_op = 'INSERT' then
+    q = array['buyer:placed', 'seller:new_order'];
+  else
+    if new.status is distinct from old.status then
+      q = case new.status
+        when 'preparing' then array['buyer:accepted']
+        when 'shipped' then array['buyer:shipped']
+        when 'delivered' then array['buyer:delivered']
+        when 'completed' then case when new.completed_via = 'buyer' then '{}'::text[] else array['buyer:completed'] end
+        when 'disputed' then array['seller:dispute']
+        when 'returned' then array['buyer:returned', 'seller:returned']
+        when 'cancelled' then array['buyer:cancelled'] || case
+          when new.cancel_reason in ('seller_timeout','admin')
+            or (new.cancel_reason = 'buyer_cancelled' and old.cancel_request_status is distinct from 'open')
+          then array['seller:cancelled'] else '{}'::text[] end
+        else '{}'::text[] end;
+    end if;
+    if new.cancel_request_status is distinct from old.cancel_request_status then
+      if new.cancel_request_status = 'open' then q = q || array['seller:cancel_request'];
+      elsif new.cancel_request_status = 'declined' then q = q || array['buyer:cancel_declined']; end if;
+    end if;
+  end if;
+  if cardinality(q) = 0 then return new; end if;
+  select u.email into seller from public.shops sh join auth.users u on u.id = sh.owner_id where sh.id = new.shop_id;
+  foreach item in array q loop
+    if split_part(item, ':', 1) = 'buyer' and s.email_buyers and new.buyer_email is not null then
+      insert into public.finds_emails(order_id, recipient, kind, to_email) values (new.id, 'buyer', split_part(item, ':', 2), new.buyer_email);
+    elsif split_part(item, ':', 1) = 'seller' and s.email_sellers and seller is not null then
+      insert into public.finds_emails(order_id, recipient, kind, to_email) values (new.id, 'seller', split_part(item, ':', 2), seller);
+    end if;
+  end loop;
+  return new;
+end $$;
+revoke all on function public.finds_queue_order_emails() from public, anon, authenticated;
+create trigger finds_queue_order_emails after insert or update of status, cancel_request_status on public.orders
+  for each row execute function public.finds_queue_order_emails();
+
+-- The sender claims a batch, sends it, then reports each result. Emails not
+-- sent within a day are dropped rather than arriving out of date.
+create function public.finds_claim_emails(p_limit integer default 20) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare out jsonb;
+begin
+  update public.finds_emails set status = 'skipped', last_error = 'Not sent within 24 hours'
+    where status in ('pending','sending') and created_at < now() - interval '24 hours';
+  with c as (
+    select id from public.finds_emails
+    where (status = 'pending' or (status = 'sending' and claimed_at < now() - interval '10 minutes')) and attempts < 3
+    order by id limit least(greatest(coalesce(p_limit, 20), 1), 50) for update skip locked
+  ), u as (
+    update public.finds_emails e set status = 'sending', claimed_at = now(), attempts = e.attempts + 1
+    from c where e.id = c.id returning e.*
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'kind', u.kind, 'recipient', u.recipient, 'to', u.to_email,
+    'order', jsonb_build_object('number', o.order_number, 'status', o.status, 'product', o.product_name, 'price', o.price,
+      'shop', sh.name, 'paymentNote', sh.payment_note, 'buyerName', o.buyer_name, 'phone', o.phone, 'buyerEmail', o.buyer_email,
+      'city', o.city, 'address', o.address, 'mapLink', o.map_link, 'deliveryDays', o.delivery_days, 'createdAt', o.created_at,
+      'courier', o.courier, 'tracking', o.tracking_note, 'protectionEndsAt', o.protection_ends_at,
+      'cancelReason', o.cancel_reason, 'statusNote', o.status_note, 'cancelRequestReason', o.cancel_request_reason,
+      'cancelRequestAnswer', o.cancel_request_answer, 'disputeReason', o.dispute_reason, 'disputeMessage', o.dispute_message,
+      'resolution', o.resolution_note, 'responseHours', st.expiry_hours)) order by u.id), '[]'::jsonb)
+  into out
+  from u join public.orders o on o.id = u.order_id join public.shops sh on sh.id = o.shop_id
+  cross join public.finds_order_settings st where st.singleton;
+  return out;
+end $$;
+revoke all on function public.finds_claim_emails(integer) from public, anon, authenticated;
+grant execute on function public.finds_claim_emails(integer) to service_role;
+
+create function public.finds_email_result(p_id bigint, p_ok boolean, p_error text default null, p_permanent boolean default false) returns void
+language sql security definer set search_path = '' as $$
+  update public.finds_emails set
+    status = case when p_ok then 'sent' when p_permanent or attempts >= 3 then 'failed' else 'pending' end,
+    sent_at = case when p_ok then now() else sent_at end,
+    last_error = case when p_ok then '' else left(coalesce(p_error, 'Unknown error'), 500) end
+  where id = p_id and status = 'sending'
+$$;
+revoke all on function public.finds_email_result(bigint,boolean,text,boolean) from public, anon, authenticated;
+grant execute on function public.finds_email_result(bigint,boolean,text,boolean) to service_role;
 
 -- The scheduled job in production calls expire_finds_orders(); keep the name.
 create or replace function public.expire_finds_orders() returns integer
@@ -880,7 +998,9 @@ begin
     cancel_request_escalate_hours = coalesce((p->>'cancel_request_escalate_hours')::int, cancel_request_escalate_hours),
     preparing_overdue_days = coalesce((p->>'preparing_overdue_days')::int, preparing_overdue_days),
     max_active_orders_per_phone = coalesce((p->>'max_active_orders_per_phone')::int, max_active_orders_per_phone),
-    trusted_publishing_enabled = coalesce((p->>'trusted_publishing_enabled')::boolean, trusted_publishing_enabled)
+    trusted_publishing_enabled = coalesce((p->>'trusted_publishing_enabled')::boolean, trusted_publishing_enabled),
+    email_buyers = coalesce((p->>'email_buyers')::boolean, email_buyers),
+    email_sellers = coalesce((p->>'email_sellers')::boolean, email_sellers)
   where singleton;
   perform public.finds_log('settings', null, null, 'Order and publishing settings saved');
 end $$;

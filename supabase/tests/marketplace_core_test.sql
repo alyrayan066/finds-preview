@@ -86,14 +86,19 @@ select pg_temp.ok((select count(*) from public.buyer_products where shop_id in (
 
 -- ---------- Placing orders ----------
 reset role;
-select pg_temp.fails($$select public.place_finds_order((select v from t_ids where k = 'p1'), 'Buyer', '12345', 'Alexandria', 'Street 1, building 2', null)$$, 'non-Egyptian phone');
+select pg_temp.fails($$select public.place_finds_order((select v from t_ids where k = 'p1'), 'Buyer', '12345', 'Alexandria', 'Street 1, building 2', null, null, 'guest@finds.invalid')$$, 'non-Egyptian phone');
 insert into t_ids select 'o1', public.place_finds_order((select v from t_ids where k = 'p1'), 'Buyer One', '010 1234 0001', 'Alexandria', 'Area: Smouha, Street: 1, Building: 2', null, '70000000-0000-4000-8000-000000000004')->>'orderNumber';
 select pg_temp.ok((select phone from public.orders where order_number = (select v from t_ids where k = 'o1')) = '+201012340001', 'phone normalised');
+select pg_temp.ok((select buyer_email from public.orders where order_number = (select v from t_ids where k = 'o1')) = 't-buyer-one@finds.invalid', 'signed-in buyer email taken from the account');
+select pg_temp.ok((select string_agg(recipient || ':' || kind || ':' || to_email, ',' order by id) from public.finds_emails where order_id = (select id from public.orders where order_number = (select v from t_ids where k = 'o1')))
+  = 'buyer:placed:t-buyer-one@finds.invalid,seller:new_order:t-seller-one@finds.invalid', 'placing queues buyer confirmation and seller alert');
 select pg_temp.ok((select delivery_days from public.orders where order_number = (select v from t_ids where k = 'o1')) = '1-2', 'city delivery days');
 select pg_temp.ok((select status from public.orders where order_number = (select v from t_ids where k = 'o1')) = 'confirmed', 'orders start confirmed');
-select pg_temp.fails($$select public.place_finds_order((select v from t_ids where k = 'p1'), 'Someone', '01198765432', 'Cairo', 'Street 1, building 2', null)$$, 'second order on a reserved piece');
-insert into t_ids select 'o2', public.place_finds_order((select v from t_ids where k = 'p2'), 'Buyer One', '+201012340001', 'Cairo', 'Street 1, building 2', null)->>'orderNumber';
-select pg_temp.fails($$select public.place_finds_order((select v from t_ids where k = 'p3'), 'Buyer One', '00201012340001', 'Cairo', 'Street 1, building 2', null)$$, 'third active order on one phone');
+select pg_temp.fails($$select public.place_finds_order((select v from t_ids where k = 'p1'), 'Someone', '01198765432', 'Cairo', 'Street 1, building 2', null, null, 'guest@finds.invalid')$$, 'second order on a reserved piece');
+select pg_temp.fails($$select public.place_finds_order((select v from t_ids where k = 'p2'), 'No Email', '01012349999', 'Cairo', 'Street 1, building 2', null)$$, 'guest order without an email');
+select pg_temp.fails($$select public.place_finds_order((select v from t_ids where k = 'p2'), 'Bad Email', '01012349999', 'Cairo', 'Street 1, building 2', null, null, 'not-an-email')$$, 'guest order with an invalid email');
+insert into t_ids select 'o2', public.place_finds_order((select v from t_ids where k = 'p2'), 'Buyer One', '+201012340001', 'Cairo', 'Street 1, building 2', null, null, 'guest@finds.invalid')->>'orderNumber';
+select pg_temp.fails($$select public.place_finds_order((select v from t_ids where k = 'p3'), 'Buyer One', '00201012340001', 'Cairo', 'Street 1, building 2', null, null, 'guest@finds.invalid')$$, 'third active order on one phone');
 select pg_temp.ok((select status from public.products where id = (select v from t_ids where k = 'p3')) = 'available', 'refused order leaves piece available');
 
 -- Guest tracking and instant cancel.
@@ -103,6 +108,8 @@ select pg_temp.ok(public.track_finds_order((select v from t_ids where k = 'o2'),
 select public.guest_order_action((select v from t_ids where k = 'o2'), '01012340001', 'cancel');
 select pg_temp.ok((select status || cancel_reason from public.orders where order_number = (select v from t_ids where k = 'o2')) = 'cancelledbuyer_cancelled', 'buyer instant cancel');
 select pg_temp.ok((select status from public.products where id = (select v from t_ids where k = 'p2')) = 'available', 'cancelled piece relisted');
+select pg_temp.ok((select string_agg(recipient || ':' || kind, ',' order by id) from public.finds_emails where order_id = (select id from public.orders where order_number = (select v from t_ids where k = 'o2')))
+  = 'buyer:placed,seller:new_order,buyer:cancelled,seller:cancelled', 'buyer cancel emails buyer and seller');
 
 -- ---------- Visibility between roles ----------
 set local role authenticated;
@@ -151,18 +158,20 @@ select pg_temp.ok(public.buyer_order_action((select v from t_ids where k = 'o1')
 reset role;
 select pg_temp.ok((select rate = 0.1 and amount = 45 and order_id is not null from public.finds_commissions where shop_id = 't-one'), '10% commission on order price after free period');
 select pg_temp.ok((select completed_via from public.orders where order_number = (select v from t_ids where k = 'o1')) = 'buyer', 'completed by buyer');
+select pg_temp.ok((select string_agg(recipient || ':' || kind, ',' order by id) from public.finds_emails where order_id = (select id from public.orders where order_number = (select v from t_ids where k = 'o1')))
+  = 'buyer:placed,seller:new_order,buyer:accepted,seller:cancel_request,buyer:cancel_declined,buyer:shipped,buyer:delivered', 'each step emails the right person once');
 select pg_temp.ok((select status from public.products where id = (select v from t_ids where k = 'p1')) = 'sold', 'completed piece sold');
 
 -- Free period: order in a shop that went live today.
-insert into t_ids select 'of', public.place_finds_order((select v from t_ids where k = 'free'), 'Buyer Two', '01512340002', 'Cairo', 'Street 1, building 2', null)->>'orderNumber';
+insert into t_ids select 'of', public.place_finds_order((select v from t_ids where k = 'free'), 'Buyer Two', '01512340002', 'Cairo', 'Street 1, building 2', null, null, 'guest@finds.invalid')->>'orderNumber';
 select public.finds_set_order_status(id, 'shipped', 'Seller') from public.orders where order_number = (select v from t_ids where k = 'of');
 select public.guest_order_action((select v from t_ids where k = 'of'), '01512340002', 'confirm');
 select pg_temp.ok((select rate = 0 and amount = 0 from public.finds_commissions where shop_id = 't-two'), 'free period commission is zero');
 
 -- ---------- Timers ----------
-insert into t_ids select 'ot', public.place_finds_order((select v from t_ids where k = 'p3'), 'Timeout', '01112340003', 'Cairo', 'Street 1, building 2', null)->>'orderNumber';
-insert into t_ids select 'op', public.place_finds_order((select v from t_ids where k = 'p4'), 'Presumed', '01112340004', 'Cairo', 'Street 1, building 2', null)->>'orderNumber';
-insert into t_ids select 'oa', public.place_finds_order((select v from t_ids where k = 'p5'), 'Auto', '01112340005', 'Cairo', 'Street 1, building 2', null)->>'orderNumber';
+insert into t_ids select 'ot', public.place_finds_order((select v from t_ids where k = 'p3'), 'Timeout', '01112340003', 'Cairo', 'Street 1, building 2', null, null, 'guest@finds.invalid')->>'orderNumber';
+insert into t_ids select 'op', public.place_finds_order((select v from t_ids where k = 'p4'), 'Presumed', '01112340004', 'Cairo', 'Street 1, building 2', null, null, 'guest@finds.invalid')->>'orderNumber';
+insert into t_ids select 'oa', public.place_finds_order((select v from t_ids where k = 'p5'), 'Auto', '01112340005', 'Cairo', 'Street 1, building 2', null, null, 'guest@finds.invalid')->>'orderNumber';
 update public.orders set created_at = now() - interval '49 hours' where order_number = (select v from t_ids where k = 'ot');
 select public.finds_set_order_status(id, 'shipped', 'Seller') from public.orders where order_number = (select v from t_ids where k = 'op');
 update public.orders set shipped_at = now() - interval '9 days' where order_number = (select v from t_ids where k = 'op');
@@ -177,7 +186,7 @@ select pg_temp.ok((select status || completed_via from public.orders where order
 select pg_temp.ok((select count(*) from public.finds_commissions where shop_id = 't-one' and status <> 'Void') = 2, 'auto completion charged once');
 
 -- ---------- Disputes, returns, seller cancellation ----------
-insert into t_ids select 'od', public.place_finds_order((select v from t_ids where k = 'p6'), 'Dispute', '01212340006', 'Cairo', 'Street 1, building 2', null)->>'orderNumber';
+insert into t_ids select 'od', public.place_finds_order((select v from t_ids where k = 'p6'), 'Dispute', '01212340006', 'Cairo', 'Street 1, building 2', null, null, 'guest@finds.invalid')->>'orderNumber';
 select public.finds_set_order_status(id, 'shipped', 'Seller') from public.orders where order_number = (select v from t_ids where k = 'od');
 select pg_temp.fails($$select public.guest_order_action((select v from t_ids where k = 'od'), '01212340006', 'report')$$, 'report without a reason');
 select public.guest_order_action((select v from t_ids where k = 'od'), '01212340006', 'report', 'damaged', 'Torn sleeve');
@@ -197,7 +206,7 @@ select pg_temp.ok((select status from public.finds_commissions where order_id = 
 select pg_temp.ok((select listing_status || status from public.products where id = (select v from t_ids where k = 'p5')) = 'publishedavailable', 'relisted after return');
 
 reset role;
-insert into t_ids select 'os', public.place_finds_order((select v from t_ids where k = 'p7'), 'Refused', '01012340007', 'Cairo', 'Street 1, building 2', null)->>'orderNumber';
+insert into t_ids select 'os', public.place_finds_order((select v from t_ids where k = 'p7'), 'Refused', '01012340007', 'Cairo', 'Street 1, building 2', null, null, 'guest@finds.invalid')->>'orderNumber';
 set local role authenticated;
 select pg_temp.act('70000000-0000-4000-8000-000000000001');
 select public.seller_order_action((select id from public.orders where order_number = (select v from t_ids where k = 'os')), 'ship');
@@ -252,5 +261,42 @@ select pg_temp.fails($$select * from public.buyer_addresses$$, 'anon reading add
 select pg_temp.ok((select count(*) from public.buyer_products) > 0, 'anon reads public catalogue');
 
 reset role;
+
+-- ---------- Order emails ----------
+select pg_temp.ok((select count(*) from public.finds_emails e join public.orders o on o.id = e.order_id where o.order_number = (select v from t_ids where k = 'ot') and e.recipient = 'seller' and e.kind = 'cancelled') = 1, 'seller emailed when an order times out');
+set local role authenticated;
+select pg_temp.act('70000000-0000-4000-8000-000000000001');
+select pg_temp.ok((select count(*) from public.finds_emails) = 0, 'sellers cannot read the email log');
+select pg_temp.act('70000000-0000-4000-8000-000000000004');
+select pg_temp.ok((select count(*) from public.finds_emails) = 0, 'buyers cannot read the email log');
+select pg_temp.fails($$select public.finds_claim_emails(5)$$, 'signed-in user claiming emails');
+select pg_temp.act('70000000-0000-4000-8000-000000000003');
+select pg_temp.ok((select count(*) from public.finds_emails) > 10, 'admin reads the email log');
+reset role;
+set local role anon;
+select pg_temp.fails($$select * from public.finds_emails$$, 'anon reading the email log');
+reset role;
+set local role service_role;
+create temp table t_claim as select public.finds_claim_emails(50) j;
+select pg_temp.ok((select jsonb_array_length(j) from t_claim) = 50 or (select count(*) from public.finds_emails where status = 'pending') = 0, 'sender claims a batch');
+select pg_temp.ok((select j->0->'order'->>'number' like 'FN-%' and j->0->'order'->>'shop' is not null from t_claim), 'claimed email carries order details');
+select pg_temp.ok((select count(*) from public.finds_emails where status = 'sending') = (select jsonb_array_length(j) from t_claim), 'claimed emails are locked');
+select public.finds_email_result(((select j->0->>'id' from t_claim))::bigint, true);
+select public.finds_email_result(((select j->1->>'id' from t_claim))::bigint, false, 'Email service answered 400', true);
+select public.finds_email_result(((select j->2->>'id' from t_claim))::bigint, false, 'timeout');
+select pg_temp.ok((select status from public.finds_emails where id = (select j->0->>'id' from t_claim)::bigint) = 'sent', 'sent email recorded');
+select pg_temp.ok((select status from public.finds_emails where id = (select j->1->>'id' from t_claim)::bigint) = 'failed', 'permanent failure recorded');
+select pg_temp.ok((select status from public.finds_emails where id = (select j->2->>'id' from t_claim)::bigint) = 'pending', 'temporary failure retried');
+reset role;
+update public.finds_emails set created_at = now() - interval '2 days' where id = (select j->2->>'id' from t_claim)::bigint;
+set local role service_role;
+select public.finds_claim_emails(1);
+reset role;
+select pg_temp.ok((select status from public.finds_emails where id = (select j->2->>'id' from t_claim)::bigint) = 'skipped', 'stale emails are dropped, not sent late');
+update public.shops set status = 'live' where id = 't-one';
+update public.finds_order_settings set email_buyers = false, email_sellers = false;
+insert into t_ids select 'oe', public.place_finds_order((select pr.id from public.products pr join public.shops sh on sh.id = pr.shop_id where pr.status = 'available' and pr.listing_status = 'published' and sh.status = 'live' limit 1), 'Quiet', '01012348888', 'Cairo', 'Street 1, building 2', null, null, 'quiet@finds.invalid')->>'orderNumber';
+select pg_temp.ok(not exists (select 1 from public.finds_emails e join public.orders o on o.id = e.order_id where o.order_number = (select v from t_ids where k = 'oe')), 'emails can be switched off in settings');
+
 select 'marketplace core: all checks passed' as result;
 rollback;

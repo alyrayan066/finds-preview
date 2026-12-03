@@ -6,10 +6,8 @@
   const sampleDelivery = s => s.delivery_is_sample === true || (s.delivery_is_sample == null && ['velvet-loop','cobalt-club','sunday-elsewhere'].includes(s.id) && s.other_cities_days === '3-5' && Array.isArray(s.delivery_times) && s.delivery_times.length === 2 && s.delivery_times.some(d => d.city === 'Alexandria' && d.days === '1-2') && s.delivery_times.some(d => d.city === 'Cairo' && d.days === '2-3'));
   const cityOptions = value => cities.map(s => `<option ${s === value ? 'selected' : ''}>${esc(s)}</option>`).join('');
   const listOptions = (items, value, allowEmpty = false) => `${allowEmpty ? '<option value="">Choose one</option>' : ''}${items.map(v => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(v)}</option>`).join('')}`;
-  const buyerWhatsApp = phone => { let p = String(phone || '').replace(/\D/g, ''); if (p.startsWith('00')) p = p.slice(2); else if (p.startsWith('0')) p = '20' + p.slice(1); return /^[1-9]\d{7,14}$/.test(p) ? p : ''; };
   const siteUrl = () => location.origin + location.pathname;
-  const trackLink = o => `${siteUrl()}#/track/${o.order_number}`;
-  const orderDetails = (o, shopName) => `${o.order_number}\nShop: ${shopName}\nPiece: ${o.product_name}\nPrice: EGP ${o.price}\nBuyer: ${o.buyer_name}\nPhone: ${o.phone}\nCity: ${o.city}\nAddress: ${o.address}${o.map_link ? '\nMap: ' + o.map_link : ''}`;
+  const orderDetails = (o, shopName) => `${o.order_number}\nShop: ${shopName}\nPiece: ${o.product_name}\nPrice: EGP ${o.price}\nBuyer: ${o.buyer_name}\nPhone: ${o.phone}${o.buyer_email ? '\nEmail: ' + o.buyer_email : ''}\nCity: ${o.city}\nAddress: ${o.address}${o.map_link ? '\nMap: ' + o.map_link : ''}`;
   const money = n => `EGP ${Number(n || 0).toLocaleString('en-US', {maximumFractionDigits: 2})}`;
   const when = d => d ? new Date(d).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}) : '—';
   const hoursSince = d => (Date.now() - Date.parse(d)) / 3600000;
@@ -42,10 +40,10 @@
   const storagePath = url => { const m = String(url).match(/\/storage\/v1\/object\/public\/product-photos\/(.+)$/); return m ? decodeURIComponent(m[1]) : null; };
   async function removePhotos(urls) { const paths = urls.map(storagePath).filter(Boolean); if (paths.length) await c.storage.from('product-photos').remove(paths); }
 
-  const orderLabels = {confirmed: 'New', preparing: 'Preparing', shipped: 'Shipped', delivered: 'Delivered', completed: 'Completed', disputed: 'Problem reported', returned: 'Returned', cancelled: 'Cancelled'};
+  const orderLabels = {confirmed: 'New', preparing: 'Confirmed', shipped: 'Shipped', delivered: 'Delivered', completed: 'Completed', disputed: 'Problem reported', returned: 'Returned', cancelled: 'Cancelled'};
   const listingLabels = {draft: 'Draft', pending_review: 'In review', published: 'Live', archived: 'Archived', rejected: 'Needs changes'};
   const saleLabels = {available: 'Available', ordered: 'Reserved', in_transit: 'Reserved', sold: 'Sold'};
-  const reasonLabels = {buyer_cancelled: 'Buyer cancelled', buyer_unreachable: 'Buyer unreachable', buyer_refused_delivery: 'Buyer refused delivery', item_unavailable: 'Item unavailable', seller_timeout: 'Seller didn’t respond in time', admin: 'Cancelled by Finds', legacy: 'Cancelled (before this update)', other: 'Other'};
+  const reasonLabels = {buyer_cancelled: 'Buyer cancelled', buyer_unreachable: 'Buyer unreachable', buyer_refused_delivery: 'Buyer refused delivery', item_unavailable: 'Item unavailable', seller_timeout: 'Seller didn’t confirm in time', admin: 'Cancelled by Finds', legacy: 'Cancelled (before this update)', other: 'Other'};
   const activeStatuses = ['confirmed','preparing','shipped','delivered','disputed'];
 
   // ---------- Sign in, password, access ----------
@@ -99,7 +97,7 @@
     const a = [];
     if (canAct && o.cancel_request_status === 'open') a.push(`<div class="dash-callout"><strong>The buyer asked to cancel</strong>${o.cancel_request_reason ? `: “${esc(o.cancel_request_reason)}”` : ''}<div class="dash-row"><button type="button" data-order-act="approve_cancel">Approve and relist</button><button type="button" class="danger" data-toggle="decline-${o.id}">Decline</button></div><form class="dash-inline" id="decline-${o.id}" hidden data-order-form="decline_cancel"><label>Tell the buyer why<input name="note" required minlength="3" maxlength="500"></label><button>Decline request</button></form></div>`);
     if (canAct) {
-      if (o.status === 'confirmed') a.push('<button type="button" data-order-act="prepare">Start preparing</button>');
+      if (o.status === 'confirmed') a.push('<button type="button" data-order-act="prepare">Confirm order</button>');
       if (['confirmed', 'preparing'].includes(o.status) && o.cancel_request_status !== 'open') a.push(`<button type="button" data-toggle="ship-${o.id}">Mark shipped</button>`);
       if (o.status === 'shipped') a.push('<button type="button" data-order-act="deliver">Mark delivered</button>');
       if (['confirmed', 'preparing', 'shipped'].includes(o.status)) a.push(`<button type="button" class="danger" data-toggle="cancel-${o.id}">Cancel order</button>`);
@@ -110,31 +108,33 @@
     const adminForm = ctx.admin ? `<details class="dash-admin"><summary>${o.status === 'disputed' ? 'Resolve dispute' : o.needs_review ? 'Review this order' : 'Admin decision'}</summary><form class="dash-inline" data-admin-order><div class="rows"><label>Set status<select name="to">${['confirmed','preparing','shipped','delivered','completed','returned','cancelled'].map(s => `<option value="${s}" ${s === o.status ? 'selected' : ''}>${orderLabels[s]}</option>`).join('')}</select></label><label>Note (required, shown in the timeline)<input name="note" required minlength="3" maxlength="1000"></label></div><label class="dash-check"><input type="checkbox" name="relist"> Put the piece back on sale (for cancelled or returned)</label><button>Save decision</button></form><button type="button" class="danger" data-delete-order>Delete test order</button></details>` : '';
     return `${a.length ? `<div class="dash-row">${a.join('')}</div>` : ''}${forms}${adminForm}`;
   }
-  function waMessage(o, shopName) {
-    const base = `Hi ${o.buyer_name}, this is ${shopName} about your Finds order ${o.order_number} (${o.product_name}).`;
-    const tail = {confirmed: ' Thanks for your order! Let’s arrange payment and delivery.', preparing: ' We’re preparing your order.', shipped: ` It’s on its way!${o.courier ? ` Courier: ${o.courier}.` : ''}`, delivered: ` We’ve marked it delivered. Please confirm you received it, or report a problem, here: ${trackLink(o)}`}[o.status] || '';
-    return base + tail;
+  const emailKinds = {placed: 'Order placed', accepted: 'Seller confirmed', shipped: 'Shipped', delivered: 'Delivered, please confirm', completed: 'Completed', cancelled: 'Cancelled', returned: 'Returned', cancel_declined: 'Cancellation declined', new_order: 'New order', cancel_request: 'Cancellation request', dispute: 'Problem reported'};
+  const emailStatus = {pending: 'Queued', sending: 'Sending', sent: 'Sent', failed: 'Failed', skipped: 'Not sent'};
+  const sendEmails = () => c.functions.invoke('orders', {body: {action: 'send-emails'}}).catch(() => {});
+  function emailList(o, ctx) {
+    const list = (ctx.emails || []).filter(e => e.order_id === o.id);
+    return `<details><summary>Emails (${list.filter(e => e.status === 'sent').length} sent${list.some(e => e.status === 'failed') ? `, ${list.filter(e => e.status === 'failed').length} failed` : ''})</summary>${list.length ? `<ol class="dash-timeline">${list.map(e => `<li><span>${esc(when(e.sent_at || e.created_at))}</span> ${esc(emailStatus[e.status] || e.status)}: ${esc(emailKinds[e.kind] || e.kind)} to ${esc(e.recipient)} (${esc(e.to_email)})${e.last_error ? ` — <span class="stage-warning">${esc(e.last_error)}</span>` : ''}</li>`).join('')}</ol>` : '<p>No emails for this order.</p>'}</details>`;
   }
   function orderCard(o, ctx) {
     const shop = ctx.allShops.find(s => s.id === o.shop_id);
-    const wa = buyerWhatsApp(o.phone);
     const timeline = (ctx.events || []).filter(e => e.order_id === o.id);
     const responseDue = o.status === 'confirmed' ? new Date(Date.parse(o.created_at) + (ctx.settings?.expiry_hours || 48) * 3600000).toISOString() : null;
     const flags = [];
     if (o.needs_review) flags.push('<strong class="stage-warning">Needs admin review: the order and piece status disagreed before the update. Timers are paused.</strong>');
-    if (o.status === 'preparing' && ctx.settings && hoursSince(o.preparing_at || o.updated_at) > ctx.settings.preparing_overdue_days * 24) flags.push(`<strong class="stage-warning">Preparing for over ${ctx.settings.preparing_overdue_days} days</strong>`);
+    if (o.status === 'preparing' && ctx.settings && hoursSince(o.preparing_at || o.updated_at) > ctx.settings.preparing_overdue_days * 24) flags.push(`<strong class="stage-warning">Confirmed over ${ctx.settings.preparing_overdue_days} days ago and not shipped yet</strong>`);
     if (ctx.admin && o.cancel_request_status === 'open' && ctx.settings && hoursSince(o.cancel_requested_at) > ctx.settings.cancel_request_escalate_hours) flags.push('<strong class="stage-warning">Cancellation request unanswered: admin can decide</strong>');
     return `<article class="dash-order" data-order="${o.id}" data-number="${esc(o.order_number)}">
       <header><div><h3>${esc(o.order_number)} · ${esc(o.product_name)}</h3><p class="dash-meta">${ctx.admin ? `${esc(shop?.name || o.shop_id)} · ` : ''}${money(o.price)} · ordered ${esc(when(o.created_at))}</p></div><span class="order-badge status-${esc(o.status)}">${esc(orderLabels[o.status] || o.status)}</span></header>
       ${flags.join('')}
-      ${responseDue ? `<p class="dash-note">Start preparing within the response window: <strong data-due="${responseDue}"></strong>. Untouched orders are cancelled automatically.</p>` : ''}
+      ${responseDue ? `<p class="dash-note">Confirm this order within <strong data-due="${responseDue}"></strong>, or it’s cancelled automatically. The buyer gets an email as soon as you confirm.</p>` : ''}
       ${o.status === 'delivered' && o.protection_ends_at ? `<p class="dash-note">Waiting for the buyer to confirm. Completes automatically ${esc(when(o.protection_ends_at))} if no problem is reported.</p>` : ''}
       ${o.status === 'disputed' ? `<div class="dash-callout is-danger"><strong>Buyer reported: ${esc((o.dispute_reason || 'other').replace(/_/g, ' '))}</strong>${o.dispute_message ? `<p>“${esc(o.dispute_message)}”</p>` : ''}<p>Finds will mediate. ${ctx.admin ? '' : 'Contact the Finds team if you can help resolve it.'}</p></div>` : ''}
       ${['cancelled', 'returned'].includes(o.status) ? `<p class="dash-note">${esc(reasonLabels[o.cancel_reason] || o.status)}${o.status_note ? ` — “${esc(o.status_note)}”` : ''}</p>` : ''}
       ${o.cancel_request_status === 'declined' ? `<p class="dash-note">Cancellation request declined: “${esc(o.cancel_request_answer)}”</p>` : ''}
-      <div class="dash-buyer"><p><strong>${esc(o.buyer_name)}</strong> · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.buyer_id ? ' · <span class="dash-tag">Registered buyer</span>' : ''}<br>${esc(o.city)} · ${esc(o.address)}${o.map_link ? ` · <a href="${esc(o.map_link)}" target="_blank" rel="noopener noreferrer">Map pin</a>` : ''}<br>Delivery estimate: ${esc(o.delivery_days)} days${o.courier ? ` · Courier: ${esc(o.courier)}` : ''}${o.tracking_note ? ` · ${esc(o.tracking_note)}` : ''}</p>
-        <div class="dash-row">${wa ? `<a class="stage-button" href="https://wa.me/${wa}?text=${encodeURIComponent(waMessage(o, shop?.name || 'Finds'))}" target="_blank" rel="noopener noreferrer">WhatsApp buyer</a>` : ''}<button type="button" class="danger" data-copy-order>Copy details</button></div></div>
+      <div class="dash-buyer"><p><strong>${esc(o.buyer_name)}</strong> · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.buyer_email ? ` · <a href="mailto:${esc(o.buyer_email)}">${esc(o.buyer_email)}</a>` : ''}${o.buyer_id ? ' · <span class="dash-tag">Registered buyer</span>' : ''}<br>${esc(o.city)} · ${esc(o.address)}${o.map_link ? ` · <a href="${esc(o.map_link)}" target="_blank" rel="noopener noreferrer">Map pin</a>` : ''}<br>Delivery estimate: ${esc(o.delivery_days)} days${o.courier ? ` · Courier: ${esc(o.courier)}` : ''}${o.tracking_note ? ` · ${esc(o.tracking_note)}` : ''}</p>
+        <div class="dash-row"><button type="button" class="danger" data-copy-order>Copy details</button></div></div>
       ${orderActions(o, ctx)}
+      ${ctx.admin ? emailList(o, ctx) : ''}
       <details><summary>Timeline</summary>${timeline.length ? `<ol class="dash-timeline">${timeline.map(e => `<li><span>${esc(when(e.occurred_at))}</span> ${esc(e.actor)}: ${esc(e.message)}</li>`).join('')}</ol>` : '<p>No events recorded.</p>'}</details>
     </article>`;
   }
@@ -144,7 +144,7 @@
       const run = async (args, button) => {
         if (button) button.disabled = true;
         const {error} = await c.rpc('seller_order_action', {p_order: id, ...args});
-        if (error) fail(error); else say(`Order ${o.order_number} updated.`);
+        if (error) fail(error); else { say(`Order ${o.order_number} updated.`); sendEmails(); }
         render(root, 'dashboard', page);
       };
       card.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => { const f = card.querySelector('#' + b.dataset.toggle); f.hidden = !f.hidden; f.querySelector('input,select')?.focus(); });
@@ -159,7 +159,7 @@
       });
       card.querySelector('[data-copy-order]').onclick = async e => { try { await navigator.clipboard.writeText(orderDetails(o, ctx.allShops.find(s => s.id === o.shop_id)?.name || '')); e.target.textContent = 'Copied'; } catch { say('Copy failed. Select and copy the details instead.', true); render(root, 'dashboard', page); } };
       const af = card.querySelector('[data-admin-order]');
-      if (af) af.onsubmit = async e => { e.preventDefault(); af.querySelector('button').disabled = true; const {error} = await c.rpc('admin_order_action', {p_order: id, p_to: af.elements.to.value, p_note: af.elements.note.value, p_relist: af.elements.relist.checked}); if (error) fail(error); else say(`Order ${o.order_number} saved.`); render(root, 'dashboard', page); };
+      if (af) af.onsubmit = async e => { e.preventDefault(); af.querySelector('button').disabled = true; const {error} = await c.rpc('admin_order_action', {p_order: id, p_to: af.elements.to.value, p_note: af.elements.note.value, p_relist: af.elements.relist.checked}); if (error) fail(error); else { say(`Order ${o.order_number} saved.`); sendEmails(); } render(root, 'dashboard', page); };
       const del = card.querySelector('[data-delete-order]');
       if (del) del.onclick = async () => { if (!confirm(`Delete test order ${o.order_number}? This cannot be undone.`)) return; del.disabled = true; const {error} = await c.rpc('admin_delete_test_order', {num: o.order_number}); if (error) fail(error); else say(`Test order ${o.order_number} deleted.`); render(root, 'dashboard', page); };
     });
@@ -343,24 +343,29 @@
     const s = ctx.settings || {};
     const num = (k, label, hint, min, max) => `<label>${label}<input name="${k}" type="number" min="${min}" max="${max}" step="1" required value="${esc(s[k])}"><small>${hint}</small></label>`;
     return `<form id="settings-form"><h2>ORDERS & PUBLISHING</h2><div class="rows">
-      ${num('expiry_hours', 'Seller response window (hours)', 'Untouched new orders are cancelled after this.', 1, 720)}
+      ${num('expiry_hours', 'Seller response window (hours)', 'New orders the seller hasn’t confirmed are cancelled after this.', 1, 720)}
       ${num('protection_days', 'Buyer protection (days)', 'After delivery, before the order completes on its own.', 1, 30)}
       ${num('presumed_delivery_buffer_days', 'Presumed delivery buffer (days)', 'Added to the delivery estimate for shipped orders.', 0, 30)}
-      ${num('preparing_overdue_days', 'Preparing overdue flag (days)', 'Flags slow orders for you; no auto-cancel.', 1, 60)}
+      ${num('preparing_overdue_days', 'Not shipped after confirming (days)', 'Flags slow orders for you; no auto-cancel.', 1, 60)}
       ${num('cancel_request_escalate_hours', 'Cancellation request escalation (hours)', 'After this, unanswered requests are flagged for you.', 1, 720)}
       ${num('max_active_orders_per_phone', 'Open orders per phone', 'Limits how many pieces one phone can reserve at once.', 1, 20)}
-      </div><label class="dash-check"><input type="checkbox" name="trusted_publishing_enabled" ${s.trusted_publishing_enabled ? 'checked' : ''}> Let trusted shops publish without review</label><button>Save settings</button></form>`;
+      </div><label class="dash-check"><input type="checkbox" name="trusted_publishing_enabled" ${s.trusted_publishing_enabled ? 'checked' : ''}> Let trusted shops publish without review</label><h2>EMAILS</h2><label class="dash-check"><input type="checkbox" name="email_buyers" ${s.email_buyers !== false ? 'checked' : ''}> Email buyers when their order is placed and at every update</label><label class="dash-check"><input type="checkbox" name="email_sellers" ${s.email_sellers !== false ? 'checked' : ''}> Email sellers about new orders, cancellation requests and problems</label><button>Save settings</button></form>`;
   }
   function bindSettings(root, page) {
     const f = root.querySelector('#settings-form'); if (!f) return;
-    f.onsubmit = async e => { e.preventDefault(); const p = {}; ['expiry_hours','protection_days','presumed_delivery_buffer_days','preparing_overdue_days','cancel_request_escalate_hours','max_active_orders_per_phone'].forEach(k => { p[k] = Number(f.elements[k].value); }); p.trusted_publishing_enabled = f.elements.trusted_publishing_enabled.checked; const {error} = await c.rpc('admin_save_settings', {p}); if (error) fail(error); else say('Settings saved.'); render(root, 'dashboard', page); };
+    f.onsubmit = async e => { e.preventDefault(); const p = {}; ['expiry_hours','protection_days','presumed_delivery_buffer_days','preparing_overdue_days','cancel_request_escalate_hours','max_active_orders_per_phone'].forEach(k => { p[k] = Number(f.elements[k].value); }); p.trusted_publishing_enabled = f.elements.trusted_publishing_enabled.checked; p.email_buyers = f.elements.email_buyers.checked; p.email_sellers = f.elements.email_sellers.checked; const {error} = await c.rpc('admin_save_settings', {p}); if (error) fail(error); else say('Settings saved.'); render(root, 'dashboard', page); };
+  }
+  function emailHealth(ctx) {
+    const week = (ctx.emails || []).filter(e => Date.now() - Date.parse(e.created_at) < 7 * 86400000);
+    const count = k => week.filter(e => e.status === k).length, failed = week.filter(e => e.status === 'failed');
+    return `<p>Order emails, last 7 days: ${count('sent')} sent · ${count('pending') + count('sending')} queued · ${failed.length} failed · ${count('skipped')} not sent</p>${failed.length ? `<p class="stage-warning">Latest failure: ${esc(failed[0].last_error)}</p>` : ''}`;
   }
   async function systemPage(ctx) {
     let system = null, sender = 'unknown';
     try { const r = await c.rpc('finds_system_check'); if (r.error) throw r.error; system = r.data; } catch (err) { fail(err); }
     try { const r = await c.functions.invoke('invite-seller', {body: {action: 'sender-status'}}); if (!r.error) sender = r.data?.senderStatus || 'unknown'; } catch {}
     const senderLabels = {custom_smtp_configured: 'Custom SMTP configured (delivery not verified)', hook_configured: 'Email hook configured (delivery not verified)', default_restricted: 'Supabase default sender (team addresses only)', unknown: 'Unknown — check read-only management token and Auth email settings'};
-    return `<div class="stage-panel"><p>Last keep-alive: ${esc(system?.keepAlive ? new Date(system.keepAlive).toLocaleString() : 'Not recorded')}</p><p>Last order timer run: ${esc(system?.expiryRun ? new Date(system.expiryRun).toLocaleString() : 'Not recorded')} · ${esc(system?.expiryStatus || 'unknown')}</p><p>Invite and account email sender: ${esc(senderLabels[sender] || senderLabels.unknown)}</p><p>A scheduled workflow can be checked in GitHub Actions; a run may be delayed on the free tier.</p>${!/^20[0-9]{8,13}$/.test(String(cfg.findsWhatsApp || '')) ? '<p class="stage-warning">Configure the Finds WhatsApp number in config.js.</p>' : ''}<button type="button" id="test-alert">Send test Telegram alert</button><p id="alert-result" role="status"></p></div>`;
+    return `<div class="stage-panel"><p>Last keep-alive: ${esc(system?.keepAlive ? new Date(system.keepAlive).toLocaleString() : 'Not recorded')}</p><p>Last order timer run: ${esc(system?.expiryRun ? new Date(system.expiryRun).toLocaleString() : 'Not recorded')} · ${esc(system?.expiryStatus || 'unknown')}</p><p>Invite and account email sender: ${esc(senderLabels[sender] || senderLabels.unknown)}</p><p>A scheduled workflow can be checked in GitHub Actions; a run may be delayed on the free tier.</p>${emailHealth(ctx)}<button type="button" id="test-alert">Send test Telegram alert</button><p id="alert-result" role="status"></p></div>`;
   }
   function bindSystem(root) {
     const alertButton = root.querySelector('#test-alert');
@@ -380,7 +385,7 @@
     const todo = o.filter(x => x.status === 'confirmed' || x.cancel_request_status === 'open' || x.status === 'disputed');
     const rejected = ctx.products.filter(p => p.listing_status === 'rejected').length;
     return `${ctx.shop?.status === 'draft' ? '<p class="dash-note">Your shop is a draft and not visible to buyers yet. Add pieces now; Finds will set your shop live.</p>' : ''}
-      <div class="dash-stats">${stat(o.filter(x => x.status === 'confirmed').length, 'new orders to start', '#/dashboard/orders')}${stat(o.filter(x => ['preparing','shipped','delivered'].includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.products.filter(p => p.listing_status === 'published' && p.status === 'available').length, 'pieces for sale', '#/dashboard/products')}${stat(ctx.products.filter(p => p.listing_status === 'pending_review' || p.pending_changes).length, 'pieces in review', '#/dashboard/products')}${rejected ? stat(rejected, 'pieces need changes', '#/dashboard/products') : ''}${stat(o.filter(x => x.status === 'completed').length, 'completed sales', '#/dashboard/balance')}</div>
+      <div class="dash-stats">${stat(o.filter(x => x.status === 'confirmed').length, 'new orders to confirm', '#/dashboard/orders')}${stat(o.filter(x => ['preparing','shipped','delivered'].includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.products.filter(p => p.listing_status === 'published' && p.status === 'available').length, 'pieces for sale', '#/dashboard/products')}${stat(ctx.products.filter(p => p.listing_status === 'pending_review' || p.pending_changes).length, 'pieces in review', '#/dashboard/products')}${rejected ? stat(rejected, 'pieces need changes', '#/dashboard/products') : ''}${stat(o.filter(x => x.status === 'completed').length, 'completed sales', '#/dashboard/balance')}</div>
       <h2>TO DO</h2>${todo.length ? todo.map(x => orderCard(x, ctx)).join('') : '<p class="dash-empty">You’re all caught up.</p>'}`;
   }
 
@@ -415,8 +420,8 @@
       const ctx = {session, admin, shops, allShops, shop, settings: settingsR.data, orders: admin ? orders : orders.filter(o => shops.some(s => s.id === o.shop_id)), allProducts, events};
       ctx.products = shop ? allProducts.filter(p => p.shop_id === shop.id) : [];
       if (admin) {
-        const [accounts, activity, logs] = await Promise.all([allRows(c.rpc('admin_accounts')), allRows(c.from('finds_activity').select('*').order('occurred_at', {ascending: false})), allRows(c.rpc('admin_status_log'))]);
-        Object.assign(ctx, {accounts, activity, logs});
+        const [accounts, activity, logs, emails] = await Promise.all([allRows(c.rpc('admin_accounts')), allRows(c.from('finds_activity').select('*').order('occurred_at', {ascending: false})), allRows(c.rpc('admin_status_log')), allRows(c.from('finds_emails').select('*').order('id', {ascending: false}))]);
+        Object.assign(ctx, {accounts, activity, logs, emails});
       }
       ctx.badges = admin
         ? {review: allProducts.filter(p => p.listing_status === 'pending_review' || p.pending_changes).length, orders: orders.filter(o => o.status === 'disputed' || o.needs_review).length}
