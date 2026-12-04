@@ -22,7 +22,7 @@
     const {count, error} = await c.from('finds_notifications').select('id', {count: 'exact', head: true}).is('read_at', null);
     if (error || !count) return;
     const badge = document.createElement('span');
-    badge.className = 'waiting-count'; badge.textContent = ` (${count})`;
+    badge.className = 'waiting-count'; badge.textContent = String(count);
     badge.setAttribute('aria-label', `${count} unread`);
     nav.appendChild(badge);
   }
@@ -30,14 +30,14 @@
   async function render(root) {
     const user = await signedInUser();
     if (!user) {
-      root.innerHTML = '<section class="checkout"><div class="state-panel"><h1>YOUR <span>NOTIFICATIONS</span></h1><p>Sign in to see updates about your orders.</p><a class="order-button inline-button" href="#/account">Sign in</a></div></section>';
+      root.innerHTML = '<section class="checkout"><div class="state-panel"><h1>Your notifications</h1><p>Sign in to see updates about your orders.</p><a class="order-button inline-button" href="#/account">Sign in</a></div></section>';
       return;
     }
     root.innerHTML = '<section class="checkout notifications-page"><p class="loading">Loading notifications…</p></section>';
     const {data, error} = await c.from('finds_notifications').select('*').order('id', {ascending: false}).limit(100);
     if (error) { root.innerHTML = `<section class="checkout"><p class="message is-error">Notifications couldn’t load. ${esc(error.message)}</p></section>`; return; }
     const unread = data.filter(n => !n.read_at).length;
-    root.innerHTML = `<section class="checkout notifications-page"><div class="checkout-head account-head"><div><h1>NOTIFI<span>CATIONS</span></h1><p>${unread ? `${unread} unread.` : 'You’re all caught up.'}</p></div>${unread ? '<button type="button" class="button-secondary" id="read-all">Mark all as read</button>' : ''}</div>
+    root.innerHTML = `<section class="checkout notifications-page"><div class="checkout-head account-head"><div><h1>Notifications</h1><p>${unread ? `${unread} unread.` : 'You’re all caught up.'}</p></div>${unread ? '<button type="button" class="button-secondary" id="read-all">Mark all as read</button>' : ''}</div>
       ${data.length ? `<ol class="notification-list">${data.map(n => `<li class="notification${n.read_at ? '' : ' is-unread'}"><a href="${esc(n.link || '#/notifications')}" data-note="${n.id}"><span class="notification-title">${esc(n.title)}</span>${n.body ? `<span class="notification-body">${esc(n.body)}</span>` : ''}<span class="notification-time">${esc(when(n.created_at))}</span></a></li>`).join('')}</ol>` : '<p class="dash-empty">No notifications yet. Updates about your orders and shop will show up here.</p>'}</section>`;
     root.querySelector('#read-all')?.addEventListener('click', async e => {
       e.target.disabled = true;
