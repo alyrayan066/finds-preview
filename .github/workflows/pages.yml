@@ -22,7 +22,7 @@ jobs:
         run: |
           python - <<'PY'
           from pathlib import Path, PurePosixPath
-          import shutil, zipfile
+          import os, re, shutil, time, zipfile
           with zipfile.ZipFile('finds-site-updated.zip') as bundle:
               for entry in bundle.infolist():
                   rel = PurePosixPath(entry.filename.replace(chr(92), '/'))
@@ -43,6 +43,14 @@ jobs:
               shutil.copytree(Path(name), Path('_site') / name, dirs_exist_ok=True)
           if not Path('_site/index.html').is_file():
               raise SystemExit('index.html missing from site bundle')
+          # Stamp local scripts and styles with this build, so browsers fetch fresh copies after every deploy.
+          build = (os.environ.get('GITHUB_SHA') or str(int(time.time())))[:12]
+          page = Path('_site/index.html')
+          html, stamped = re.subn(r'((?:src|href)="(?![a-z]+:|//)[^"?#]+[.](?:js|css))(?:[?]v=[^"]*)?"', lambda m: m.group(1) + '?v=' + build + '"', page.read_text(encoding='utf-8'))
+          if stamped < 2:
+              raise SystemExit('Could not stamp script and style links in index.html')
+          page.write_text(html, encoding='utf-8')
+          print(f'Stamped {stamped} links with build {build}')
           PY
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
