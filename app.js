@@ -10,7 +10,7 @@
   const drawerClose = document.getElementById('drawer-close');
   const desktopNav = window.matchMedia('(min-width: 981px)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const tickerPhrases = ['CONSIDER YOURSELF A GOOD FINDER', 'TOO GOOD TO BE MASS-PRODUCED', 'THE GOOD STUFF, EDITED', 'WE SCROLL SO YOU DON’T HAVE TO'];
+  const tickerPhrases = ['CONSIDER YOURSELF A GOOD FINDER', 'STYLE YOU CAN’T GOOGLE', 'TOO GOOD TO BE MASS-PRODUCED', 'GRANDPA’S CLOSET, BUT COOLER', 'THE GOOD STUFF, EDITED', 'WE SCROLL SO YOU DON’T HAVE TO'];
   const TICKER_SPEED = 18;
   const money = value => `EGP ${Number(value).toLocaleString('en-US')}`;
   const escapeHTML = UI.esc;
@@ -656,7 +656,7 @@
     track.style.animationDuration = `${Math.max(20, first.getBoundingClientRect().width / TICKER_SPEED).toFixed(1)}s`;
   }
 
-  document.getElementById('seller-contact').textContent = `To add your store to Finds, contact us at ${window.FINDS_CONFIG.contactDetails}`;
+  document.getElementById('seller-contact').innerHTML = `To add your store to Finds, contact us: <a href="https://www.instagram.com/finds.egypt/" target="_blank" rel="noopener noreferrer">@finds.egypt</a>`;
   fillTicker();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fillTicker(); moveIndicator(); });
   let resizeFrame = 0;
