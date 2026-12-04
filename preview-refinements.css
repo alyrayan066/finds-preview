@@ -510,3 +510,4 @@ a.order-button{text-decoration:none}
 .notification-body{color:var(--muted, #aab1bd);font-size:var(--fs-sm)}
 .notification-time{color:var(--muted, #aab1bd);font-size:12px}
 .sidebar-nav a[hidden]{display:none}
+.detail-copy h1,.detail-shop,.store-identity h1,.product-name{overflow-wrap:anywhere}

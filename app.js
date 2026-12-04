@@ -41,8 +41,10 @@
     return `<svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${path}"/></svg>`;
   };
 
-  function image(src, alt, className = '', eager = false) {
-    return `<img class="${className}" src="${escapeHTML(src)}?v=refined-20261122" alt="${escapeHTML(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+  function image(src, alt, className = '', eager = false, small = false) {
+    const preview = small ? window.FINDS_PREVIEW(src) : src;
+    const fallback = preview !== src ? ` data-full="${escapeHTML(src)}" onerror="this.onerror=null;this.src=this.dataset.full"` : '';
+    return `<img class="${className}" src="${escapeHTML(preview)}?v=refined-20261122" alt="${escapeHTML(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"${fallback}>`;
   }
 
   function deliveryList(shop) {
@@ -78,11 +80,11 @@
     const sold = isSold(product);
     const href = `#/product/${encodeURIComponent(product.id)}`;
     const alternate = product.alternateImage
-      ? image(product.alternateImage, '', 'product-image product-image-alt')
+      ? image(product.alternateImage, '', 'product-image product-image-alt', false, true)
       : '';
     return `<article class="product-card${sold ? ' is-sold' : ''}">
       <a class="product-image-link" href="${href}" tabindex="-1" aria-hidden="true">
-        ${image(product.image, '', 'product-image product-image-primary')}${alternate}
+        ${image(product.image, '', 'product-image product-image-primary', false, true)}${alternate}
         ${product.style ? `<span class="product-style">${escapeHTML(product.style)}</span>` : ''}
         ${sold ? '<span class="sold-stamp">SOLD</span>' : ''}
       </a>
@@ -220,7 +222,7 @@
       : `<a class="order-button" href="${orderHref}">Order this piece</a><p class="order-note">You pay the seller directly. After you order, the seller contacts you to arrange payment and delivery.</p>`;
     const photos = (product.photos && product.photos.length ? product.photos : [product.image, product.alternateImage]).filter(Boolean);
     const thumbs = photos.length > 1
-      ? `<div class="detail-thumbs" role="group" aria-label="Photos">${photos.map((src, index) => `<button type="button" class="detail-thumb${index ? '' : ' is-active'}" data-photo="${escapeHTML(src)}" aria-pressed="${index ? 'false' : 'true'}" aria-label="Show photo ${index + 1} of ${photos.length}">${image(src, '', 'detail-thumb-image').replace(' loading="lazy"', '')}</button>`).join('')}</div>`
+      ? `<div class="detail-thumbs" role="group" aria-label="Photos">${photos.map((src, index) => `<button type="button" class="detail-thumb${index ? '' : ' is-active'}" data-photo="${escapeHTML(src)}" aria-pressed="${index ? 'false' : 'true'}" aria-label="Show photo ${index + 1} of ${photos.length}">${image(src, '', 'detail-thumb-image', false, true).replace(' loading="lazy"', '')}</button>`).join('')}</div>`
       : '';
     const more = shop ? productsFor(shop.id).filter(item => item.id !== product.id && !isSold(item)).slice(0, 4) : [];
     return `${shop ? `<a class="back-link" href="#/shop/${encodeURIComponent(shop.id)}">${arrowIcon('left')} back to ${escapeHTML(shop.name)}</a>` : ''}

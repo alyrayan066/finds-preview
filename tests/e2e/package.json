@@ -1,0 +1,11 @@
+{
+  "name": "finds-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Local-only security and browser tests for Finds. See README.md.",
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.49.8",
+    "nodemailer": "6.10.1",
+    "playwright": "^1.56.0"
+  }
+}

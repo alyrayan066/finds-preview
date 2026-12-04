@@ -48,6 +48,9 @@ select pg_temp.fails($$select public.seller_save_product('{"shop_id":"t-two","na
 select pg_temp.fails($$select public.seller_save_product('{"shop_id":"t-one","name":"Bad photo","price":10,"condition":"Good","photos":["https://evil.example/x.webp"]}')$$, 'outside photo URL');
 select pg_temp.fails($$select public.seller_save_product('{"shop_id":"t-one","name":"Other folder","price":10,"condition":"Good","photos":["http://127.0.0.1:54321/storage/v1/object/public/product-photos/t-two/abc.webp"]}')$$, 'photo from another shop folder');
 select pg_temp.fails($$select public.seller_save_product('{"shop_id":"t-one","name":"Missing file","price":10,"condition":"Good","photos":["http://127.0.0.1:54321/storage/v1/object/public/product-photos/t-one/nothere.webp"]}')$$, 'photo URL with no uploaded file');
+select pg_temp.fails($$select public.seller_save_product('{"shop_id":"t-one","name":"Foreign host","price":10,"condition":"Good","photos":["https://someone-else.supabase.co/storage/v1/object/public/product-photos/t-one/a1.webp"]}')$$, 'photo hosted on another Supabase project');
+select pg_temp.ok((select count(*) from storage.objects where bucket_id = 'product-photos' and name like 't-one/%') > 0, 'seller can see own shop photos');
+select pg_temp.ok(not exists (select 1 from storage.objects where bucket_id = 'product-photos' and name like 't-two/%'), 'seller cannot list another shop''s photos');
 select pg_temp.fails($$select public.seller_save_product('{"shop_id":"t-one","name":"No photo","price":10,"condition":"Good","size":"M","item_type":"Tops","submit":true}')$$, 'submit without photo');
 insert into t_ids select 'p1', public.seller_save_product('{"shop_id":"t-one","name":"Linen shirt","description":"Soft linen","price":500,"size":"M","condition":"Like new","style":"Old Money","item_type":"Shirts","photos":["http://127.0.0.1:54321/storage/v1/object/public/product-photos/t-one/a1.webp","http://127.0.0.1:54321/storage/v1/object/public/product-photos/t-one/a2.webp"],"submit":true}');
 insert into t_ids select 'draft', public.seller_save_product('{"shop_id":"t-one","name":"Draft piece","price":100,"condition":"Good"}');
@@ -259,6 +262,7 @@ select pg_temp.fails($$select public.place_finds_order('x', 'x', '01012345678', 
 select pg_temp.fails($$select public.guest_order_action('FN-00001', '01012345678', 'cancel')$$, 'anon calling guest actions directly');
 select pg_temp.fails($$select public.seller_save_product('{}')$$, 'anon saving products');
 select pg_temp.fails($$select * from public.buyer_addresses$$, 'anon reading addresses');
+select pg_temp.ok(not exists (select 1 from storage.objects where bucket_id = 'product-photos'), 'anon cannot list the photo bucket');
 select pg_temp.ok((select count(*) from public.buyer_products) > 0, 'anon reads public catalogue');
 
 reset role;

@@ -1,3 +1,6 @@
 
 import-reports/
 __pycache__/
+tests/e2e/node_modules/
+tests/e2e/shots/
+tests/e2e/*_fn.mts
