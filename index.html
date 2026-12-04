@@ -2,100 +2,104 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="darkreader-lock">
-  <meta name="theme-color" content="#1F2226">
-  <meta name="description" content="Independent Egyptian style. Your style. All in one place.">
-  <script>
-    (() => {
-      document.documentElement.dataset.theme = 'dark';
-      try {
-        localStorage.removeItem('finds-theme');
-        localStorage.removeItem('finds-sidebar-collapsed');
-        if (localStorage.getItem('finds-sidebar') === 'mini') document.documentElement.classList.add('sidebar-mini');
-      } catch {}
-    })();
-  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#EEF1F2">
+  <meta name="description" content="One-of-a-kind pieces from independent Egyptian sellers. Your style. All in one place.">
+  <meta name="view-transition" content="same-origin">
+  <script>try{localStorage.removeItem('finds-theme');localStorage.removeItem('finds-sidebar');localStorage.removeItem('finds-sidebar-collapsed')}catch{}</script>
   <title>finds — Your style. All in one place.</title>
   <link rel="icon" href="images/finds-logo-blue.svg" type="image/svg+xml">
+  <link rel="preload" as="font" href="fonts/BricolageGrotesque-Latin-Variable.woff2" type="font/woff2" crossorigin>
   <link rel="preload" as="font" href="fonts/Inter-Latin-Variable.woff2" type="font/woff2" crossorigin>
-  <link rel="preload" as="font" href="fonts/BebasNeue-Latin.woff2" type="font/woff2" crossorigin>
-  <link rel="preload" as="image" href="images/finds-logo-blue.svg">
-  <link rel="stylesheet" href="styles.css?v=sidebar-20261203">
-  <link rel="stylesheet" href="preview-refinements.css?v=hardening-20261204">
-  <link rel="stylesheet" href="dashboard.css?v=hardening-20261204">
+  <link rel="stylesheet" href="finds.css?v=editorial-20261205">
 </head>
 <body>
   <a class="skip-link" href="#page-content">Skip to content</a>
   <div class="app-shell">
-    <aside class="sidebar" id="site-menu" aria-label="Main navigation" aria-hidden="false">
-      <div class="sidebar-top">
-        <div class="sidebar-brand-row">
-          <a class="sidebar-brand logo-swap" href="#/home" aria-label="finds home"><img class="logo-dark" src="images/finds-logo-blue.svg" alt=""></a>
-          <button class="sidebar-collapse" id="sidebar-collapse" type="button" aria-controls="site-menu" aria-expanded="true" aria-label="Collapse menu"><svg class="collapse-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/></svg></button>
-          <button class="drawer-close" id="drawer-close" type="button" aria-label="Close navigation">×</button>
-        </div>
-        <nav class="sidebar-nav" aria-label="Primary">
-          <a href="#/home" data-nav="home" aria-label="Home"><span class="nav-symbol">01</span><span class="nav-label">Home</span></a>
-          <a href="#/shops" data-nav="shops" aria-label="Shops"><span class="nav-symbol">02</span><span class="nav-label">Shops</span></a>
-          <a href="#/track" data-nav="track" aria-label="Track order"><span class="nav-symbol">03</span><span class="nav-label">Track order</span></a>
-          <a href="#/account" data-nav="account" aria-label="My account"><span class="nav-symbol">04</span><span class="nav-label">My account</span></a>
-          <a href="#/dashboard" data-nav="dashboard" aria-label="Seller dashboard"><span class="nav-symbol">05</span><span class="nav-label">Sellers</span></a>
-          <a href="#/notifications" data-nav="notifications" aria-label="Notifications" hidden><span class="nav-symbol">06</span><span class="nav-label">Notifications</span></a>
-        </nav>
-      </div>
-      <div class="sidebar-bottom">
-        <a href="#/settings" data-nav="settings" aria-label="Settings"><svg class="mini-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span class="sidebar-link-label">Settings</span><span aria-hidden="true"><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span></a>
-        <a href="#/policy" data-nav="policy" aria-label="Policy"><svg class="mini-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg><span class="sidebar-link-label">Policy</span><span aria-hidden="true"><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span></a>
-        <p>Sellers without websites.<br>Now in one place.</p>
-      </div>
-    </aside>
     <div class="page-frame">
-      <div class="announcement" role="region" aria-label="Finds store highlights">
+      <div class="announcement" role="region" aria-label="Finds highlights">
         <div class="announcement-track" id="announcement-track">
           <span class="announcement-group"></span>
           <span class="announcement-group" data-ticker-copy aria-hidden="true"></span>
         </div>
       </div>
-      <header class="mobile-topbar">
-        <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-menu"><span></span><span></span></button>
-        <a class="mobile-brand logo-swap" href="#/home" aria-label="finds home"><img class="logo-dark" src="images/finds-logo-blue.svg" alt=""></a>
-        <span class="topbar-spark" aria-hidden="true">✦</span>
+      <header class="site-header">
+        <a class="brand" href="#/home" aria-label="finds home"><img src="images/finds-logo-blue.svg" alt="" width="88" height="53"></a>
+        <nav class="sidebar" id="site-menu" aria-label="Main navigation">
+          <div class="sidebar-brand-row">
+            <a class="sidebar-brand" href="#/home" aria-label="finds home"><img src="images/finds-logo-blue.svg" alt=""></a>
+            <button class="drawer-close" id="drawer-close" type="button" aria-label="Close menu">×</button>
+          </div>
+          <div class="sidebar-nav">
+            <a href="#/home" data-nav="home" class="nav-home">Home</a>
+            <a href="#/items" data-nav="items">Shop all</a>
+            <a href="#/shops" data-nav="shops">Shops</a>
+            <a href="#/track" data-nav="track">Track order</a>
+            <span class="nav-indicator" aria-hidden="true"></span>
+          </div>
+          <div class="nav-aside">
+            <a href="#/notifications" data-nav="notifications" hidden><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20a2.2 2.2 0 0 0 4 0"/></svg><span class="nav-label">Notifications</span></a>
+            <a href="#/account" data-nav="account"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span class="nav-label">Account</span></a>
+            <a href="#/dashboard" data-nav="dashboard" class="nav-sell">For sellers</a>
+          </div>
+          <div class="sidebar-bottom">
+            <a href="#/policy">How Finds works</a>
+            <p>One-of-a-kind pieces from independent Egyptian sellers.</p>
+          </div>
+        </nav>
+        <div class="header-tools">
+          <button class="search-open" id="search-open" type="button" aria-haspopup="dialog" aria-label="Search pieces and shops"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search pieces and shops</span><kbd aria-hidden="true">/</kbd></button>
+          <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="site-menu"><span></span><span></span></button>
+        </div>
       </header>
       <div class="mobile-scrim" id="menu-scrim" hidden></div>
       <main id="page-content" class="page-content" tabindex="-1"></main>
       <footer class="site-footer">
-        <div class="footer-brand">
-          <span class="footer-logo logo-swap" role="img" aria-label="finds logo"><img class="logo-dark" src="images/finds-logo-blue.svg" alt=""></span>
-          <span>Your style. All in one place.</span>
-          <small>Independent Egyptian sellers.</small>
-          <small class="stage-contact" id="seller-contact"></small>
+        <div class="footer-inner">
+          <div class="footer-brand">
+            <img class="footer-logo" src="images/finds-logo-blue.svg" alt="finds">
+            <span>Your style. All in one place.</span>
+            <small>One-of-a-kind pieces from independent Egyptian sellers.</small>
+            <small class="stage-contact" id="seller-contact"></small>
+          </div>
+          <nav class="footer-column" aria-label="Shop">
+            <h2>Shop</h2>
+            <a href="#/items">All pieces</a>
+            <a href="#/shops">Shops</a>
+            <a href="#/track">Track an order</a>
+          </nav>
+          <nav class="footer-column" aria-label="About Finds">
+            <h2>Finds</h2>
+            <a href="#/policy">How Finds works</a>
+            <a href="#/account">Your account</a>
+            <a href="#/dashboard">Seller dashboard</a>
+          </nav>
         </div>
-        <nav class="footer-column" aria-label="Explore">
-          <h2>Explore</h2>
-          <a href="#/home">Home</a>
-          <a href="#/shops">Shops</a>
-        </nav>
-        <nav class="footer-column" aria-label="Information">
-          <h2>Information</h2>
-          <a href="#/policy">Policy</a>
-          <a href="#/settings">Settings</a>
-        </nav>
         <div class="footer-bottom">
-          <span>© 2026 finds · Made in Egypt</span>
-          <a href="#/home">Back to top <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19V5m0 0-7 7m7-7 7 7"/></svg></a>
+          <span>© 2026 finds. Made in Egypt.</span>
+          <button type="button" id="to-top">Back to top <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m0 0-7 7m7-7 7 7"/></svg></button>
         </div>
       </footer>
     </div>
   </div>
+  <dialog class="search-dialog" id="search-dialog" aria-label="Search">
+    <form class="search-field" method="dialog" id="search-form" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <label class="visually-hidden" for="search-input">Search pieces, shops and styles</label>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Search pieces, shops, styles" aria-controls="search-results">
+      <button type="button" id="search-close">Esc</button>
+    </form>
+    <div class="search-results" id="search-results" aria-live="polite"></div>
+  </dialog>
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
   <script src="config.js?v=stage4-20261130"></script>
   <script src="supabase-client.js"></script>
-  <script src="bootstrap.js?v=hardening-20261204"></script>
-  <script src="stage4.js?v=hardening-20261204"></script>
-  <script src="dashboard.js?v=hardening-20261204"></script>
-  <script src="account.js?v=hardening-20261204"></script>
-  <script src="orders.js?v=hardening-20261204"></script>
-  <script src="notifications.js?v=hardening-20261204"></script>
-  <script src="app.js?v=hardening-20261204"></script>
+  <script src="bootstrap.js?v=editorial-20261205"></script>
+  <script src="stage4.js?v=editorial-20261205"></script>
+  <script src="dashboard.js?v=editorial-20261205"></script>
+  <script src="account.js?v=editorial-20261205"></script>
+  <script src="orders.js?v=editorial-20261205"></script>
+  <script src="notifications.js?v=editorial-20261205"></script>
+  <script src="app.js?v=editorial-20261205"></script>
 </body>
 </html>

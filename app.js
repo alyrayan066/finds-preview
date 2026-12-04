@@ -2,24 +2,17 @@
   'use strict';
 
   const data = window.FINDS_DATA;
+  const UI = window.FINDS_UI;
   const root = document.getElementById('page-content');
   const menu = document.getElementById('site-menu');
   const scrim = document.getElementById('menu-scrim');
   const menuToggle = document.getElementById('menu-toggle');
   const drawerClose = document.getElementById('drawer-close');
-  const tickerPhrases = [
-    'COMING SOON',
-    'SELLERS WANTED, DM US',
-    'NOW WELCOMING EGYPTIAN SELLERS',
-    'ONE OF A KIND',
-    "STYLE YOU CAN'T GOOGLE",
-    "GRANDPA'S CLOSET, BUT COOLER",
-    'FOUND.'
-  ];
+  const desktopNav = window.matchMedia('(min-width: 981px)');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const tickerPhrases = ['Coming soon', 'Sellers wanted, DM us', 'Now welcoming Egyptian sellers', 'One of a kind', "Style you can't Google", "Grandpa's closet, but cooler", 'Found.'];
   const money = value => `EGP ${Number(value).toLocaleString('en-US')}`;
-  const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[char]));
+  const escapeHTML = UI.esc;
   const slug = value => String(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const shopFor = id => data.shops.find(shop => shop.id === id);
   const productsFor = id => data.products.filter(product => product.shop === id);
@@ -34,17 +27,22 @@
   const browsePath = (style = '', item = '') => style && item
     ? `#/browse/${encodeURIComponent(slug(style))}/${encodeURIComponent(slug(item))}`
     : style ? stylePath(style) : item ? itemPath(item) : '#/items';
+  const vtName = id => `p-${String(id).replace(/[^a-zA-Z0-9_-]/g, '-')}`;
   const arrowIcon = (direction = 'up-right') => {
-    const path = direction === 'left'
-      ? 'M19 12H5m0 0 7-7m-7 7 7 7'
-      : 'M7 17 17 7M8 7h9v9';
+    const path = { left: 'M19 12H5m0 0 7-7m-7 7 7 7', right: 'M5 12h14m0 0-7-7m7 7-7 7' }[direction] || 'M7 17 17 7M8 7h9v9';
     return `<svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${path}"/></svg>`;
   };
+  const searchIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 
   function image(src, alt, className = '', eager = false, small = false) {
+    if (!src) return '';
     const preview = small ? window.FINDS_PREVIEW(src) : src;
     const fallback = preview !== src ? ` data-full="${escapeHTML(src)}" onerror="this.onerror=null;this.src=this.dataset.full"` : '';
     return `<img class="${className}" src="${escapeHTML(preview)}?v=refined-20261122" alt="${escapeHTML(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"${fallback}>`;
+  }
+
+  function priceTag(product) {
+    return `<span class="tag" aria-hidden="true"><b>${money(product.price)}</b>${product.size ? `<small>Size ${escapeHTML(product.size)}</small>` : ''}</span>`;
   }
 
   function deliveryList(shop) {
@@ -53,44 +51,20 @@
     return `<div class="delivery-block"><h2 class="block-title">Delivery times</h2><dl class="delivery-list">${rows.map(row => `<div><dt>${escapeHTML(row.city)}</dt><dd>${escapeHTML(dayRange(row.days))} days</dd></div>`).join('')}${shop.otherCitiesDays ? `<div><dt>Other cities</dt><dd>${escapeHTML(dayRange(shop.otherCitiesDays))} days</dd></div>` : ''}</dl><p class="block-note">Estimates from the seller, counted after payment.</p></div>`;
   }
 
-  function styleStrip(activeStyle = '', activeItem = '') {
-    return `<nav class="style-strip" aria-label="Browse by style">
-      <span class="strip-label">SHOP BY STYLE</span>
-      <div class="style-track" id="style-track">${data.styles.map(style => {
-        const active = activeStyle === style;
-        return `<a class="style-chip${active ? ' is-active' : ''}" href="${browsePath(active ? '' : style, activeItem)}"${active ? ' aria-current="page"' : ''}>${escapeHTML(style)}<span aria-hidden="true">${arrowIcon()}</span></a>`;
-      }).join('')}</div>
-    </nav>`;
-  }
-
-  function itemStrip(activeItem = '', activeStyle = '', markAll = false) {
-    const allActive = activeItem === 'ALL ITEMS' || (!activeItem && markAll);
-    const selectedItem = activeItem === 'ALL ITEMS' ? '' : activeItem;
-    return `<nav class="style-strip item-strip" aria-label="Browse by clothing item">
-      <span class="strip-label">SHOP BY ITEM</span>
-      <div class="style-track" id="item-track"><a class="style-chip${allActive ? ' is-active' : ''}" href="${browsePath(activeStyle, '')}"${allActive ? ' aria-current="page"' : ''}>ALL ITEMS<span aria-hidden="true">${arrowIcon()}</span></a>${data.productTypes.map(item => {
-        const active = selectedItem === item;
-        return `<a class="style-chip${active ? ' is-active' : ''}" href="${browsePath(activeStyle, active ? '' : item)}"${active ? ' aria-current="page"' : ''}>${escapeHTML(item)}<span aria-hidden="true">${arrowIcon()}</span></a>`;
-      }).join('')}</div>
-    </nav>`;
-  }
-
   function productCard(product) {
     const shop = shopFor(product.shop);
     const sold = isSold(product);
     const href = `#/product/${encodeURIComponent(product.id)}`;
-    const alternate = product.alternateImage
-      ? image(product.alternateImage, '', 'product-image product-image-alt', false, true)
-      : '';
-    return `<article class="product-card${sold ? ' is-sold' : ''}">
+    const alternate = product.alternateImage ? image(product.alternateImage, '', 'product-image product-image-alt', false, true) : '';
+    return `<article class="product-card${sold ? ' is-sold' : ''}" style="--vt:${vtName(product.id)}" data-id="${escapeHTML(product.id)}">
       <a class="product-image-link" href="${href}" tabindex="-1" aria-hidden="true">
         ${image(product.image, '', 'product-image product-image-primary', false, true)}${alternate}
+        ${priceTag(product)}
         ${product.style ? `<span class="product-style">${escapeHTML(product.style)}</span>` : ''}
-        ${sold ? '<span class="sold-stamp">SOLD</span>' : ''}
+        ${sold ? '<span class="sold-stamp">Sold</span>' : ''}
       </a>
       <div class="product-card-copy">
-        <a class="product-name" href="${href}">${escapeHTML(product.name)}${sold ? '<span class="visually-hidden">, sold</span>' : ''}</a>
-        <div class="product-meta"><span class="product-price">${money(product.price)}</span>${product.size ? `<span class="product-size">Size <b>${escapeHTML(product.size)}</b></span>` : ''}</div>
+        <a class="product-name" href="${href}">${escapeHTML(product.name)}<span class="visually-hidden">, ${money(product.price)}${product.size ? `, size ${escapeHTML(product.size)}` : ''}${sold ? ', sold' : ''}</span></a>
         ${shop ? `<a class="product-shop" href="#/shop/${encodeURIComponent(shop.id)}">${escapeHTML(shop.name)}</a>` : ''}
       </div>
     </article>`;
@@ -106,92 +80,179 @@
         <span class="cover-label${available ? ' has-stock' : ''}">${label}</span>
       </a>
       <div class="shop-card-body">
-        ${image(shop.logo, '', 'shop-avatar')}
+        ${image(shop.logo, '', 'shop-avatar') || '<span></span>'}
         <div class="shop-summary"><a class="shop-name" href="#/shop/${encodeURIComponent(shop.id)}">${escapeHTML(shop.name)}</a>${shop.description ? `<p>${escapeHTML(shop.description)}</p>` : ''}</div>
-        <span class="shop-count" aria-label="${pieces(all.length)}"><b>${String(all.length).padStart(2, '0')}</b><small>${all.length === 1 ? 'PIECE' : 'PIECES'}</small></span>
+        <span class="shop-count" aria-label="${pieces(all.length)}"><b>${all.length}</b><small>${all.length === 1 ? 'piece' : 'pieces'}</small></span>
       </div>
     </article>`;
   }
 
+  // ---------- Home ----------
+  const hanger = '<svg class="hanger" viewBox="0 0 100 50" aria-hidden="true"><path d="M50 22c0-4 7-4 7-10a7 7 0 0 0-14 0"/><path d="M50 22 4 46h92z"/></svg>';
+  function railPiece(product, index) {
+    return `<a class="rail-piece" href="#/product/${encodeURIComponent(product.id)}" style="--i:${index}" data-id="${escapeHTML(product.id)}">${hanger}
+      <span class="rail-frame">${image(product.image, '', 'rail-image', index < 3, true)}</span>${priceTag(product)}
+      <span class="rail-label">${escapeHTML(product.name)}<small>${escapeHTML(shopFor(product.shop)?.name || '')}</small></span></a>`;
+  }
+
   function homePage() {
-    const darkLogo = escapeHTML(data.logoImage);
+    const available = data.products.filter(product => !isSold(product));
+    const rail = available.slice(0, 7);
+    const railMarkup = rail.length
+      ? `<div class="rail-track">${rail.map(railPiece).join('')}${available.length > rail.length ? `<a class="rail-more" href="#/items">See all ${available.length}<small>available pieces</small></a>` : ''}</div>`
+      : '<p class="rail-empty">The rail is empty right now. New pieces are added as sellers list them.</p>';
+    const countFor = style => available.filter(p => p.style === style).length;
+    const peekFor = style => available.find(p => p.style === style) || data.products.find(p => p.style === style);
+    const shopsWithStock = [...data.shops].sort((a, b) => productsFor(b.id).filter(p => !isSold(p)).length - productsFor(a.id).filter(p => !isSold(p)).length);
     return `<section class="home-hero" aria-labelledby="home-title">
-      <div class="hero-collage" aria-hidden="true"><div class="hero-panel"></div><div class="hero-frame"></div><i>✦</i></div>
-      <div class="hero-content">
-        <span class="hero-logo logo-swap" role="img" aria-label="finds logo"><img class="logo-dark" src="${darkLogo}" alt=""></span>
-        <div class="hero-copy">
-          <h1 id="home-title" class="hero-tagline">${escapeHTML(data.tagline)}</h1>
-          <a class="hero-link" href="#/shops">EXPLORE THE SHOPS <span aria-hidden="true">${arrowIcon()}</span></a>
+      <div class="hero-copy">
+        <h1 id="home-title" class="hero-tagline"><span>Your style.</span><span class="hero-line-2">All in one place.</span></h1>
+        <div class="hero-aside"><p>One-of-a-kind pieces from independent Egyptian sellers. When a piece is gone, it’s gone.</p>
+          <div class="hero-actions"><a class="order-button" href="#/items">Shop all pieces</a><a class="button-secondary" href="#/shops">Meet the shops</a></div></div>
+      </div>
+      <div class="rail"><div class="rail-bar" aria-hidden="true"></div>${railMarkup}</div>
+    </section>
+    <section class="style-index" aria-labelledby="styles-title">
+      <div class="section-heading"><div><h2 id="styles-title">Shop by style</h2><p>Pick a mood. Counts show pieces available right now.</p></div></div>
+      <ul class="style-index-list">${data.styles.map(style => {
+        const n = countFor(style), peek = peekFor(style);
+        return `<li><a class="style-row${n ? '' : ' is-empty'}" href="${stylePath(style)}"${peek ? ` data-peek="${escapeHTML(window.FINDS_PREVIEW(peek.image))}"` : ''}>${peek ? image(peek.image, '', 'style-row-thumb', false, true) : ''}<span class="style-row-name">${escapeHTML(style)}</span><span class="style-row-count">${n ? `${pieces(n)} available` : 'None right now'}</span>${arrowIcon()}</a></li>`;
+      }).join('')}</ul>
+      <div class="piece-types"><span>Or by piece</span>${data.productTypes.map(item => `<a class="style-chip" href="${itemPath(item)}">${escapeHTML(item)}</a>`).join('')}</div>
+      <div class="style-peek" aria-hidden="true"><img alt=""></div>
+    </section>
+    ${data.shops.length ? `<section class="content-section" aria-labelledby="shops-title">
+      <div class="section-heading"><div><h2 id="shops-title">Meet the shops</h2><p>Small sellers, each with their own eye.</p></div><a class="text-link" href="#/shops">All shops <b aria-hidden="true">${arrowIcon()}</b></a></div>
+      <div class="shop-features">${shopsWithStock.slice(0, 3).map(shopFeature).join('')}</div>
+    </section>` : ''}
+    ${available.length ? `<section class="content-section" aria-labelledby="available-title">
+      <div class="section-heading"><div><h2 id="available-title">Available now</h2><p>${pieces(available.length)} waiting for the right person.</p></div><a class="text-link" href="#/items">Shop all <b aria-hidden="true">${arrowIcon()}</b></a></div>
+      <div class="product-grid is-featured">${available.slice(0, 9).map(productCard).join('')}</div>
+    </section>` : ''}`;
+  }
+
+  function shopFeature(shop) {
+    const all = productsFor(shop.id);
+    const available = all.filter(p => !isSold(p));
+    const href = `#/shop/${encodeURIComponent(shop.id)}`;
+    return `<article class="shop-feature">
+      <a class="shop-feature-cover" href="${href}" tabindex="-1" aria-hidden="true">${image(shop.cover, '', 'shop-cover')}</a>
+      <div class="shop-feature-body">
+        <div class="shop-feature-name">${image(shop.logo, '', '')}<h3><a href="${href}">${escapeHTML(shop.name)}</a></h3></div>
+        ${shop.description ? `<p>${escapeHTML(shop.description)}</p>` : ''}
+        ${available.length ? `<div class="shop-feature-pieces">${available.slice(0, 4).map(p => `<a href="#/product/${encodeURIComponent(p.id)}" aria-label="${escapeHTML(p.name)}, ${money(p.price)}">${image(p.image, '', '', false, true)}</a>`).join('')}</div>` : ''}
+        <p class="shop-feature-meta">${available.length ? `${available.length} available` : all.length ? 'Everything sold' : 'No pieces yet'}${all.length - available.length ? `, ${all.length - available.length} sold` : ''}</p>
+        <a class="text-link" href="${href}">Visit the shop <b aria-hidden="true">${arrowIcon()}</b></a>
+      </div>
+    </article>`;
+  }
+
+  // ---------- Explore: all pieces, styles, item types, search ----------
+  const explore = { q: '', size: '', sort: 'available', availableOnly: false };
+  const sizeKey = size => String(size || '').trim().toUpperCase();
+  const sorters = {
+    available: (a, b) => availableFirst(a, b),
+    'price-asc': (a, b) => availableFirst(a, b) || a.price - b.price,
+    'price-desc': (a, b) => availableFirst(a, b) || b.price - a.price,
+    name: (a, b) => a.name.localeCompare(b.name)
+  };
+  const matches = (product, q) => {
+    if (!q) return true;
+    const shop = shopFor(product.shop);
+    const hay = [product.name, product.style, product.itemType, product.size, product.condition, product.description, shop?.name].join(' ').toLowerCase();
+    return q.toLowerCase().split(/\s+/).filter(Boolean).every(word => hay.includes(word));
+  };
+  function exploreResults(style, item) {
+    const base = data.products.filter(p => (!style || p.style === style) && (!item || p.itemType === item));
+    const list = base.filter(p => matches(p, explore.q) && (!explore.size || sizeKey(p.size) === explore.size) && (!explore.availableOnly || !isSold(p)))
+      .sort(sorters[explore.sort] || sorters.available);
+    return { base, list };
+  }
+  function resultMarkup(list, style, item) {
+    if (list.length) return `<div class="product-grid">${list.map(productCard).join('')}</div>`;
+    const narrowed = explore.q || explore.size || explore.availableOnly;
+    const copy = narrowed ? 'Nothing matches those filters. Clear one to see more.'
+      : style && item ? `Nothing in ${style} ${item.toLowerCase()} right now. Remove one filter to see more.`
+      : 'Nothing here right now. New pieces are added as sellers list them.';
+    return `<div class="empty-state" role="status"><svg class="empty-mark" viewBox="0 0 100 50" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M50 22c0-4 7-4 7-10a7 7 0 0 0-14 0"/><path d="M50 22 4 46h92z"/></svg><h2>An empty hanger</h2><p>${escapeHTML(copy)}</p>${narrowed ? '<button type="button" class="button-secondary" data-clear-filters>Clear filters</button>' : '<a class="text-link" href="#/items">See all pieces</a>'}</div>`;
+  }
+  function filteredProductsPage(style = '', item = '') {
+    const { base, list } = exploreResults(style, item);
+    const sizes = [...new Set(base.map(p => sizeKey(p.size)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+    if (explore.size && !sizes.includes(explore.size)) explore.size = '';
+    const heading = explore.q && !style && !item ? `“${explore.q}”` : style && item ? `${style} ${item.toLowerCase()}` : style || item || 'All pieces';
+    const description = style && item ? `${item} in the ${style} style, from every shop.`
+      : style ? `Pieces in the ${style} style, from every shop.`
+      : item ? `${item} from every shop.`
+      : explore.q ? 'Search results from every shop.' : 'Every piece from every shop. Each one is one of a kind.';
+    const resets = `${style ? `<a class="filter-chip" href="${browsePath('', item)}" aria-label="Remove style filter ${escapeHTML(style)}">${escapeHTML(style)}<span aria-hidden="true">×</span></a>` : ''}${item ? `<a class="filter-chip" href="${browsePath(style, '')}" aria-label="Remove item filter ${escapeHTML(item)}">${escapeHTML(item)}<span aria-hidden="true">×</span></a>` : ''}`;
+    const select = (id, label, value, options) => `<label class="select-pill${value ? ' is-set' : ''}"><span class="visually-hidden">${label}</span><select id="${id}">${options}</select></label>`;
+    return `<section class="explore-head"><div class="page-intro"><h1>${escapeHTML(heading)}</h1><p>${escapeHTML(description)}</p>${resets ? `<div class="filter-reset-row" aria-label="Active filters">${resets}</div>` : ''}</div><p class="explore-count" id="explore-count" role="status">${countLine(list, base)}</p></section>
+      <div class="explore-tools">
+        <div class="explore-row">
+          <label class="explore-search">${searchIcon}<span class="visually-hidden">Search these pieces</span><input id="explore-q" type="search" value="${escapeHTML(explore.q)}" placeholder="Search by name, shop, style…" autocomplete="off"></label>
+          ${select('explore-style', 'Style', style, `<option value="">Any style</option>${data.styles.map(s => `<option value="${escapeHTML(s)}"${s === style ? ' selected' : ''}>${escapeHTML(s)}</option>`).join('')}`)}
+          ${select('explore-item', 'Piece', item, `<option value="">Any piece</option>${data.productTypes.map(s => `<option value="${escapeHTML(s)}"${s === item ? ' selected' : ''}>${escapeHTML(s)}</option>`).join('')}`)}
+          ${sizes.length ? select('explore-size', 'Size', explore.size, `<option value="">Any size</option>${sizes.map(s => `<option value="${escapeHTML(s)}"${s === explore.size ? ' selected' : ''}>Size ${escapeHTML(s)}</option>`).join('')}`) : ''}
+          ${select('explore-sort', 'Sort', '', [['available', 'Available first'], ['price-asc', 'Price, low to high'], ['price-desc', 'Price, high to low'], ['name', 'Name, A to Z']].map(([k, v]) => `<option value="${k}"${k === explore.sort ? ' selected' : ''}>${v}</option>`).join(''))}
+          <label class="toggle-pill"><input type="checkbox" id="explore-available"${explore.availableOnly ? ' checked' : ''}>Available only</label>
         </div>
       </div>
-    </section>
-    ${styleStrip()}
-    ${itemStrip()}
-    <section class="content-section shop-section" aria-labelledby="shops-title">
-      <div class="section-heading">
-        <div><h2 id="shops-title">MEET THE <span>SHOPS</span></h2></div>
-        <a class="text-link" href="#/shops">ALL SHOPS <b aria-hidden="true">${arrowIcon()}</b></a>
-      </div>
-      <div class="shop-grid">${data.shops.map(shopCard).join('')}</div>
-    </section>
-    ${availableNow()}`;
+      <div id="explore-results">${resultMarkup(list, style, item)}</div>`;
   }
-
-  function availableNow() {
-    const available = data.products.filter(product => !isSold(product)).slice(0, 8);
-    if (!available.length) return '';
-    return `<section class="content-section" aria-labelledby="available-title">
-      <div class="section-heading">
-        <div><h2 id="available-title">AVAILABLE <span>NOW</span></h2></div>
-        <a class="text-link" href="#/items">ALL ITEMS <b aria-hidden="true">${arrowIcon()}</b></a>
-      </div>
-      <div class="product-grid">${available.map(productCard).join('')}</div>
-    </section>`;
+  function countLine(list, base) {
+    const available = list.filter(p => !isSold(p)).length;
+    return list.length === base.length ? `<b>${pieces(list.length)}</b>, ${available} available` : `<b>${list.length}</b> of ${pieces(base.length)}, ${available} available`;
   }
-
-  function shopsPage() {
-    return `<section class="page-intro"><h1>MEET THE <span>SHOPS</span></h1><p>Meet the people behind the pieces.</p></section>
-      <div class="shop-grid shop-grid-page">${data.shops.map(shopCard).join('')}</div>`;
-  }
-
-  function filteredProductsPage(style = '', item = '', markAll = false) {
-    const products = data.products.filter(product => (!style || product.style === style) && (!item || product.itemType === item))
-      .sort(availableFirst);
-    const availableCount = products.filter(product => !isSold(product)).length;
-    const eyebrow = `${pieces(products.length)}${products.length ? `, ${availableCount} available` : ''}`;
-    const heading = style && item ? `${style} ${item}` : style || item || 'ALL';
-    const headingEnd = style || item ? 'FINDS' : 'ITEMS';
-    const description = style && item ? `${item} in the ${style} style, from every shop. Available pieces come first.`
-      : style ? `Pieces in the ${style} style, from every shop. Available pieces come first.`
-      : item ? `${item} from every shop. Available pieces come first.`
-      : 'Clothing from every shop. Pick a style or an item above to narrow it down.';
-    const resets = `${style ? `<a class="filter-chip" href="${browsePath('', item)}" aria-label="Remove style filter ${escapeHTML(style)}">Style: ${escapeHTML(style)}<span aria-hidden="true">×</span></a>` : ''}${item ? `<a class="filter-chip" href="${browsePath(style, '')}" aria-label="Remove item filter ${escapeHTML(item)}">Item: ${escapeHTML(item)}<span aria-hidden="true">×</span></a>` : ''}`;
-    const emptyCopy = style && item ? `Nothing in ${style} ${item.toLowerCase()} right now. Remove one filter to see more.`
-      : 'Nothing here right now. New pieces are added as sellers list them.';
-    const resultMarkup = products.length
-      ? `<div class="product-grid">${products.map(productCard).join('')}</div>`
-      : `<div class="empty-state" role="status"><h2>NO MATCHES</h2><p>${escapeHTML(emptyCopy)}</p><a class="text-link" href="#/items">SEE ALL ITEMS <b aria-hidden="true">${arrowIcon()}</b></a></div>`;
-    return `${styleStrip(style, item)}${itemStrip(item, style, markAll || (!item && Boolean(style)))}<section class="page-intro style-intro item-intro"><p class="eyebrow">${eyebrow}</p><h1>${escapeHTML(heading)} <span>${headingEnd}</span></h1><p>${escapeHTML(description)}</p>${resets ? `<div class="filter-reset-row" aria-label="Active filters">${resets}</div>` : ''}</section>${resultMarkup}`;
+  function bindExplore(style, item) {
+    const results = root.querySelector('#explore-results');
+    if (!results) return;
+    const refresh = () => {
+      const { base, list } = exploreResults(style, item);
+      results.classList.add('is-morphing');
+      UI.transition(() => {
+        results.innerHTML = resultMarkup(list, style, item);
+        root.querySelector('#explore-count').innerHTML = countLine(list, base);
+        markLoaded(results);
+      }, () => results.classList.remove('is-morphing'));
+    };
+    const q = root.querySelector('#explore-q');
+    let timer;
+    q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { explore.q = q.value.trim(); refresh(); }, 140); });
+    const go = () => { location.hash = browsePath(root.querySelector('#explore-style').value, root.querySelector('#explore-item').value); };
+    root.querySelector('#explore-style').onchange = go;
+    root.querySelector('#explore-item').onchange = go;
+    const size = root.querySelector('#explore-size');
+    if (size) size.onchange = () => { explore.size = size.value; size.parentElement.classList.toggle('is-set', !!size.value); refresh(); };
+    root.querySelector('#explore-sort').onchange = e => { explore.sort = e.target.value; refresh(); };
+    root.querySelector('#explore-available').onchange = e => { explore.availableOnly = e.target.checked; refresh(); };
+    results.addEventListener('click', e => {
+      if (!e.target.closest('[data-clear-filters]')) return;
+      Object.assign(explore, { q: '', size: '', availableOnly: false });
+      q.value = ''; root.querySelector('#explore-available').checked = false;
+      if (size) { size.value = ''; size.parentElement.classList.remove('is-set'); }
+      refresh();
+    });
   }
 
   function stylePage(styleSlug) {
     const style = data.styles.find(item => slug(item) === styleSlug);
     return style ? filteredProductsPage(style) : notFound();
   }
-
   function itemPage(itemSlug) {
     const item = data.productTypes.find(type => slug(type) === itemSlug);
     return item ? filteredProductsPage('', item) : notFound();
   }
-
   function combinedPage(styleSlug, itemSlug) {
     const style = data.styles.find(value => slug(value) === styleSlug);
     const item = data.productTypes.find(value => slug(value) === itemSlug);
     return style && item ? filteredProductsPage(style, item) : notFound();
   }
 
-  function itemsPage() {
-    return filteredProductsPage('', '', true);
+  // ---------- Shops ----------
+  function shopsPage() {
+    return `<section class="page-intro"><h1>Meet the shops</h1><p>Independent sellers from Egypt. Each shop is run by one person or a small team, and every piece is one of a kind.</p></section>
+      ${data.shops.length ? `<div class="shop-grid shop-grid-page">${data.shops.map(shopCard).join('')}</div>` : '<div class="empty-state"><h2>No shops yet</h2><p>The first sellers are being invited.</p></div>'}`;
   }
 
   function shopPage(id) {
@@ -200,16 +261,34 @@
     const products = productsFor(id).sort(availableFirst);
     const available = products.filter(product => !isSold(product)).length;
     const handle = instagramHandle(shop);
+    const types = [...new Set(products.map(p => p.itemType).filter(Boolean))];
     return `<section class="storefront">
       <div class="store-cover-wrap">${image(shop.cover, '', 'store-cover', true)}</div>
-      <div class="store-heading">${image(shop.logo, '', 'store-logo')}<div class="store-identity"><p class="eyebrow">INDEPENDENT SELLER</p><h1>${escapeHTML(shop.name)}</h1>${shop.description ? `<p class="store-description">${escapeHTML(shop.description)}</p>` : ''}
-        <ul class="store-stats"><li><b>${available}</b> available</li><li><b>${products.length - available}</b> sold</li>${handle ? `<li><a href="https://www.instagram.com/${encodeURIComponent(handle)}" target="_blank" rel="noopener noreferrer">Instagram @${escapeHTML(handle)} <span aria-hidden="true">${arrowIcon()}</span></a></li>` : ''}</ul></div></div>
-      ${deliveryList(shop)}
-      <div class="store-products-head"><h2>THE COLLECTION <span>(${products.length})</span></h2>${products.length ? '<span>Available pieces first</span>' : ''}</div>
-      ${products.length ? `<div class="product-grid">${products.map(productCard).join('')}</div>` : `<div class="empty-state" role="status"><h2>NOTHING LISTED YET</h2><p>${escapeHTML(shop.name)} hasn’t added any pieces. Browse other shops in the meantime.</p><a class="text-link" href="#/items">SEE ALL ITEMS <b aria-hidden="true">${arrowIcon()}</b></a></div>`}
+      <div class="store-heading">${image(shop.logo, '', 'store-logo') || '<span></span>'}<div class="store-identity"><p class="eyebrow">Independent seller</p><h1>${escapeHTML(shop.name)}</h1>${shop.description ? `<p class="store-description">${escapeHTML(shop.description)}</p>` : ''}
+        <ul class="store-stats"><li><b>${available}</b> available</li><li><b>${products.length - available}</b> sold</li>${handle ? `<li><a href="https://www.instagram.com/${encodeURIComponent(handle)}" target="_blank" rel="noopener noreferrer">@${escapeHTML(handle)} on Instagram <span aria-hidden="true">${arrowIcon()}</span></a></li>` : ''}</ul></div></div>
+      <div class="store-body">
+        <div>
+          <div class="store-products-head"><h2>The collection <span>(${products.length})</span></h2>${types.length > 1 ? `<div class="store-filter" role="group" aria-label="Filter this shop’s pieces"><button type="button" class="chip" data-type="" aria-pressed="true">All</button>${types.map(t => `<button type="button" class="chip" data-type="${escapeHTML(t)}" aria-pressed="false">${escapeHTML(t)} <span>${products.filter(p => p.itemType === t).length}</span></button>`).join('')}</div>` : ''}</div>
+          ${products.length ? `<div class="product-grid" id="store-grid" style="--cols:3">${products.map(productCard).join('')}</div>` : `<div class="empty-state" role="status"><h2>Nothing listed yet</h2><p>${escapeHTML(shop.name)} hasn’t added any pieces. Browse other shops in the meantime.</p><a class="text-link" href="#/items">See all pieces</a></div>`}
+        </div>
+        <aside class="store-side">${deliveryList(shop)}${shop.paymentNote ? `<div class="delivery-block payment-block"><h2>Paying the seller</h2><p>${escapeHTML(shop.paymentNote)}</p></div>` : ''}</aside>
+      </div>
     </section>`;
   }
+  function bindStoreFilter(id) {
+    const chips = [...root.querySelectorAll('.store-filter [data-type]')];
+    const grid = root.querySelector('#store-grid');
+    if (!chips.length || !grid) return;
+    const products = productsFor(id).sort(availableFirst);
+    chips.forEach(chip => chip.onclick = () => {
+      chips.forEach(c => c.setAttribute('aria-pressed', String(c === chip)));
+      const t = chip.dataset.type;
+      grid.classList.add('is-morphing');
+      UI.transition(() => { grid.innerHTML = products.filter(p => !t || p.itemType === t).map(productCard).join(''); markLoaded(grid); }, () => grid.classList.remove('is-morphing'));
+    });
+  }
 
+  // ---------- Product ----------
   function productPage(id) {
     const product = data.products.find(item => item.id === id);
     if (!product) return notFound();
@@ -219,87 +298,136 @@
     const orderHref = `#/order/${encodeURIComponent(product.id)}`;
     const order = sold
       ? '<button class="order-button" type="button" disabled>Sold</button><p class="order-note">This piece found its home. Each find is one of a kind, so it won’t be restocked.</p>'
-      : `<a class="order-button" href="${orderHref}">Order this piece</a><p class="order-note">You pay the seller directly. After you order, the seller contacts you to arrange payment and delivery.</p>`;
+      : `<a class="order-button" href="${orderHref}">Order this piece</a><p class="order-note">Nothing is charged here. You pay the seller directly; they contact you to arrange payment and delivery.</p>`;
     const photos = (product.photos && product.photos.length ? product.photos : [product.image, product.alternateImage]).filter(Boolean);
-    const thumbs = photos.length > 1
-      ? `<div class="detail-thumbs" role="group" aria-label="Photos">${photos.map((src, index) => `<button type="button" class="detail-thumb${index ? '' : ' is-active'}" data-photo="${escapeHTML(src)}" aria-pressed="${index ? 'false' : 'true'}" aria-label="Show photo ${index + 1} of ${photos.length}">${image(src, '', 'detail-thumb-image', false, true).replace(' loading="lazy"', '')}</button>`).join('')}</div>`
+    const many = photos.length > 1;
+    const slides = photos.map((src, index) => `<div class="detail-slide" data-index="${index}">${image(src, index ? `${product.name}, photo ${index + 1}` : product.name, index ? 'detail-slide-image' : 'detail-image', index === 0)}</div>`).join('');
+    const thumbs = many
+      ? `<div class="detail-thumbs" role="group" aria-label="Photos">${photos.map((src, index) => `<button type="button" class="detail-thumb${index ? '' : ' is-active'}" data-photo="${escapeHTML(src)}" data-index="${index}" aria-pressed="${index ? 'false' : 'true'}" aria-label="Show photo ${index + 1} of ${photos.length}">${image(src, '', 'detail-thumb-image', false, true).replace(' loading="lazy"', '')}</button>`).join('')}</div>`
       : '';
     const more = shop ? productsFor(shop.id).filter(item => item.id !== product.id && !isSold(item)).slice(0, 4) : [];
-    return `${shop ? `<a class="back-link" href="#/shop/${encodeURIComponent(shop.id)}">${arrowIcon('left')} back to ${escapeHTML(shop.name)}</a>` : ''}
+    return `${shop ? `<a class="back-link" href="#/shop/${encodeURIComponent(shop.id)}">${arrowIcon('left')} ${escapeHTML(shop.name)}</a>` : ''}
       <section class="product-detail">
-        <div class="detail-gallery"><div class="detail-image-wrap">${image(product.image, product.name, 'detail-image', true)}${sold ? '<span class="sold-stamp detail-sold">SOLD</span>' : ''}</div>${thumbs}</div>
-        <div class="detail-copy">${shop ? `<a class="detail-shop" href="#/shop/${encodeURIComponent(shop.id)}">${escapeHTML(shop.name)}</a>` : ''}<h1>${escapeHTML(product.name)}</h1><p class="detail-price">${money(product.price)}</p>${product.description ? `<p class="detail-description">${escapeHTML(product.description)}</p>` : ''}
-          <div class="status-pill${sold ? ' status-sold' : ''}"><span></span>${sold ? 'Sold' : 'Available, one of a kind'}</div>
-          <dl class="product-facts">${product.size ? `<div><dt>Size</dt><dd>${escapeHTML(product.size)}</dd></div>` : ''}${product.condition ? `<div><dt>Condition</dt><dd>${escapeHTML(product.condition)}</dd></div>` : ''}${product.style ? `<div><dt>Style</dt><dd><a href="${stylePath(product.style)}">${escapeHTML(product.style)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${product.itemType ? `<div><dt>Item</dt><dd><a href="${itemPath(product.itemType)}">${escapeHTML(product.itemType)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${code ? `<div><dt>Product code</dt><dd class="tabular">${escapeHTML(code)}</dd></div>` : ''}</dl>
+        <div class="detail-gallery${many ? '' : ' is-single'}">
+          <div class="detail-image-wrap" style="view-transition-name:${vtName(product.id)}">
+            <div class="detail-track" tabindex="0" aria-label="Photos of ${escapeHTML(product.name)}${many ? '. Use the arrow keys to see more.' : ''}">${slides}</div>
+            ${many ? `<button type="button" class="detail-nav is-prev" aria-label="Previous photo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" class="detail-nav is-next" aria-label="Next photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><span class="detail-counter" aria-hidden="true">1 / ${photos.length}</span>` : ''}
+            ${sold ? '<span class="sold-stamp detail-sold">Sold</span>' : ''}
+          </div>${thumbs}
+        </div>
+        <div class="detail-copy">${shop ? `<a class="detail-shop" href="#/shop/${encodeURIComponent(shop.id)}">${image(shop.logo, '', '')}${escapeHTML(shop.name)}</a>` : ''}<h1>${escapeHTML(product.name)}</h1>
+          <div class="detail-price-row"><p class="detail-price">${money(product.price)}</p><div class="status-pill${sold ? ' status-sold' : ''}"><span></span>${sold ? 'Sold' : 'Available, one of a kind'}</div></div>
+          ${product.description ? `<p class="detail-description">${escapeHTML(product.description)}</p>` : ''}
+          <dl class="product-facts">${product.size ? `<div><dt>Size</dt><dd>${escapeHTML(product.size)}</dd></div>` : ''}${product.condition ? `<div><dt>Condition</dt><dd>${escapeHTML(product.condition)}</dd></div>` : ''}${product.style ? `<div><dt>Style</dt><dd><a href="${stylePath(product.style)}">${escapeHTML(product.style)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${product.itemType ? `<div><dt>Piece</dt><dd><a href="${itemPath(product.itemType)}">${escapeHTML(product.itemType)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${code ? `<div><dt>Product code</dt><dd class="tabular">${escapeHTML(code)}</dd></div>` : ''}</dl>
           <div class="order-area" id="order-area">${order}</div>
           ${shop ? deliveryList(shop) : ''}
           ${shop && shop.paymentNote ? `<div class="delivery-block payment-block"><h2>Paying the seller</h2><p>${escapeHTML(shop.paymentNote)}</p></div>` : ''}
         </div>
       </section>
-      ${more.length ? `<section class="content-section more-from" aria-labelledby="more-title"><div class="section-heading"><div><h2 id="more-title">MORE FROM <span>${escapeHTML(shop.name)}</span></h2></div><a class="text-link" href="#/shop/${encodeURIComponent(shop.id)}">VISIT THE SHOP <b aria-hidden="true">${arrowIcon()}</b></a></div><div class="product-grid">${more.map(productCard).join('')}</div></section>` : ''}
+      ${more.length ? `<section class="content-section more-from" aria-labelledby="more-title"><div class="section-heading"><div><h2 id="more-title">More from ${escapeHTML(shop.name)}</h2></div><a class="text-link" href="#/shop/${encodeURIComponent(shop.id)}">Visit the shop <b aria-hidden="true">${arrowIcon()}</b></a></div><div class="product-grid">${more.map(productCard).join('')}</div></section>` : ''}
       ${sold ? '' : `<div class="sticky-order" id="sticky-order" aria-hidden="true"><div class="sticky-order-copy"><span>${escapeHTML(product.name)}</span><b>${money(product.price)}</b></div><a class="order-button" href="${orderHref}" tabindex="-1">Order</a></div>`}`;
   }
 
+  function bindGallery() {
+    const track = root.querySelector('.detail-track');
+    if (!track) return;
+    const slides = [...track.querySelectorAll('.detail-slide')];
+    const thumbs = [...root.querySelectorAll('.detail-thumb')];
+    const prev = root.querySelector('.detail-nav.is-prev'), next = root.querySelector('.detail-nav.is-next');
+    const counter = root.querySelector('.detail-counter');
+    let current = 0;
+    const show = (index, smooth = true) => {
+      index = Math.max(0, Math.min(slides.length - 1, index));
+      track.scrollTo({ left: slides[index].offsetLeft, behavior: smooth && !reducedMotion.matches ? 'smooth' : 'auto' });
+    };
+    const mark = index => {
+      if (index === current) return;
+      current = index;
+      thumbs.forEach((thumb, i) => { thumb.classList.toggle('is-active', i === index); thumb.setAttribute('aria-pressed', String(i === index)); });
+      if (prev) { prev.disabled = index === 0; next.disabled = index === slides.length - 1; }
+      if (counter) counter.textContent = `${index + 1} / ${slides.length}`;
+      slides.forEach(s => s.classList.remove('is-zoomed'));
+    };
+    track.addEventListener('scroll', () => { mark(Math.round(track.scrollLeft / Math.max(1, track.clientWidth))); }, { passive: true });
+    thumbs.forEach(thumb => thumb.addEventListener('click', () => show(Number(thumb.dataset.index))));
+    if (prev) { prev.onclick = () => show(current - 1); next.onclick = () => show(current + 1); }
+    track.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); show(current + 1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); show(current - 1); }
+    });
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      slides.forEach(slide => {
+        const img = slide.querySelector('img');
+        slide.addEventListener('click', () => slide.classList.toggle('is-zoomed'));
+        slide.addEventListener('pointermove', e => {
+          const r = slide.getBoundingClientRect();
+          img.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`;
+        });
+        slide.addEventListener('pointerleave', () => slide.classList.remove('is-zoomed'));
+      });
+    }
+  }
+
   function policyPage() {
-    return `<section class="page-intro"><p class="eyebrow">CLEAR AND SIMPLE</p><h1>FINDS <span>POLICY</span></h1><p>Prototype information for arranging an order with an independent seller.</p></section>
-      <div class="policy-grid">
-        <article class="policy-card"><span>01</span><h2>SHIPPING</h2><p>The seller ships your order. Delivery times are estimates and start after payment; confirm the delivery area and any fee with the seller.</p></article>
-        <article class="policy-card"><span>02</span><h2>PAYMENT</h2><p>Payment is collected directly by the seller. Finds does not process payments or provide checkout.</p></article>
-        <article class="policy-card"><span>03</span><h2>CANCELLING</h2><p>Orders are confirmed as soon as you place them. You can cancel from the tracking page until the order is in transit. Once it has shipped it can’t be cancelled, but you can report a problem.</p></article>
-        <article class="policy-card"><span>04</span><h2>BUYER PROTECTION</h2><p>When the seller marks your order delivered you have 3 days to confirm you received it or report a problem. If you report a problem, Finds steps in and talks to you and the seller. If you do nothing, the order completes automatically.</p></article>
-        <article class="policy-card"><span>05</span><h2>YOUR DATA & COMPLAINTS</h2><p>We share your name, phone and address with the seller only to deliver your order. The Finds admin can see order history. For complaints or questions about your data, contact ${escapeHTML(data.policyEmail || '[YOUR CONTACT DETAILS]')}.</p></article>
-      </div>`;
+    const sections = [
+      ['Shipping', 'The seller ships your order. Delivery times are estimates and start after payment; confirm the delivery area and any fee with the seller.'],
+      ['Payment', 'Payment is collected directly by the seller. Finds does not process payments or provide checkout.'],
+      ['Cancelling', 'Orders are confirmed as soon as you place them. You can cancel from the tracking page until the order is in transit. Once it has shipped it can’t be cancelled, but you can report a problem.'],
+      ['Buyer protection', 'When the seller marks your order delivered you have 3 days to confirm you received it or report a problem. If you report a problem, Finds steps in and talks to you and the seller. If you do nothing, the order completes automatically.'],
+      ['Your data and complaints', `We share your name, phone and address with the seller only to deliver your order. The Finds admin can see order history. For complaints or questions about your data, contact ${data.policyEmail || '[YOUR CONTACT DETAILS]'}.`]
+    ];
+    return `<div class="policy-layout"><section class="page-intro"><h1>How Finds works</h1><p>Clear and simple rules for ordering from an independent seller.</p></section>
+      <div class="policy-grid">${sections.map(([title, body]) => `<article class="policy-card"><h2>${escapeHTML(title)}</h2><p>${escapeHTML(body)}</p></article>`).join('')}</div></div>`;
   }
 
   function settingsPage() {
-    return `<section class="page-intro settings-intro"><p class="eyebrow">A LITTLE SPACE FOR LATER</p><h1>SETTINGS<span>.</span></h1><p>Nothing to adjust just yet. This is a placeholder for future preferences.</p><div class="settings-spark" aria-hidden="true">✦</div></section>`;
+    return '<section class="page-intro settings-intro"><h1>Settings</h1><p>Nothing to adjust yet. Your account details are under <a href="#/account/details">Account</a>.</p></section>';
   }
 
   function notFound() {
-    return `<section class="page-intro"><p class="eyebrow">WELL, THIS IS AWKWARD</p><h1>THAT FIND <span>GOT AWAY</span></h1><p>We couldn’t find that page. Browse the shops and look for another one.</p><a class="order-button inline-button" href="#/shops">BROWSE SHOPS <span aria-hidden="true">${arrowIcon()}</span></a></section>`;
+    return `<section class="state-panel"><h1>That find got away</h1><p>We couldn’t find that page. It may have sold, or the link is wrong.</p><a class="order-button inline-button" href="#/items">Browse all pieces</a></section>`;
   }
 
+  // ---------- Navigation ----------
+  const navFor = route => ['shop', 'shops'].includes(route) ? 'shops'
+    : ['items', 'style', 'item', 'browse', 'search', 'product', 'order', 'order-confirmation'].includes(route) ? 'items' : route;
   function setActiveNav(route) {
-    const activeRoute = route.startsWith('shop') || route === 'shops' ? 'shops' : route;
+    const activeRoute = navFor(route);
     document.querySelectorAll('[data-nav]').forEach(link => {
       const active = link.dataset.nav === activeRoute;
       link.classList.toggle('active', active);
       if (active) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
+    moveIndicator();
+  }
+  function moveIndicator() {
+    const bar = menu.querySelector('.nav-indicator');
+    const active = menu.querySelector('.sidebar-nav a.active:not(.nav-home)');
+    if (!bar) return;
+    if (!active || !desktopNav.matches) { bar.style.opacity = '0'; return; }
+    bar.style.width = `${active.offsetWidth - 28}px`;
+    bar.style.transform = `translateX(${active.offsetLeft + 14}px)`;
+    bar.style.opacity = '1';
   }
 
   function closeMenu() {
     menu.classList.remove('menu-open');
-    menu.setAttribute('aria-hidden', String(!window.matchMedia('(min-width: 761px)').matches));
+    menu.setAttribute('aria-hidden', String(!desktopNav.matches));
     scrim.hidden = true;
     menuToggle.setAttribute('aria-expanded', 'false');
-    menuToggle.setAttribute('aria-label', 'Open navigation');
+    menuToggle.setAttribute('aria-label', 'Open menu');
     document.body.classList.remove('menu-visible');
   }
 
-  let renderedOnce = false;
   let renderCount = 0;
+  let lastRoute = '';
   let stickyObserver = null;
 
   function loadingState(route) {
-    const cards = Array.from({ length: route === 'shops' || route === 'home' ? 3 : 8 }, () => '<div class="skeleton-card"><div class="skeleton-block"></div><div class="skeleton-line"></div><div class="skeleton-line is-short"></div></div>').join('');
-    const grid = route === 'shops' || route === 'home' ? 'shop-grid' : 'product-grid';
-    return `<div class="loading-state"><span class="visually-hidden" role="status">Loading pieces…</span>${route === 'home' ? '' : '<div class="skeleton-title"></div>'}<div class="${grid}" aria-hidden="true">${cards}</div></div>`;
-  }
-
-  function bindGallery() {
-    const main = root.querySelector('.detail-image');
-    const thumbs = [...root.querySelectorAll('.detail-thumb')];
-    if (!main || !thumbs.length) return;
-    thumbs.forEach(thumb => thumb.addEventListener('click', () => {
-      main.src = `${thumb.dataset.photo}?v=refined-20261122`;
-      thumbs.forEach(other => {
-        const active = other === thumb;
-        other.classList.toggle('is-active', active);
-        other.setAttribute('aria-pressed', String(active));
-      });
-    }));
+    const shops = route === 'shops';
+    const cards = Array.from({ length: shops ? 3 : 8 }, () => '<div class="skeleton-card"><div class="skeleton-block"></div><div class="skeleton-line"></div><div class="skeleton-line is-short"></div></div>').join('');
+    return `<div class="loading-state"><span class="visually-hidden" role="status">Loading pieces…</span><div class="skeleton-title"></div><div class="${shops ? 'shop-grid' : 'product-grid is-flat'}" aria-hidden="true">${cards}</div></div>`;
   }
 
   function bindStickyOrder() {
@@ -316,25 +444,35 @@
     stickyObserver.observe(area);
   }
 
-  function revealPageContent() {
-    const elements = [...root.querySelectorAll('.section-heading, .page-intro, .shop-card, .product-card, .store-cover-wrap, .store-heading, .delivery-block, .store-products-head, .product-detail, .policy-card')];
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
-      elements.forEach(element => element.classList.add('is-visible'));
-      return;
-    }
-    const observer = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.12, rootMargin: '0px 0px -24px 0px' });
-    elements.forEach((element, index) => {
-      element.classList.add('reveal-on-scroll');
-      element.style.setProperty('--reveal-delay', `${Math.min(index, 6) * 45}ms`);
-      observer.observe(element);
+  function bindStylePeek() {
+    const peek = root.querySelector('.style-peek');
+    if (!peek || !window.matchMedia('(hover: hover) and (min-width: 761px)').matches) return;
+    const img = peek.querySelector('img');
+    root.querySelectorAll('.style-row[data-peek]').forEach(row => {
+      row.addEventListener('pointerenter', () => { img.src = row.dataset.peek; peek.classList.add('is-on'); });
+      row.addEventListener('pointerleave', () => peek.classList.remove('is-on'));
+      row.addEventListener('pointermove', e => { peek.style.left = `${e.clientX + 130}px`; peek.style.top = `${e.clientY}px`; });
     });
+  }
+
+  function markLoaded(scope) {
+    scope.querySelectorAll('img').forEach(img => { if (img.complete && img.naturalWidth) img.classList.add('is-loaded'); });
+  }
+
+  // Clicking a product card or rail piece names its image, so it morphs into the product page photo.
+  document.addEventListener('click', event => {
+    const link = event.target.closest && event.target.closest('a[href^="#/product/"]');
+    if (!link || !document.startViewTransition) return;
+    const card = link.closest('.product-card, .rail-piece');
+    const pic = card && card.querySelector('.product-image-link, .rail-frame');
+    if (!pic) return;
+    document.querySelectorAll('[data-vt-active]').forEach(el => { el.style.viewTransitionName = ''; el.removeAttribute('data-vt-active'); });
+    pic.style.viewTransitionName = vtName(decodeURIComponent(link.getAttribute('href').slice(10)));
+    pic.setAttribute('data-vt-active', '');
+  }, true);
+
+  function swap(html) {
+    root.innerHTML = html;
   }
 
   async function render() {
@@ -343,24 +481,18 @@
     });
     const route = window.FINDS_INVITE_RETURN || location.hash.startsWith('#access_token=') ? 'set-password' : (parts[0] || 'home');
     const id = parts[1] || '';
+    closeMenu();
     if (route === 'dashboard' || route === 'set-password') {
       if (window.FINDS_INVALIDATE) window.FINDS_INVALIDATE();
       document.body.classList.remove('home-view');
-      setActiveNav('dashboard'); closeMenu();
+      setActiveNav('dashboard');
       await window.FINDS_DASH.render(root, route, id);
       return;
     }
-    if (route === 'notifications') {
+    if (route === 'notifications' || route === 'account') {
       document.body.classList.remove('home-view');
-      setActiveNav('notifications'); closeMenu();
-      await window.FINDS_NOTIFY.render(root);
-      window.scrollTo(0, 0);
-      return;
-    }
-    if (route === 'account') {
-      document.body.classList.remove('home-view');
-      setActiveNav('account'); closeMenu();
-      await window.FINDS_ACCOUNT.render(root, id);
+      setActiveNav(route);
+      if (route === 'notifications') await window.FINDS_NOTIFY.render(root); else await window.FINDS_ACCOUNT.render(root, id);
       window.scrollTo(0, 0);
       return;
     }
@@ -374,84 +506,137 @@
       if (renderId !== renderCount) return;
       root.removeAttribute('aria-busy');
       document.body.classList.remove('home-view');
-      root.innerHTML = `<section class="state-panel" role="alert"><h1>COULDN’T LOAD <span>FINDS</span></h1><p>The shop list didn’t load. Check your connection, then try again.</p><button class="order-button inline-button" type="button" data-retry>Try again</button></section>`;
+      root.innerHTML = '<section class="state-panel" role="alert"><h1>Couldn’t load Finds</h1><p>The shop list didn’t load. Check your connection, then try again.</p><button class="order-button inline-button" type="button" data-retry>Try again</button></section>';
       root.querySelector('[data-retry]').onclick = () => render();
       console.error('Finds database:', error); return;
     }
     if (renderId !== renderCount) return;
     root.removeAttribute('aria-busy');
     if (route === 'order' || route === 'track' || route === 'order-confirmation') {
-      document.body.classList.remove('home-view'); setActiveNav(route); closeMenu();
-      if (route === 'order') window.FINDS_ORDERS.order(root,id);
-      else if (route === 'track') window.FINDS_ORDERS.track(root,id);
+      document.body.classList.remove('home-view'); setActiveNav(route);
+      if (route === 'order') await window.FINDS_ORDERS.order(root, id);
+      else if (route === 'track') await window.FINDS_ORDERS.track(root, id);
       else window.FINDS_ORDERS.confirmation(root);
-      window.scrollTo(0,0); return;
+      window.scrollTo(0, 0); return;
     }
+    const exploring = ['items', 'search', 'style', 'item', 'browse'];
+    if (!exploring.includes(lastRoute)) Object.assign(explore, { q: '', size: '', availableOnly: false });
+    if (route === 'search') explore.q = id;
+    lastRoute = route;
     const page = route === 'home' ? homePage()
       : route === 'shops' ? shopsPage()
       : route === 'shop' ? shopPage(id)
       : route === 'style' ? stylePage(id)
-      : route === 'items' ? itemsPage()
+      : route === 'items' || route === 'search' ? filteredProductsPage()
       : route === 'item' ? itemPage(id)
       : route === 'browse' ? combinedPage(id, parts[2] || '')
       : route === 'product' ? productPage(id)
       : route === 'policy' ? policyPage()
       : route === 'settings' ? settingsPage()
       : notFound();
-    root.innerHTML = page;
+    await UI.transition(() => {
+      swap(page);
+      document.body.classList.toggle('home-view', route === 'home');
+      window.scrollTo(0, 0);
+    });
+    document.querySelectorAll('[data-vt-active]').forEach(el => { el.style.viewTransitionName = ''; el.removeAttribute('data-vt-active'); });
     bindGallery();
-    root.querySelectorAll('img').forEach(img => { if (img.complete && img.naturalWidth) img.classList.add('is-loaded'); });
+    markLoaded(root);
     bindStickyOrder();
-    document.body.classList.toggle('home-view', route === 'home');
+    bindStylePeek();
+    if (['items', 'search', 'style', 'item'].includes(route)) bindExplore(route === 'style' ? data.styles.find(s => slug(s) === id) || '' : '', route === 'item' ? data.productTypes.find(t => slug(t) === id) || '' : '');
+    if (route === 'browse') bindExplore(data.styles.find(s => slug(s) === id) || '', data.productTypes.find(t => slug(t) === (parts[2] || '')) || '');
+    if (route === 'shop') bindStoreFilter(id);
     setActiveNav(route);
-    closeMenu();
-    window.scrollTo(0, 0);
-    revealPageContent();
-    if (renderedOnce) {
-      document.body.classList.remove('route-changing');
-      void root.offsetWidth;
-      document.body.classList.add('route-changing');
-      window.setTimeout(() => document.body.classList.remove('route-changing'), 370);
-    }
-    renderedOnce = true;
     const titled = route === 'product' ? data.products.find(item => item.id === id)?.name
       : route === 'shop' ? shopFor(id)?.name
-      : route === 'home' ? '' : route.charAt(0).toUpperCase() + route.slice(1);
+      : route === 'home' ? '' : { items: 'All pieces', search: 'Search', shops: 'Shops', policy: 'How Finds works' }[route] || route.charAt(0).toUpperCase() + route.slice(1);
     document.title = titled ? `${titled} — finds` : 'finds — Your style. All in one place.';
   }
 
+  // ---------- Search ----------
+  const dialog = document.getElementById('search-dialog');
+  const searchInput = document.getElementById('search-input');
+  const searchResults = document.getElementById('search-results');
+  const highlight = (text, q) => {
+    const safe = escapeHTML(text);
+    if (!q) return safe;
+    const i = String(text).toLowerCase().indexOf(q.toLowerCase());
+    return i < 0 ? safe : `${escapeHTML(text.slice(0, i))}<mark>${escapeHTML(text.slice(i, i + q.length))}</mark>${escapeHTML(text.slice(i + q.length))}`;
+  };
+  function renderSuggestions() {
+    const q = searchInput.value.trim();
+    const available = data.products.filter(p => !isSold(p));
+    if (!q) {
+      searchResults.innerHTML = `<div class="search-group"><h3>Styles</h3>${data.styles.map(s => `<a class="search-hit" href="${stylePath(s)}"><span class="hit-ph" aria-hidden="true">✦</span><span><b>${escapeHTML(s)}</b><small>${pieces(available.filter(p => p.style === s).length)} available</small></span></a>`).join('')}</div>`;
+      return;
+    }
+    const hits = data.products.filter(p => matches(p, q)).sort(availableFirst).slice(0, 6);
+    const shops = data.shops.filter(s => `${s.name} ${s.description || ''}`.toLowerCase().includes(q.toLowerCase())).slice(0, 3);
+    const tags = [...data.styles.map(s => ['style', s]), ...data.productTypes.map(t => ['item', t])].filter(([, v]) => v.toLowerCase().includes(q.toLowerCase())).slice(0, 4);
+    if (!hits.length && !shops.length && !tags.length) { searchResults.innerHTML = `<p class="search-empty">No pieces or shops match “${escapeHTML(q)}”.</p>`; return; }
+    searchResults.innerHTML = `${hits.length ? `<div class="search-group"><h3>Pieces</h3>${hits.map(p => `<a class="search-hit" href="#/product/${encodeURIComponent(p.id)}">${image(p.image, '', '', false, true)}<span><b>${highlight(p.name, q)}</b><small>${escapeHTML(shopFor(p.shop)?.name || '')}${isSold(p) ? ', sold' : ''}</small></span><em>${money(p.price)}</em></a>`).join('')}</div>` : ''}
+      ${shops.length ? `<div class="search-group"><h3>Shops</h3>${shops.map(s => `<a class="search-hit is-round" href="#/shop/${encodeURIComponent(s.id)}">${image(s.logo, '', '') || '<span class="hit-ph"></span>'}<span><b>${highlight(s.name, q)}</b><small>${pieces(productsFor(s.id).length)}</small></span></a>`).join('')}</div>` : ''}
+      ${tags.length ? `<div class="search-group"><h3>Browse</h3>${tags.map(([k, v]) => `<a class="search-hit" href="${k === 'style' ? stylePath(v) : itemPath(v)}"><span class="hit-ph" aria-hidden="true">✦</span><span><b>${highlight(v, q)}</b><small>${k === 'style' ? 'Style' : 'Piece type'}</small></span></a>`).join('')}</div>` : ''}
+      <div class="search-all"><a class="text-link" href="#/search/${encodeURIComponent(q)}">See every result for “${escapeHTML(q)}”</a></div>`;
+  }
+  async function openSearch() {
+    if (typeof dialog.showModal !== 'function') { location.hash = '#/items'; return; }
+    closeMenu();
+    if (!dialog.open) dialog.showModal();
+    searchInput.select();
+    renderSuggestions();
+    try { await window.FINDS_LOAD(); renderSuggestions(); } catch {}
+  }
+  document.getElementById('search-open').addEventListener('click', openSearch);
+  document.getElementById('search-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', e => { if (e.target === dialog || e.target.closest('a')) dialog.close(); });
+  searchInput.addEventListener('input', renderSuggestions);
+  document.getElementById('search-form').addEventListener('submit', e => {
+    const q = searchInput.value.trim();
+    if (q) location.hash = `#/search/${encodeURIComponent(q)}`;
+  });
+  searchInput.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowDown') return;
+    e.preventDefault(); searchResults.querySelector('a')?.focus();
+  });
+  searchResults.addEventListener('keydown', e => {
+    const links = [...searchResults.querySelectorAll('a')], i = links.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); links[Math.min(links.length - 1, i + 1)]?.focus(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); (i <= 0 ? searchInput : links[i - 1]).focus(); }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input, textarea, select, [contenteditable="true"]') && !dialog.open) { e.preventDefault(); openSearch(); }
+  });
+
+  // ---------- Ticker, menu, header ----------
   function fillTicker() {
     const track = document.getElementById('announcement-track');
     if (!track) return;
     const groups = track.querySelectorAll('.announcement-group');
     if (groups.length < 2) return;
     const [first, second] = groups;
-    const sequence = tickerPhrases.join(' · ');
-    const cycle = tickerPhrases.map(phrase => `<span class="ticker-message"><span class="ticker-star" aria-hidden="true">✦</span><span class="ticker-copy">${escapeHTML(phrase)}</span><span class="ticker-star" aria-hidden="true">✦</span></span>`).join('');
+    const cycle = tickerPhrases.map(phrase => `<span class="ticker-message"><span class="ticker-star" aria-hidden="true">✦</span><span class="ticker-copy">${escapeHTML(phrase)}</span></span>`).join('');
     first.innerHTML = cycle;
-    second.innerHTML = cycle;
     const cycleWidth = first.getBoundingClientRect().width;
     const viewportWidth = track.parentElement.getBoundingClientRect().width;
     const repetitions = Math.max(1, Math.ceil((viewportWidth + 1) / Math.max(cycleWidth, 1)));
-    const repeatedCycle = cycle.repeat(repetitions);
-    first.innerHTML = repeatedCycle;
-    first.setAttribute('aria-label', sequence);
-    second.innerHTML = repeatedCycle;
+    first.innerHTML = cycle.repeat(repetitions);
+    first.setAttribute('aria-label', tickerPhrases.join('. '));
+    second.innerHTML = cycle.repeat(repetitions);
     second.setAttribute('aria-hidden', 'true');
-    track.style.animationDuration = `${48 * repetitions}s`;
+    track.style.animationDuration = `${60 * repetitions}s`;
   }
 
   document.getElementById('seller-contact').textContent = `To add your store to Finds, contact us at ${window.FINDS_CONFIG.contactDetails}`;
   fillTicker();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fillTicker);
-  let tickerResizeFrame = 0;
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fillTicker(); moveIndicator(); });
+  let resizeFrame = 0;
   window.addEventListener('resize', () => {
-    window.cancelAnimationFrame(tickerResizeFrame);
-    tickerResizeFrame = window.requestAnimationFrame(() => {
-      tickerResizeFrame = 0;
-      fillTicker();
-    });
+    window.cancelAnimationFrame(resizeFrame);
+    resizeFrame = window.requestAnimationFrame(() => { resizeFrame = 0; fillTicker(); moveIndicator(); });
   });
+  desktopNav.addEventListener('change', closeMenu);
 
   menuToggle.addEventListener('click', () => {
     const open = !menu.classList.contains('menu-open');
@@ -459,77 +644,19 @@
     menu.setAttribute('aria-hidden', String(!open));
     scrim.hidden = !open;
     menuToggle.setAttribute('aria-expanded', String(open));
-    menuToggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+    menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
     document.body.classList.toggle('menu-visible', open);
+    if (open) setTimeout(() => drawerClose.focus(), 60);
   });
-  const collapseButton = document.getElementById('sidebar-collapse');
-  function setSidebarMini(mini, animate = true) {
-    const html = document.documentElement;
-    if (animate) {
-      html.classList.add('sidebar-animating');
-      window.setTimeout(() => { html.classList.remove('sidebar-animating'); fillTicker(); }, 280);
-    }
-    html.classList.toggle('sidebar-mini', mini);
-    collapseButton.setAttribute('aria-expanded', String(!mini));
-    collapseButton.setAttribute('aria-label', mini ? 'Expand menu' : 'Collapse menu');
-    try { localStorage.setItem('finds-sidebar', mini ? 'mini' : 'full'); } catch {}
-  }
-  setSidebarMini(document.documentElement.classList.contains('sidebar-mini'), false);
-  collapseButton.addEventListener('click', () => setSidebarMini(!document.documentElement.classList.contains('sidebar-mini')));
-  document.addEventListener('keydown', event => {
-    if (event.key === '[' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.target.closest('input, textarea, select, [contenteditable="true"]') && window.matchMedia('(min-width: 761px)').matches) {
-      setSidebarMini(!document.documentElement.classList.contains('sidebar-mini'));
-    }
-  });
-  drawerClose.addEventListener('click', closeMenu);
+  drawerClose.addEventListener('click', () => { closeMenu(); menuToggle.focus(); });
   scrim.addEventListener('click', closeMenu);
   menu.addEventListener('click', event => { if (event.target.closest('a')) closeMenu(); });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape') closeMenu(); });
-  window.addEventListener('resize', closeMenu);
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu.classList.contains('menu-open')) { closeMenu(); menuToggle.focus(); } });
   window.addEventListener('hashchange', render);
-
-  document.addEventListener('pointerdown', event => {
-    const track = event.target.closest && event.target.closest('#style-track, #item-track');
-    if (!track || event.pointerType !== 'mouse' || event.target.closest('a')) return;
-    track.dataset.dragStart = event.clientX;
-    track.dataset.scrollStart = track.scrollLeft;
-    track.dataset.didDrag = 'false';
-    track.setPointerCapture(event.pointerId);
-  });
-  document.addEventListener('pointermove', event => {
-    const track = event.target.closest && event.target.closest('#style-track, #item-track');
-    if (!track || !track.hasPointerCapture(event.pointerId) || track.dataset.dragStart === undefined) return;
-    const delta = event.clientX - Number(track.dataset.dragStart);
-    if (Math.abs(delta) > 5) track.dataset.didDrag = 'true';
-    track.scrollLeft = Number(track.dataset.scrollStart) - delta;
-  });
-  document.addEventListener('pointerup', event => {
-    const track = event.target.closest && event.target.closest('#style-track, #item-track');
-    if (track && track.hasPointerCapture(event.pointerId)) {
-      if (track.dataset.didDrag === 'true') track.dataset.suppressClickUntil = String(Date.now() + 350);
-      delete track.dataset.dragStart;
-      delete track.dataset.scrollStart;
-      delete track.dataset.didDrag;
-    }
-  });
-  document.addEventListener('click', event => {
-    const track = event.target.closest && event.target.closest('#style-track, #item-track');
-    if (track && Number(track.dataset.suppressClickUntil || 0) > Date.now()) {
-      event.preventDefault();
-      event.stopPropagation();
-      delete track.dataset.suppressClickUntil;
-    }
-  }, true);
-
-  function updateHeroParallax() {
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const mobile = window.matchMedia('(max-width: 760px)').matches;
-    const offset = reduceMotion || mobile ? 0 : Math.max(-12, Math.min(12, window.scrollY * 0.035));
-    document.documentElement.style.setProperty('--hero-parallax', `${offset}px`);
-  }
-  window.addEventListener('scroll', updateHeroParallax, { passive: true });
-  window.addEventListener('resize', updateHeroParallax);
-  updateHeroParallax();
+  document.getElementById('to-top').addEventListener('click', () => window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' }));
+  const onScroll = () => document.body.classList.toggle('is-scrolled', window.scrollY > 8);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
 
   document.addEventListener('load', event => {
     if (event.target.tagName === 'IMG') event.target.classList.add('is-loaded');

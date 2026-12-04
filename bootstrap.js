@@ -34,3 +34,44 @@
     d.loadedAt=Date.now();
   }
 })();
+// Shared interface helpers: toasts, a styled confirmation dialog and page transitions.
+(() => {
+  const esc = x => String(x ?? '').replace(/[&<>"']/g, a => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
+  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function toast(text, type = 'success') {
+    const region = document.getElementById('toast-region');
+    if (!region || !text) return;
+    const el = document.createElement('div');
+    el.className = `toast${type === 'error' ? ' is-error' : ''}`;
+    el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    el.innerHTML = `<p>${esc(text)}</p><button type="button" aria-label="Dismiss">×</button>`;
+    const close = () => { if (el.classList.contains('is-leaving')) return; el.classList.add('is-leaving'); setTimeout(() => el.remove(), reduced() ? 0 : 280); };
+    el.querySelector('button').onclick = close;
+    region.appendChild(el);
+    while (region.children.length > 3) region.firstElementChild.remove();
+    if (type !== 'error') setTimeout(close, 5200);
+  }
+  // Resolves true when the person confirms. Falls back to window.confirm without <dialog> support.
+  function confirmAction({title = 'Are you sure?', body = '', confirm = 'Confirm', cancel = 'Keep it', danger = false} = {}) {
+    const d = document.createElement('dialog');
+    if (typeof d.showModal !== 'function') return Promise.resolve(window.confirm([title, body].filter(Boolean).join('\n\n')));
+    d.className = 'confirm-dialog';
+    d.setAttribute('aria-labelledby', 'confirm-title');
+    d.innerHTML = `<h2 id="confirm-title">${esc(title)}</h2>${body ? `<p>${esc(body)}</p>` : ''}<form method="dialog" class="confirm-actions"><button class="finds-btn is-quiet" value="no">${esc(cancel)}</button><button class="finds-btn${danger ? ' is-danger' : ''}" value="yes" data-confirm-yes>${esc(confirm)}</button></form>`;
+    document.body.appendChild(d);
+    return new Promise(resolve => {
+      d.addEventListener('close', () => { resolve(d.returnValue === 'yes'); d.remove(); }, {once: true});
+      d.addEventListener('click', e => { if (e.target === d) d.close('no'); });
+      d.showModal();
+      d.querySelector('[data-confirm-yes]').focus();
+    });
+  }
+  // Runs a DOM update inside a view transition where the browser supports it.
+  function transition(update, onFinish) {
+    if (!document.startViewTransition || reduced() || document.hidden) { update(); if (onFinish) onFinish(); return Promise.resolve(); }
+    const t = document.startViewTransition(update);
+    if (onFinish) t.finished.finally(onFinish);
+    return t.updateCallbackDone.catch(() => {});
+  }
+  window.FINDS_UI = {toast, confirm: confirmAction, transition, esc};
+})();
