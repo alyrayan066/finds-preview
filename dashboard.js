@@ -21,7 +21,13 @@
   let selectedShop = '', notice = '', noticeError = false, orderFilter = 'active', orderShopFilter = '', productFilter = 'all', productSearch = '', editing = null, timerId;
   const say = (text, isError = false) => { notice = text; noticeError = isError; };
   const fail = e => say(cleanError(e), true);
-  const msg = () => notice ? `<p class="message${noticeError ? ' is-error' : ''}" role="status">${esc(notice)}</p>` : '';
+  const toastable = () => !!window.FINDS_UI && !/https?:\/\//.test(notice);
+  const msg = (inline = false) => notice && (inline || !toastable()) ? `<p class="message${noticeError ? ' is-error' : ''}" role="${noticeError ? 'alert' : 'status'}">${esc(notice)}</p>` : '';
+  const flush = () => { if (notice && toastable()) window.FINDS_UI.toast(notice, noticeError ? 'error' : 'success'); notice = ''; };
+  const ask = (title, body, confirm, danger = false) => window.FINDS_UI ? window.FINDS_UI.confirm({title, body, confirm, cancel: 'Not now', danger}) : Promise.resolve(window.confirm(`${title}\n\n${body}`));
+  const steps = ['confirmed', 'shipped', 'delivered', 'completed'];
+  const stepIndex = status => status === 'preparing' ? 0 : status === 'disputed' ? 2 : steps.indexOf(status);
+  const statusColors = {confirmed: 'var(--blue)', preparing: 'var(--blue-ink)', shipped: '#8C7BD1', delivered: '#D9A441', disputed: 'var(--stamp)', completed: 'var(--ok)'};
   function ticking() { clearInterval(timerId); const tick = () => document.querySelectorAll('[data-due]').forEach(el => { const ms = Date.parse(el.dataset.due) - Date.now(); el.textContent = ms <= 0 ? 'due now' : `${Math.floor(ms / 3600000)}h ${Math.floor(ms % 3600000 / 60000)}m left`; }); tick(); timerId = setInterval(tick, 30000); }
 
   async function compressed(image, size, quality) {
@@ -54,7 +60,8 @@
   // ---------- Sign in, password, access ----------
   function loginPage(root) {
     document.querySelector('[data-nav="dashboard"] .waiting-count')?.remove();
-    root.innerHTML = `<section class="stage-dashboard"><h1>SELLER LOGIN</h1>${msg()}<form id="login-form"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button>Sign in</button><button type="button" class="danger" id="forgot-password">Forgot password?</button></form><p>Seller accounts are invite-only. To add your store to Finds, contact us at ${esc(cfg.contactDetails)}.</p><p>Shopping on Finds? <a href="#/account">Go to your buyer account</a>.</p></section>`;
+    root.innerHTML = `<section class="stage-dashboard is-solo"><p class="dash-kicker">For sellers</p><h1>Sign in to your shop</h1>${msg(true)}<form id="login-form"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><div class="dash-row"><button>Sign in</button><button type="button" class="danger" id="forgot-password">Forgot password?</button></div></form><p>Seller accounts are invite-only. To add your store to Finds, contact us at ${esc(cfg.contactDetails)}.</p><p>Shopping on Finds? <a href="#/account">Go to your buyer account</a>.</p></section>`;
+    notice = '';
     const form = root.querySelector('#login-form');
     form.onsubmit = async e => { e.preventDefault(); const {error} = await c.auth.signInWithPassword({email: form.email.value, password: form.password.value}); if (error) fail(error); else say('Signed in.'); render(root); };
     root.querySelector('#forgot-password').onclick = async () => {
@@ -65,7 +72,8 @@
     };
   }
   function passwordPage(root, session) {
-    root.innerHTML = `<section class="stage-dashboard"><h1>SET YOUR PASSWORD</h1>${msg()}${session ? '<form id="password-form"><label>New password<input name="password" type="password" minlength="8" required autocomplete="new-password"></label><button>Save password</button></form>' : '<p>This link has expired or is invalid. Ask for a new one.</p>'}</section>`;
+    root.innerHTML = `<section class="stage-dashboard is-solo"><p class="dash-kicker">For sellers</p><h1>Set your password</h1>${msg(true)}${session ? '<form id="password-form"><label>New password<input name="password" type="password" minlength="8" required autocomplete="new-password"></label><button>Save password</button></form>' : '<p>This link has expired or is invalid. Ask for a new one.</p>'}</section>`;
+    notice = '';
     const form = root.querySelector('#password-form');
     if (form) form.onsubmit = async e => {
       e.preventDefault();
@@ -80,19 +88,23 @@
   const adminTabs = [['', 'Overview'], ['review', 'Review'], ['orders', 'Orders'], ['products', 'Products'], ['sellers', 'Sellers'], ['commissions', 'Commissions'], ['activity', 'Activity'], ['settings', 'Settings'], ['system-check', 'System']];
   function shell(ctx, page, body) {
     const tabs = ctx.admin ? adminTabs : sellerTabs;
-    const badge = k => { const n = ctx.badges?.[k]; return n ? ` <span class="dash-count">${n}</span>` : ''; };
-    const showShop = ctx.shops.length > 1 && ['', 'orders', 'products', 'shop'].includes(page) && !(ctx.admin && page === 'orders');
+    const badge = k => { const n = ctx.badges?.[k]; return n ? `<span class="dash-count" aria-label="${n} need attention">${n}</span>` : ''; };
+    const showShop = ctx.shops.length > 1 && ['', 'orders', 'products', 'shop'].includes(page) && !(ctx.admin && ['', 'orders'].includes(page));
+    const title = [...tabs, ['shop', 'Shop']].find(t => t[0] === page)?.[1] || 'Overview';
+    const kicker = ctx.admin ? 'Finds admin' : ctx.shop ? ctx.shop.name : 'Seller dashboard';
+    const viewShop = !ctx.admin && ctx.shop?.status === 'live' ? `<a class="finds-btn is-quiet" href="#/shop/${encodeURIComponent(ctx.shop.id)}">View your shop</a>` : '';
     return `<section class="stage-dashboard">
-      <div class="dash-head"><div><h1>${ctx.admin ? 'ADMIN' : 'SELLER'} DASHBOARD</h1><p class="dash-sub">${esc(ctx.session.user.email)}${!ctx.admin && ctx.shop ? ` · ${esc(ctx.shop.name)}` : ''}</p></div><button id="signout" class="danger" type="button">Sign out</button></div>
-      <nav class="dash-tabs" aria-label="Dashboard sections">${tabs.map(([k, v]) => `<a href="#/dashboard${k ? '/' + k : ''}"${k === page ? ' aria-current="page"' : ''}>${v}${badge(k)}</a>`).join('')}</nav>
-      ${showShop ? `<label class="dash-shop-select">Shop<select id="shop-select">${ctx.shops.map(s => `<option value="${esc(s.id)}" ${s.id === selectedShop ? 'selected' : ''}>${esc(s.name)}${ctx.admin ? ` (${esc(s.status)})` : ''}</option>`).join('')}</select></label>` : ''}
-      ${msg()}${body}</section>`;
+      <div class="dash-head"><div><p class="dash-kicker">${esc(kicker)}</p><h1>${esc(title)}</h1><p class="dash-sub">Signed in as ${esc(ctx.session.user.email)}</p></div><div class="dash-head-tools">${viewShop}<button id="signout" class="danger" type="button">Sign out</button></div></div>
+      <nav class="dash-tabs" aria-label="Dashboard sections">${tabs.map(([k, v]) => `<a href="#/dashboard${k ? '/' + k : ''}"${k === page ? ' aria-current="page"' : ''}><span>${v}</span>${badge(k)}</a>`).join('')}</nav>
+      <div class="dash-main">${showShop ? `<label class="dash-shop-select">Shop<select id="shop-select">${ctx.shops.map(s => `<option value="${esc(s.id)}" ${s.id === selectedShop ? 'selected' : ''}>${esc(s.name)}${ctx.admin ? ` (${esc(s.status)})` : ''}</option>`).join('')}</select></label>` : ''}
+      ${msg()}${body}</div></section>`;
   }
   function bindShell(root, ctx, page) {
     root.querySelector('#signout').onclick = async () => { await c.auth.signOut(); selectedShop = ''; say('Signed out.'); location.hash = '#/dashboard'; render(root, 'dashboard', ''); };
     const chooser = root.querySelector('#shop-select');
     if (chooser) chooser.onchange = () => { selectedShop = chooser.value; editing = null; say(''); render(root, 'dashboard', page); };
-    notice = '';
+    root.querySelectorAll('[data-goto-filter]').forEach(a => a.addEventListener('click', () => { orderFilter = a.dataset.gotoFilter; }));
+    flush();
   }
 
   // ---------- Orders ----------
@@ -126,9 +138,11 @@
     if (o.needs_review) flags.push('<strong class="stage-warning">Needs admin review: the order and piece status disagreed before the update. Timers are paused.</strong>');
     if (['confirmed', 'preparing'].includes(o.status) && ctx.settings && hoursSince(o.created_at) > ctx.settings.preparing_overdue_days * 24) flags.push(`<strong class="stage-warning">Ordered over ${ctx.settings.preparing_overdue_days} days ago and not in transit yet</strong>`);
     if (ctx.admin && o.cancel_request_status === 'open' && ctx.settings && hoursSince(o.cancel_requested_at) > ctx.settings.cancel_request_escalate_hours) flags.push('<strong class="stage-warning">Cancellation request unanswered: admin can decide</strong>');
-    return `<article class="dash-order" data-order="${o.id}" data-number="${esc(o.order_number)}">
-      <header><div><h3>${esc(o.order_number)} · ${esc(o.product_name)}</h3><p class="dash-meta">${ctx.admin ? `${esc(shop?.name || o.shop_id)} · ` : ''}${money(o.price)} · ordered ${esc(when(o.created_at))}</p></div><span class="order-badge status-${esc(o.status)}">${esc(orderLabels[o.status] || o.status)}</span></header>
-      ${flags.join('')}
+    const reached = stepIndex(o.status);
+    const progress = reached < 0 ? '' : `<ol class="mini-steps" aria-label="Step ${reached + 1} of ${steps.length}: ${esc(orderLabels[o.status] || o.status)}">${steps.map((k, i) => `<li class="${i <= reached ? 'is-done' : ''}"></li>`).join('')}</ol>`;
+    return `<article class="dash-order" data-order="${o.id}" data-number="${esc(o.order_number)}" data-status="${esc(o.status)}">
+      <header><div><h3><small>${esc(o.order_number)}</small>${esc(o.product_name)}</h3><p class="dash-meta">${ctx.admin ? `${esc(shop?.name || o.shop_id)} · ` : ''}${money(o.price)} · ordered ${esc(when(o.created_at))}</p></div><span class="order-badge status-${esc(o.status)}">${esc(orderLabels[o.status] || o.status)}</span></header>
+      ${progress}${flags.join('')}
       ${o.status === 'confirmed' ? '<p class="dash-note">Confirmed automatically and the piece is reserved. Contact the buyer to arrange payment and delivery, then mark it in transit.</p>' : ''}
       ${o.status === 'delivered' && o.protection_ends_at ? `<p class="dash-note">Waiting for the buyer to confirm. Completes automatically ${esc(when(o.protection_ends_at))} if no problem is reported.</p>` : ''}
       ${o.status === 'disputed' ? `<div class="dash-callout is-danger"><strong>Buyer reported: ${esc((o.dispute_reason || 'other').replace(/_/g, ' '))}</strong>${o.dispute_message ? `<p>“${esc(o.dispute_message)}”</p>` : ''}<p>Finds will mediate. ${ctx.admin ? '' : 'Contact the Finds team if you can help resolve it.'}</p></div>` : ''}
@@ -151,20 +165,21 @@
         render(root, 'dashboard', page);
       };
       card.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => { const f = card.querySelector('#' + b.dataset.toggle); f.hidden = !f.hidden; f.querySelector('input,select')?.focus(); });
-      card.querySelectorAll('[data-order-act]').forEach(b => b.onclick = () => {
+      card.querySelectorAll('[data-order-act]').forEach(b => b.onclick = async () => {
         const act = b.dataset.orderAct;
-        if (act === 'deliver' && !confirm('Mark this order delivered? The buyer then has a few days to confirm or report a problem.')) return;
+        if (act === 'deliver' && !await ask('Mark this order delivered?', 'The buyer then has a few days to confirm it arrived or report a problem.', 'Mark delivered')) return;
+        if (act === 'approve_cancel' && !await ask('Cancel this order?', 'The buyer’s request is approved and the piece goes back on sale.', 'Approve and relist')) return;
         run({p_action: act, p_relist: act === 'approve_cancel' ? true : null}, b);
       });
       card.querySelectorAll('[data-order-form]').forEach(f => f.onsubmit = e => {
         e.preventDefault(); const act = f.dataset.orderForm;
         run({p_action: act, p_note: f.elements.note?.value || null, p_reason: f.elements.reason?.value || null, p_relist: f.elements.relist ? f.elements.relist.checked : null, p_courier: f.elements.courier?.value || null, p_tracking: f.elements.tracking?.value || null}, f.querySelector('button'));
       });
-      card.querySelector('[data-copy-order]').onclick = async e => { try { await navigator.clipboard.writeText(orderDetails(o, ctx.allShops.find(s => s.id === o.shop_id)?.name || '')); e.target.textContent = 'Copied'; } catch { say('Copy failed. Select and copy the details instead.', true); render(root, 'dashboard', page); } };
+      card.querySelector('[data-copy-order]').onclick = async e => { try { await navigator.clipboard.writeText(orderDetails(o, ctx.allShops.find(s => s.id === o.shop_id)?.name || '')); e.target.textContent = 'Copied'; window.FINDS_UI?.toast(`Details for ${o.order_number} copied.`); } catch { say('Copy failed. Select and copy the details instead.', true); render(root, 'dashboard', page); } };
       const af = card.querySelector('[data-admin-order]');
       if (af) af.onsubmit = async e => { e.preventDefault(); af.querySelector('button').disabled = true; const {error} = await c.rpc('admin_order_action', {p_order: id, p_to: af.elements.to.value, p_note: af.elements.note.value, p_relist: af.elements.relist.checked}); if (error) fail(error); else { say(`Order ${o.order_number} saved.`); sendEmails(); } render(root, 'dashboard', page); };
       const del = card.querySelector('[data-delete-order]');
-      if (del) del.onclick = async () => { if (!confirm(`Delete test order ${o.order_number}? This cannot be undone.`)) return; del.disabled = true; const {error} = await c.rpc('admin_delete_test_order', {num: o.order_number}); if (error) fail(error); else say(`Test order ${o.order_number} deleted.`); render(root, 'dashboard', page); };
+      if (del) del.onclick = async () => { if (!await ask(`Delete test order ${o.order_number}?`, 'The order and its history are removed. This cannot be undone.', 'Delete order', true)) return; del.disabled = true; const {error} = await c.rpc('admin_delete_test_order', {num: o.order_number}); if (error) fail(error); else say(`Test order ${o.order_number} deleted.`); render(root, 'dashboard', page); };
     });
     ticking();
   }
@@ -193,7 +208,7 @@
     if (p.status === 'available' && p.listing_status === 'published') acts.push(`<button type="button" class="danger" data-product-act="mark_sold" data-id="${esc(p.id)}">Sold elsewhere</button>`);
     if (p.status === 'sold' && !ctx.orders.some(o => o.product_id === p.id && o.status === 'completed')) acts.push(`<button type="button" class="danger" data-product-act="mark_available" data-id="${esc(p.id)}">Mark available</button>`);
     if ((!p.published_at || ctx.admin) && !ctx.orders.some(o => o.product_id === p.id)) acts.push(`<button type="button" class="danger" data-product-act="delete" data-id="${esc(p.id)}">Delete</button>`);
-    return `<tr data-name="${esc(p.name.toLowerCase())}"><td>${thumb(p.photos?.[0] || p.image)}</td><td><strong>${esc(p.name)}</strong>${ctx.admin && ctx.showShopCol ? `<br><small>${esc(ctx.allShops.find(s => s.id === p.shop_id)?.name || '')}</small>` : ''}${p.pending_changes ? '<br><span class="dash-tag">Changes in review</span>' : ''}${p.review_note && ['rejected'].includes(p.listing_status) ? `<br><small class="dash-reject">Finds: ${esc(p.review_note)}</small>` : ''}${p.review_note && p.listing_status === 'published' && !p.pending_changes ? `<br><small class="dash-reject">Last edit not approved: ${esc(p.review_note)}</small>` : ''}</td><td>${money(p.price)}</td><td>${esc(p.size)}</td><td><span class="order-badge listing-${esc(p.listing_status)}">${esc(listingLabels[p.listing_status])}</span></td><td>${esc(saleLabels[p.status] || p.status)}</td><td class="dash-actions">${acts.join('')}</td></tr>`;
+    return `<tr data-name="${esc(p.name.toLowerCase())}"><td>${thumb(p.photos?.[0] || p.image)}</td><td><strong>${esc(p.name)}</strong>${ctx.admin && ctx.showShopCol ? `<br><small>${esc(ctx.allShops.find(s => s.id === p.shop_id)?.name || '')}</small>` : ''}${p.pending_changes ? '<br><span class="dash-tag">Changes in review</span>' : ''}${p.review_note && ['rejected'].includes(p.listing_status) ? `<br><small class="dash-reject">Finds: ${esc(p.review_note)}</small>` : ''}${p.review_note && p.listing_status === 'published' && !p.pending_changes ? `<br><small class="dash-reject">Last edit not approved: ${esc(p.review_note)}</small>` : ''}</td><td data-label="Price">${money(p.price)}</td><td data-label="Size">${esc(p.size || '—')}</td><td><span class="order-badge listing-${esc(p.listing_status)}">${esc(listingLabels[p.listing_status])}</span></td><td data-label="Sale">${esc(saleLabels[p.status] || p.status)}</td><td class="dash-actions">${acts.join('')}</td></tr>`;
   }
   function productsPage(ctx) {
     if (editing) return productEditor(ctx);
@@ -202,9 +217,9 @@
     const list = ctx.products.filter(filters[productFilter] || filters.all);
     if (!ctx.shop) return '<p class="dash-empty">No shop assigned yet.</p>';
     return `<div class="dash-filters"><div class="dash-chips" role="group" aria-label="Filter products">${Object.keys(names).map(k => `<button type="button" class="dash-chip" data-pfilter="${k}" aria-pressed="${k === productFilter}">${names[k]} <span>${ctx.products.filter(filters[k]).length}</span></button>`).join('')}</div><label>Search<input id="product-search" type="search" value="${esc(productSearch)}" placeholder="Search pieces"></label></div>
-      <button type="button" id="add-product">Add a piece</button>
+      <div class="dash-row"><button type="button" id="add-product">Add a piece</button></div>
       ${ctx.shop.trust_level === 'new' && !ctx.admin ? '<p class="dash-note">New pieces and edits to live pieces are reviewed by Finds before they go public. Lowering a price and marking a piece sold apply immediately.</p>' : ''}
-      ${list.length ? `<div class="stage-table"><table><thead><tr><th></th><th>Piece</th><th>Price</th><th>Size</th><th>Listing</th><th>Sale</th><th></th></tr></thead><tbody>${list.map(p => productRow(p, ctx)).join('')}</tbody></table></div>` : '<p class="dash-empty">No pieces here yet.</p>'}`;
+      ${list.length ? `<div class="stage-table"><table class="products-table"><thead><tr><th></th><th>Piece</th><th>Price</th><th>Size</th><th>Listing</th><th>Sale</th><th></th></tr></thead><tbody>${list.map(p => productRow(p, ctx)).join('')}</tbody></table></div>` : '<p class="dash-empty">No pieces here yet.</p>'}`;
   }
   function productEditor(ctx) {
     const p = editing.product || {};
@@ -214,7 +229,7 @@
     const photos = editing.photos;
     const autoPublish = ctx.admin || (ctx.shop.trust_level === 'trusted' && ctx.settings?.trusted_publishing_enabled);
     const submitLabel = live ? (autoPublish ? 'Save changes' : 'Send changes for review') : p.listing_status === 'archived' ? 'Save' : autoPublish ? 'Publish' : 'Submit for review';
-    return `<form id="product-form" class="dash-editor"><a href="#" data-cancel-edit>← Back to products</a><h2>${p.id ? 'EDIT PIECE' : 'ADD A PIECE'}</h2>
+    return `<form id="product-form" class="dash-editor"><a href="#" data-cancel-edit><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 7-7m-7 7 7 7"/></svg> Back to products</a><h2>${p.id ? 'Edit piece' : 'Add a piece'}</h2>
       ${p.listing_status === 'rejected' && p.review_note ? `<p class="stage-warning">Finds asked for changes: ${esc(p.review_note)}</p>` : ''}
       ${p.pending_changes ? '<p class="dash-note">Your latest changes are waiting for review. The live listing still shows the previous version. Saving again replaces the pending changes.</p>' : ''}
       <div class="dash-photos" aria-label="Photos">${photos.map((u, i) => `<figure><img src="${esc(window.FINDS_PREVIEW(u))}" data-full="${esc(u)}" onerror="this.onerror=null;this.src=this.dataset.full" alt="Photo ${i + 1}" loading="lazy">${i === 0 ? '<figcaption>Cover</figcaption>' : ''}<div class="dash-photo-tools"><button type="button" class="danger" data-move="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move photo ${i + 1} earlier">←</button><button type="button" class="danger" data-move="${i}" data-dir="1" ${i === photos.length - 1 ? 'disabled' : ''} aria-label="Move photo ${i + 1} later">→</button><button type="button" class="danger" data-remove-photo="${i}" aria-label="Remove photo ${i + 1}">×</button></div></figure>`).join('')}
@@ -231,8 +246,8 @@
     root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const p = ctx.products.find(x => x.id === b.dataset.edit); editing = {product: p, photos: [...(p.pending_changes?.photos || p.photos || [])], uploaded: []}; render(root, 'dashboard', page); });
     root.querySelectorAll('[data-product-act]').forEach(b => b.onclick = async () => {
       const act = b.dataset.productAct, p = ctx.products.find(x => x.id === b.dataset.id);
-      const ask = {delete: `Delete “${p.name}” permanently?`, archive: `Archive “${p.name}”? It will be hidden from the shop.`, mark_sold: `Mark “${p.name}” as sold outside Finds?`}[act];
-      if (ask && !confirm(ask)) return;
+      const question = {delete: [`Delete “${p.name}”?`, 'The piece and its photos are removed permanently.', 'Delete piece', true], archive: [`Archive “${p.name}”?`, 'It’s hidden from your shop. You can restore it later.', 'Archive', false], mark_sold: [`Mark “${p.name}” sold?`, 'Use this when it sold outside Finds. It shows as sold in your shop.', 'Mark sold', false]}[act];
+      if (question && !await ask(...question)) return;
       b.disabled = true;
       const {error} = await c.rpc('seller_product_action', {p_id: p.id, p_action: act});
       if (error) fail(error); else { say(`“${p.name}” updated.`); if (act === 'delete') await removePhotos(p.photos || []); }
@@ -271,9 +286,9 @@
     const shop = ctx.shop;
     if (!shop) return '<p class="dash-empty">No shop assigned yet.</p>';
     const owner = ctx.accounts?.find(a => a.id === shop.owner_id);
-    return `${ctx.admin ? `<form id="shop-admin" class="stage-panel"><h2>LISTING & TRUST</h2><div class="rows"><label>Status<select name="status">${['draft','live','suspended'].map(s => `<option value="${s}" ${s === shop.status ? 'selected' : ''}>${{draft: 'Draft (hidden)', live: 'Live', suspended: 'Suspended (hidden)'}[s]}</option>`).join('')}</select></label><label>Trust level<select name="trust">${['new','trusted'].map(s => `<option value="${s}" ${s === shop.trust_level ? 'selected' : ''}>${s === 'new' ? 'New (every piece reviewed)' : 'Trusted (publishes directly when enabled)'}</option>`).join('')}</select></label><label>Sort order<input name="sort" type="number" step="1" value="${esc(shop.sort_order)}"></label></div><p class="dash-note">Going live for the first time starts the commission clock (${esc(shop.commission_free_days)} days free). ${shop.commission_live_at ? `Commission start: ${esc(when(shop.commission_live_at))}.` : 'Commission start: not set.'}${ctx.settings?.trusted_publishing_enabled ? '' : ' Trusted publishing is switched off in Settings, so every shop is reviewed.'}</p><button>Save listing settings</button></form>` : `<p class="dash-note">Shop status: <strong>${esc({draft: 'Draft — not visible yet. Finds will publish it when you’re ready.', live: 'Live', suspended: 'Suspended — hidden from buyers. Contact Finds.'}[shop.status])}</strong></p>`}
-      <form id="shop-form"><h2>SHOP DETAILS & DELIVERY</h2>${sampleDelivery(shop) ? '<p class="stage-warning">⚠ Sample delivery estimates — replace with real values.</p>' : ''}<div class="rows"><label>Shop name<input name="name" required maxlength="120" value="${esc(shop.name)}"></label><label>Instagram handle<input name="instagram" maxlength="31" pattern="@?[A-Za-z0-9._]{0,30}" value="${esc(shop.instagram === 'seller_username' ? '' : shop.instagram)}"></label></div><label>Description<textarea name="description" maxlength="1000">${esc(shop.description)}</textarea></label><label>How buyers pay you<input name="payment_note" maxlength="300" value="${esc(shop.payment_note)}" placeholder="e.g. Cash on delivery or InstaPay before shipping"></label><p class="dash-note">Shown on your pieces, at checkout and on the order confirmation.</p>${deliveryMarkup(shop.delivery_times || [], shop.other_cities_days)}<button>Save shop and delivery</button></form>
-      ${ctx.admin ? `<div class="stage-panel"><h2>SELLER LOGIN</h2>${shop.owner_id ? `<p>${owner ? `${esc(owner.email)} · last sign-in ${esc(when(owner.last_sign_in_at))}` : 'Attached'}</p>${owner?.role === 'seller' ? '<button type="button" class="danger" id="renew-invite">Generate copyable seller link</button><button type="button" class="danger" id="test-reset">Send password reset email</button>' : '<p class="stage-warning">Owner is not a seller account. Review the assignment before inviting a seller.</p>'}` : '<label>Seller email to attach<input id="attach-email" type="email" required placeholder="seller@example.com"></label><button type="button" class="danger" id="attach-seller">Attach seller and generate invite link</button>'}<div id="invite-result" role="status"></div></div>` : ''}`;
+    return `${ctx.admin ? `<form id="shop-admin" class="stage-panel"><h2>Listing and trust</h2><div class="rows"><label>Status<select name="status">${['draft','live','suspended'].map(s => `<option value="${s}" ${s === shop.status ? 'selected' : ''}>${{draft: 'Draft (hidden)', live: 'Live', suspended: 'Suspended (hidden)'}[s]}</option>`).join('')}</select></label><label>Trust level<select name="trust">${['new','trusted'].map(s => `<option value="${s}" ${s === shop.trust_level ? 'selected' : ''}>${s === 'new' ? 'New (every piece reviewed)' : 'Trusted (publishes directly when enabled)'}</option>`).join('')}</select></label><label>Sort order<input name="sort" type="number" step="1" value="${esc(shop.sort_order)}"></label></div><p class="dash-note">Going live for the first time starts the commission clock (${esc(shop.commission_free_days)} days free). ${shop.commission_live_at ? `Commission start: ${esc(when(shop.commission_live_at))}.` : 'Commission start: not set.'}${ctx.settings?.trusted_publishing_enabled ? '' : ' Trusted publishing is switched off in Settings, so every shop is reviewed.'}</p><button>Save listing settings</button></form>` : `<p class="dash-note">Shop status: <strong>${esc({draft: 'Draft — not visible yet. Finds will publish it when you’re ready.', live: 'Live', suspended: 'Suspended — hidden from buyers. Contact Finds.'}[shop.status])}</strong></p>`}
+      <form id="shop-form"><h2>Shop details and delivery</h2>${sampleDelivery(shop) ? '<p class="stage-warning">⚠ Sample delivery estimates — replace with real values.</p>' : ''}<div class="rows"><label>Shop name<input name="name" required maxlength="120" value="${esc(shop.name)}"></label><label>Instagram handle<input name="instagram" maxlength="31" pattern="@?[A-Za-z0-9._]{0,30}" value="${esc(shop.instagram === 'seller_username' ? '' : shop.instagram)}"></label></div><label>Description<textarea name="description" maxlength="1000">${esc(shop.description)}</textarea></label><label>How buyers pay you<input name="payment_note" maxlength="300" value="${esc(shop.payment_note)}" placeholder="e.g. Cash on delivery or InstaPay before shipping"></label><p class="dash-note">Shown on your pieces, at checkout and on the order confirmation.</p>${deliveryMarkup(shop.delivery_times || [], shop.other_cities_days)}<button>Save shop and delivery</button></form>
+      ${ctx.admin ? `<div class="stage-panel"><h2>Seller login</h2>${shop.owner_id ? `<p>${owner ? `${esc(owner.email)} · last sign-in ${esc(when(owner.last_sign_in_at))}` : 'Attached'}</p>${owner?.role === 'seller' ? '<button type="button" class="danger" id="renew-invite">Generate copyable seller link</button><button type="button" class="danger" id="test-reset">Send password reset email</button>' : '<p class="stage-warning">Owner is not a seller account. Review the assignment before inviting a seller.</p>'}` : '<label>Seller email to attach<input id="attach-email" type="email" required placeholder="seller@example.com"></label><button type="button" class="danger" id="attach-seller">Attach seller and generate invite link</button>'}<div id="invite-result" role="status"></div></div>` : ''}`;
   }
   function bindShop(root, ctx, page) {
     const shop = ctx.shop; if (!shop) return;
@@ -286,16 +301,16 @@
     const showLink = (text, link) => { out.innerHTML = `<p>${esc(text)}</p><label>Link<input readonly value="${esc(link)}"></label><button type="button">Copy link</button>`; out.querySelector('button').onclick = async () => { await navigator.clipboard.writeText(link); out.querySelector('button').textContent = 'Copied'; }; };
     const invoke = async (button, body) => { button.disabled = true; try { const {data, error} = await c.functions.invoke('invite-seller', {body}); if (error || data?.error) throw error || new Error(data.error); return data; } finally { button.disabled = false; } };
     const renew = root.querySelector('#renew-invite'); if (renew) renew.onclick = async () => { try { const d = await invoke(renew, {action: 'regenerate', shopId: shop.id}); showLink('Copy this sign-in link and send it to the seller privately.', d.inviteLink); } catch { out.textContent = 'Could not generate a link. Try again.'; } };
-    const reset = root.querySelector('#test-reset'); if (reset) reset.onclick = async () => { if (!confirm('Send a password-reset email to this seller?')) return; try { await invoke(reset, {action: 'test-reset', shopId: shop.id}); out.textContent = 'Reset request accepted by the email service; delivery is not guaranteed.'; } catch (err) { out.textContent = cleanError(err); } };
+    const reset = root.querySelector('#test-reset'); if (reset) reset.onclick = async () => { if (!await ask('Send a password reset email?', 'The seller gets an email with a link to set a new password.', 'Send email')) return; try { await invoke(reset, {action: 'test-reset', shopId: shop.id}); out.textContent = 'Reset request accepted by the email service; delivery is not guaranteed.'; } catch (err) { out.textContent = cleanError(err); } };
     const attach = root.querySelector('#attach-seller'); if (attach) attach.onclick = async () => { const email = root.querySelector('#attach-email'); if (!email.value || !email.validity.valid) { email.reportValidity(); return; } try { const d = await invoke(attach, {action: 'attach-orphan', shopId: shop.id, email: email.value.trim()}); showLink('Seller attached. No email was sent. Copy this link now.', d.inviteLink); } catch (err) { out.textContent = cleanError(err); } };
   }
 
   // ---------- Admin pages ----------
   function sellersPage(ctx) {
     const count = (id, f) => ctx.allProducts.filter(p => p.shop_id === id && f(p)).length;
-    return `<form id="invite-form"><h2>INVITE A SELLER</h2><p class="dash-note">Creates the seller login and a draft shop. The shop stays hidden until you set it live on its Shop page.</p><div class="rows"><label>Seller email<input name="email" type="email" required></label><label>Shop name<input name="shopName" required maxlength="120"></label></div>${deliveryMarkup()}<label class="dash-check"><input type="checkbox" name="sendEmail" checked> Send invite email</label><button>Create seller and invite</button><p class="dash-note">If the box is unchecked, no email is sent and you get a copyable invite link instead.</p></form>
-      <div class="stage-panel"><h2>SHOPS</h2><div class="stage-table"><table><thead><tr><th>Shop</th><th>Status</th><th>Seller</th><th>Live pieces</th><th>In review</th><th>Commission start</th><th></th></tr></thead><tbody>${ctx.allShops.map(s => { const owner = ctx.accounts.find(a => a.id === s.owner_id); return `<tr><td><strong>${esc(s.name)}</strong><br><small>${esc(s.trust_level)}</small></td><td><span class="order-badge shop-${esc(s.status)}">${esc(s.status)}</span></td><td>${owner ? esc(owner.email) : '<span class="dash-reject">No login attached</span>'}</td><td>${count(s.id, p => p.listing_status === 'published')}</td><td>${count(s.id, p => p.listing_status === 'pending_review' || p.pending_changes)}</td><td>${s.commission_live_at ? esc(when(s.commission_live_at)) : s.status === 'live' ? '<span class="dash-reject">Not set</span>' : '—'}</td><td><button type="button" data-manage="${esc(s.id)}">Manage</button></td></tr>`; }).join('')}</tbody></table></div></div>
-      <div class="stage-panel"><h2>ACCOUNTS</h2><p class="dash-note">${ctx.accounts.filter(a => a.role === 'buyer').length} buyer accounts · ${ctx.accounts.filter(a => a.role === 'seller').length} sellers · ${ctx.accounts.filter(a => a.role === 'admin').length} admins</p><details><summary>Show sellers and admins</summary><ul>${ctx.accounts.filter(a => a.role !== 'buyer').map(a => `<li>${esc(a.email)} — ${esc(a.role)} · last sign-in ${esc(when(a.last_sign_in_at))}</li>`).join('')}</ul></details></div>`;
+    return `<form id="invite-form"><h2>Invite a seller</h2><p class="dash-note">Creates the seller login and a draft shop. The shop stays hidden until you set it live on its Shop page.</p><div class="rows"><label>Seller email<input name="email" type="email" required></label><label>Shop name<input name="shopName" required maxlength="120"></label></div>${deliveryMarkup()}<label class="dash-check"><input type="checkbox" name="sendEmail" checked> Send invite email</label><button>Create seller and invite</button><p class="dash-note">If the box is unchecked, no email is sent and you get a copyable invite link instead.</p></form>
+      <div class="stage-panel"><h2>Shops</h2><div class="stage-table"><table><thead><tr><th>Shop</th><th>Status</th><th>Seller</th><th>Live pieces</th><th>In review</th><th>Commission start</th><th></th></tr></thead><tbody>${ctx.allShops.map(s => { const owner = ctx.accounts.find(a => a.id === s.owner_id); return `<tr><td><strong>${esc(s.name)}</strong><br><small>${esc(s.trust_level)}</small></td><td><span class="order-badge shop-${esc(s.status)}">${esc(s.status)}</span></td><td>${owner ? esc(owner.email) : '<span class="dash-reject">No login attached</span>'}</td><td>${count(s.id, p => p.listing_status === 'published')}</td><td>${count(s.id, p => p.listing_status === 'pending_review' || p.pending_changes)}</td><td>${s.commission_live_at ? esc(when(s.commission_live_at)) : s.status === 'live' ? '<span class="dash-reject">Not set</span>' : '—'}</td><td><button type="button" data-manage="${esc(s.id)}">Manage</button></td></tr>`; }).join('')}</tbody></table></div></div>
+      <div class="stage-panel"><h2>Accounts</h2><p class="dash-note">${ctx.accounts.filter(a => a.role === 'buyer').length} buyer accounts · ${ctx.accounts.filter(a => a.role === 'seller').length} sellers · ${ctx.accounts.filter(a => a.role === 'admin').length} admins</p><details><summary>Show sellers and admins</summary><ul>${ctx.accounts.filter(a => a.role !== 'buyer').map(a => `<li>${esc(a.email)} — ${esc(a.role)} · last sign-in ${esc(when(a.last_sign_in_at))}</li>`).join('')}</ul></details></div>`;
   }
   function bindSellers(root, ctx, page) {
     root.querySelectorAll('[data-manage]').forEach(b => b.onclick = () => { selectedShop = b.dataset.manage; location.hash = '#/dashboard/shop'; });
@@ -303,7 +318,7 @@
     attachRows(invite);
     invite.onsubmit = async e => {
       e.preventDefault(); const f = e.currentTarget; const sendEmail = f.sendEmail.checked;
-      if (sendEmail && !confirm(`Send a seller invitation to ${f.email.value}?`)) return;
+      if (sendEmail && !await ask('Send the invitation?', `An invite email goes to ${f.email.value}.`, 'Send invite')) return;
       const button = f.querySelector('button:not([type])'); button.disabled = true;
       try {
         const {data, error} = await c.functions.invoke('invite-seller', {body: {email: f.email.value, shopName: f.shopName.value, deliveryTimes: deliveryValues(f), otherCitiesDays: f.otherCitiesDays.value, sendEmail}});
@@ -348,13 +363,13 @@
   function settingsPage(ctx) {
     const s = ctx.settings || {};
     const num = (k, label, hint, min, max) => `<label>${label}<input name="${k}" type="number" min="${min}" max="${max}" step="1" required value="${esc(s[k])}"><small>${hint}</small></label>`;
-    return `<form id="settings-form"><h2>ORDERS & PUBLISHING</h2><div class="rows">
+    return `<form id="settings-form"><h2>Orders and publishing</h2><div class="rows">
       ${num('protection_days', 'Buyer protection (days)', 'After delivery, before the order completes on its own.', 1, 30)}
       ${num('presumed_delivery_buffer_days', 'Presumed delivery buffer (days)', 'Added to the delivery estimate for shipped orders.', 0, 30)}
       ${num('preparing_overdue_days', 'Not in transit after (days)', 'Notifies the seller and you once; nothing is cancelled.', 1, 60)}
       ${num('cancel_request_escalate_hours', 'Cancellation request escalation (hours)', 'After this, unanswered requests are flagged for you.', 1, 720)}
       ${num('max_active_orders_per_phone', 'Open orders per phone', 'Limits how many pieces one phone can reserve at once.', 1, 20)}
-      </div><label class="dash-check"><input type="checkbox" name="trusted_publishing_enabled" ${s.trusted_publishing_enabled ? 'checked' : ''}> Let trusted shops publish without review</label><h2>EMAILS</h2><label class="dash-check"><input type="checkbox" name="email_buyers" ${s.email_buyers !== false ? 'checked' : ''}> Email buyers when their order is placed and at every update</label><label class="dash-check"><input type="checkbox" name="email_sellers" ${s.email_sellers !== false ? 'checked' : ''}> Email sellers about new orders, cancellation requests and problems</label><button>Save settings</button></form>`;
+      </div><label class="dash-check"><input type="checkbox" name="trusted_publishing_enabled" ${s.trusted_publishing_enabled ? 'checked' : ''}> Let trusted shops publish without review</label><h2>Emails</h2><label class="dash-check"><input type="checkbox" name="email_buyers" ${s.email_buyers !== false ? 'checked' : ''}> Email buyers when their order is placed and at every update</label><label class="dash-check"><input type="checkbox" name="email_sellers" ${s.email_sellers !== false ? 'checked' : ''}> Email sellers about new orders, cancellation requests and problems</label><button>Save settings</button></form>`;
   }
   function bindSettings(root, page) {
     const f = root.querySelector('#settings-form'); if (!f) return;
@@ -376,34 +391,45 @@
     const alertButton = root.querySelector('#test-alert');
     if (alertButton) alertButton.onclick = async () => { alertButton.disabled = true; const out = root.querySelector('#alert-result'); try { const {data, error} = await c.functions.invoke('orders', {body: {action: 'test-alert'}}); if (error) throw error; out.textContent = data.sent ? 'Test alert sent.' : (data.reason || 'Alert failed. Check the server configuration.'); } catch { out.textContent = 'Test alert failed. Check the server configuration.'; } finally { alertButton.disabled = false; } };
   }
+  function pipeline(list, title) {
+    const keys = ['confirmed', 'preparing', 'shipped', 'delivered', 'disputed', 'completed'];
+    const counts = keys.map(k => [k, list.filter(o => o.status === k).length]).filter(([, n]) => n);
+    const total = counts.reduce((t, [, n]) => t + n, 0);
+    if (!total) return '';
+    return `<section class="pipeline" aria-labelledby="pipeline-title"><div class="pipeline-head"><h2 id="pipeline-title">${title}</h2><p>${total} order${total === 1 ? '' : 's'}, not counting cancelled or returned</p></div>
+      <div class="pipeline-bar" role="img" aria-label="${counts.map(([k, n]) => `${n} ${orderLabels[k].toLowerCase()}`).join(', ')}">${counts.map(([k, n]) => `<span style="--n:${n};--c:${statusColors[k]}"></span>`).join('')}</div>
+      <ul class="pipeline-legend">${counts.map(([k, n]) => `<li><a href="#/dashboard/orders" data-goto-filter="${k === 'completed' ? 'completed' : 'active'}"><i style="--c:${statusColors[k]}"></i>${orderLabels[k]} <b>${n}</b></a></li>`).join('')}</ul></section>`;
+  }
   function overviewPage(ctx) {
-    const o = ctx.orders, stat = (n, label, href) => `<a class="dash-stat" href="${href}"><strong>${n}</strong><span>${label}</span></a>`;
+    const o = ctx.orders, stat = (n, label, href, hot = false) => `<a class="dash-stat${n === 0 ? ' is-zero' : hot ? ' is-hot' : ''}" href="${href}"><strong>${n}</strong><span>${label}</span></a>`;
     if (ctx.admin) {
       const review = ctx.allProducts.filter(p => p.listing_status === 'pending_review' || p.pending_changes).length;
       const liveNoStart = ctx.allShops.filter(s => s.status === 'live' && !s.commission_live_at);
       const escalated = o.filter(x => x.cancel_request_status === 'open' && hoursSince(x.cancel_requested_at) > (ctx.settings?.cancel_request_escalate_hours || 24));
       const attention = o.filter(x => x.status === 'disputed' || x.needs_review || escalated.includes(x));
-      return `<div class="dash-stats">${stat(review, 'pieces waiting for review', '#/dashboard/review')}${stat(o.filter(x => x.status === 'disputed').length, 'open disputes', '#/dashboard/orders')}${stat(o.filter(x => activeStatuses.includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(o.filter(x => x.status === 'completed').length, 'completed orders', '#/dashboard/orders')}${stat(ctx.allShops.filter(s => s.status === 'live').length, 'live shops', '#/dashboard/sellers')}</div>
+      return `<div class="dash-stats">${stat(review, 'pieces waiting for review', '#/dashboard/review', true)}${stat(o.filter(x => x.status === 'disputed').length, 'open disputes', '#/dashboard/orders', true)}${stat(o.filter(x => activeStatuses.includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(o.filter(x => x.status === 'completed').length, 'completed orders', '#/dashboard/orders')}${stat(ctx.allShops.filter(s => s.status === 'live').length, 'live shops', '#/dashboard/sellers')}</div>
         ${liveNoStart.length ? `<p class="stage-warning">Live shops without a commission start date: ${liveNoStart.map(s => esc(s.name)).join(', ')}. Set it on the Commissions page.</p>` : ''}
-        <h2>NEEDS YOUR ATTENTION</h2>${attention.length ? attention.map(x => orderCard(x, ctx)).join('') : '<p class="dash-empty">Nothing needs you right now.</p>'}`;
+        ${pipeline(o, 'Orders across Finds')}
+        <h2>Needs your attention</h2>${attention.length ? attention.map(x => orderCard(x, ctx)).join('') : '<p class="dash-empty">Nothing needs you right now.</p>'}`;
     }
     const todo = o.filter(x => x.status === 'confirmed' || x.cancel_request_status === 'open' || x.status === 'disputed');
     const rejected = ctx.products.filter(p => p.listing_status === 'rejected').length;
     return `${ctx.shop?.status === 'draft' ? '<p class="dash-note">Your shop is a draft and not visible to buyers yet. Add pieces now; Finds will set your shop live.</p>' : ''}
-      <div class="dash-stats">${stat(o.filter(x => x.status === 'confirmed').length, 'new orders to send', '#/dashboard/orders')}${stat(o.filter(x => ['preparing','shipped','delivered'].includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.products.filter(p => p.listing_status === 'published' && p.status === 'available').length, 'pieces for sale', '#/dashboard/products')}${stat(ctx.products.filter(p => p.listing_status === 'pending_review' || p.pending_changes).length, 'pieces in review', '#/dashboard/products')}${rejected ? stat(rejected, 'pieces need changes', '#/dashboard/products') : ''}${stat(o.filter(x => x.status === 'completed').length, 'completed sales', '#/dashboard/balance')}</div>
-      <h2>TO DO</h2>${todo.length ? todo.map(x => orderCard(x, ctx)).join('') : '<p class="dash-empty">You’re all caught up.</p>'}`;
+      <div class="dash-stats">${stat(o.filter(x => x.status === 'confirmed').length, 'new orders to send', '#/dashboard/orders', true)}${stat(o.filter(x => ['preparing','shipped','delivered'].includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.products.filter(p => p.listing_status === 'published' && p.status === 'available').length, 'pieces for sale', '#/dashboard/products')}${stat(ctx.products.filter(p => p.listing_status === 'pending_review' || p.pending_changes).length, 'pieces in review', '#/dashboard/products')}${rejected ? stat(rejected, 'pieces need changes', '#/dashboard/products', true) : ''}${stat(o.filter(x => x.status === 'completed').length, 'completed sales', '#/dashboard/balance')}</div>
+      ${pipeline(o, 'Where your orders are')}
+      <h2>To do</h2>${todo.length ? todo.map(x => orderCard(x, ctx)).join('') : '<p class="dash-empty">You’re all caught up.</p>'}`;
   }
 
   // ---------- Data and routing ----------
   async function render(root, route = 'dashboard', page = '') {
     if (page === 'status-log') page = 'activity';
-    root.innerHTML = '<section class="stage-dashboard"><p class="loading">Loading…</p></section>';
+    root.innerHTML = '<section class="stage-dashboard is-solo" aria-busy="true"><p class="loading-line" role="status">Loading your dashboard…</p></section>';
     const {data: {session}, error: sessionError} = await c.auth.getSession();
     if (route === 'set-password') return passwordPage(root, session);
     if (sessionError || !session) return loginPage(root);
     const {data: profile, error: profileError} = await c.from('profiles').select('role').eq('id', session.user.id).maybeSingle();
     if (!profileError && (!profile || profile.role === 'buyer')) { location.hash = '#/account'; return; }
-    if (profileError) { root.innerHTML = `<section class="stage-dashboard"><h1>DASHBOARD UNAVAILABLE</h1><p>${esc(cleanError(profileError))}</p></section>`; return; }
+    if (profileError) { root.innerHTML = `<section class="stage-dashboard"><h1>Dashboard unavailable</h1><p>${esc(cleanError(profileError))}</p></section>`; return; }
     const admin = profile.role === 'admin';
     try {
       const allShops = await allRows(c.from('shops').select('*').order('sort_order').order('name'));
@@ -415,7 +441,7 @@
         root.innerHTML = shell(ctx, page, '<div id="stage4-root"></div>');
         bindShell(root, ctx, page);
         const orders = await allRows(c.from('orders').select('id,order_number,shop_id,product_name,price,status,delivered_at,protection_ends_at,completed_at').order('created_at', {ascending: false}));
-        return window.FINDS_STAGE4.render(root.querySelector('#stage4-root'), {client: c, admin, shops: allShops, shop, orders, notice: '', refresh: message => { say(message); render(root, route, page); }});
+        return window.FINDS_STAGE4.render(root.querySelector('#stage4-root'), {client: c, admin, shops: allShops, shop, orders, notice: '', refresh: (message, isError = false) => { say(message, isError); render(root, route, page); }});
       }
       const settingsQ = c.from('finds_order_settings').select('*').maybeSingle();
       const ordersQ = allRows(c.from('orders').select('*').order('created_at', {ascending: false}));
@@ -432,7 +458,7 @@
         ? {review: allProducts.filter(p => p.listing_status === 'pending_review' || p.pending_changes).length, orders: orders.filter(o => o.status === 'disputed' || o.needs_review).length}
         : {orders: ctx.orders.filter(o => o.status === 'confirmed' || o.cancel_request_status === 'open').length, products: ctx.products.filter(p => p.listing_status === 'rejected').length};
       const nav = document.querySelector('[data-nav="dashboard"]');
-      if (nav) { nav.querySelector('.waiting-count')?.remove(); const n = admin ? 0 : ctx.badges.orders; if (n) { const b = document.createElement('span'); b.className = 'waiting-count'; b.textContent = ` (${n})`; b.setAttribute('aria-label', `${n} orders need action`); nav.appendChild(b); } }
+      if (nav) { nav.querySelector('.waiting-count')?.remove(); const n = admin ? 0 : ctx.badges.orders; if (n) { const b = document.createElement('span'); b.className = 'waiting-count'; b.textContent = String(n); b.setAttribute('aria-label', `${n} orders need action`); nav.appendChild(b); } }
       const tabs = [...(admin ? adminTabs : sellerTabs).map(t => t[0]), ...(admin ? ['shop'] : [])];
       if (!tabs.includes(page)) page = '';
       let body;
@@ -456,7 +482,7 @@
       if (page === 'settings') bindSettings(root, page);
       if (page === 'system-check') bindSystem(root);
     } catch (err) {
-      root.innerHTML = `<section class="stage-dashboard"><h1>DASHBOARD UNAVAILABLE</h1><p class="message is-error">${esc(cleanError(err))}</p><button type="button" id="retry">Try again</button><button type="button" class="danger" id="signout">Sign out</button></section>`;
+      root.innerHTML = `<section class="stage-dashboard"><h1>Dashboard unavailable</h1><p class="message is-error">${esc(cleanError(err))}</p><button type="button" id="retry">Try again</button><button type="button" class="danger" id="signout">Sign out</button></section>`;
       root.querySelector('#retry').onclick = () => render(root, route, page);
       root.querySelector('#signout').onclick = async () => { await c.auth.signOut(); render(root); };
     }

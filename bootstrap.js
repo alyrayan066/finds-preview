@@ -70,7 +70,8 @@
   function transition(update, onFinish) {
     if (!document.startViewTransition || reduced() || document.hidden) { update(); if (onFinish) onFinish(); return Promise.resolve(); }
     const t = document.startViewTransition(update);
-    if (onFinish) t.finished.finally(onFinish);
+    t.ready.catch(() => {});
+    t.finished.catch(() => {}).finally(() => { if (onFinish) onFinish(); });
     return t.updateCallbackDone.catch(() => {});
   }
   window.FINDS_UI = {toast, confirm: confirmAction, transition, esc};
