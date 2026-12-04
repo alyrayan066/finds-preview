@@ -39,6 +39,11 @@ const lit=await p.evaluate(()=>[...document.querySelectorAll('.seg-display .seg-
 const DIG=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
 ok(lit.map(x=>x?DIG.indexOf(x):'').join('')===String(liveShops),'seven-segment digits spell the count: '+lit.join('|'));
 ok(/sellers? on Finds/.test(await p.locator('.seller-count').getAttribute('aria-label')),'counter has a readable label for screen readers');
+const cards=await p.locator('.style-card').allInnerTexts();
+ok(cards.length>0 && cards.every(t=>/\b[1-9]\d* pieces?\b/.test(t)),'browse by style lists only styles with pieces available: '+cards.map(t=>t.replace(/\n/g,' ')).join(', '));
+ok(cards.some(t=>t.startsWith('Y2K')),'a style with available test pieces is listed');
+const order=await p.locator('main section h2').allInnerTexts();
+ok(order.indexOf('Available now')>=0 && order.indexOf('Available now')<order.findIndex(t=>/^Browse by/.test(t)),'available pieces come before browsing by style');
 await p.keyboard.press('/'); await p.waitForTimeout(300);
 ok(await p.locator('#search-dialog[open]').count()===1,'"/" opens the search dialog');
 await p.keyboard.type(`Amber Silk Scarf ${run}`); await p.waitForTimeout(400);

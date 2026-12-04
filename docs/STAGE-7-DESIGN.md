@@ -26,6 +26,7 @@ Type: **Bricolage Grotesque** (self-hosted, free OFL licence) in narrow widths f
 ## What changed, page by page
 
 - **Header:** top navigation with a sliding active-page indicator, a search button (press `/` anywhere), and a slide-in drawer on phones.
+- **Home page order:** the hero and rail, then *Available now*, then a compact *Browse by style* row, then *Meet the shops*. Style cards show a real photo and an available count, and a style with nothing available is left out, so the section never shows empty categories. Piece-type chips below work the same way. The big full-width style list from the first version was removed: style labels are set by sellers and are subjective, so style works better as a secondary way in than as a headline feature. Worth making bigger again once each style has 6 to 8 pieces.
 - **Search:** a dialog that suggests pieces, shops and styles as you type, highlights the match, and works with the arrow keys, Enter and Escape.
 - **Shop all, styles, piece types:** a sticky toolbar with search, style, piece, size, sort and "Available only". Cards rearrange with a short animation when filters change, and a no-results state offers to clear filters.
 - **Shops and storefronts:** cover, logo, live counts of available and sold pieces, filter chips by piece type, delivery times beside the collection.
@@ -62,7 +63,7 @@ Type: **Bricolage Grotesque** (self-hosted, free OFL licence) in narrow widths f
 | `api-security.mjs` | 126 passed |
 | `browser-flows.mjs` (includes no sideways scrolling on 10 pages at phone, tablet and desktop sizes) | 61 passed |
 | `browser-photos.mjs` | 10 passed |
-| `browser-ui.mjs` (new) | 37 passed |
+| `browser-ui.mjs` (new) | 40 passed |
 | `tools/importer` | 14 passed |
 
 ## Screenshots

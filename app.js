@@ -134,8 +134,8 @@
     const railMarkup = rail.length
       ? `<div class="rail-track">${rail.map(railPiece).join('')}${available.length > rail.length ? `<a class="rail-more" href="#/items">See all ${available.length}<small>available pieces</small></a>` : ''}</div>`
       : '<p class="rail-empty">The rail is empty right now. New pieces are added as sellers list them.</p>';
-    const countFor = style => available.filter(p => p.style === style).length;
-    const peekFor = style => available.find(p => p.style === style) || data.products.find(p => p.style === style);
+    const styles = data.styles.map(style => [style, available.filter(p => p.style === style).length]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
+    const types = data.productTypes.map(item => [item, available.filter(p => p.itemType === item).length]).filter(([, n]) => n);
     const shopsWithStock = [...data.shops].sort((a, b) => productsFor(b.id).filter(p => !isSold(p)).length - productsFor(a.id).filter(p => !isSold(p)).length);
     return `<section class="home-hero" aria-labelledby="home-title">
       <div class="hero-copy">
@@ -145,22 +145,18 @@
       </div>
       <div class="rail"><div class="rail-bar" aria-hidden="true"></div>${railMarkup}</div>
     </section>
-    <section class="style-index" aria-labelledby="styles-title">
-      <div class="section-heading"><div><h2 id="styles-title">Shop by style</h2><p>Pick a mood. Counts show pieces available right now.</p></div></div>
-      <ul class="style-index-list">${data.styles.map(style => {
-        const n = countFor(style), peek = peekFor(style);
-        return `<li><a class="style-row${n ? '' : ' is-empty'}" href="${stylePath(style)}"${peek ? ` data-peek="${escapeHTML(window.FINDS_PREVIEW(peek.image))}"` : ''}>${peek ? image(peek.image, '', 'style-row-thumb', false, true) : ''}<span class="style-row-name">${escapeHTML(style)}</span><span class="style-row-count">${n ? `${pieces(n)} available` : 'None right now'}</span>${arrowIcon()}</a></li>`;
-      }).join('')}</ul>
-      <div class="piece-types"><span>Or by piece</span>${data.productTypes.map(item => `<a class="style-chip" href="${itemPath(item)}">${escapeHTML(item)}</a>`).join('')}</div>
-      <div class="style-peek" aria-hidden="true"><img alt=""></div>
-    </section>
-    ${data.shops.length ? `<section class="content-section" aria-labelledby="shops-title">
-      <div class="section-heading"><div><h2 id="shops-title">Meet the shops</h2><p>Small sellers, each with their own eye.</p></div><a class="text-link" href="#/shops">All shops <b aria-hidden="true">${arrowIcon()}</b></a></div>
-      <div class="shop-features">${shopsWithStock.slice(0, 3).map(shopFeature).join('')}</div>
-    </section>` : ''}
     ${available.length ? `<section class="content-section" aria-labelledby="available-title">
       <div class="section-heading"><div><h2 id="available-title">Available now</h2><p>${pieces(available.length)} waiting for the right person.</p></div><a class="text-link" href="#/items">Shop all <b aria-hidden="true">${arrowIcon()}</b></a></div>
       <div class="product-grid is-featured">${available.slice(0, 9).map(productCard).join('')}</div>
+    </section>` : ''}
+    ${styles.length || types.length ? `<section class="content-section browse-section" aria-labelledby="browse-title">
+      <div class="section-heading"><div><h2 id="browse-title">${styles.length ? 'Browse by style' : 'Browse by piece'}</h2><p>Only what’s available right now.</p></div></div>
+      ${styles.length ? `<div class="style-cards">${styles.map(([style, n]) => { const peek = available.find(p => p.style === style); return `<a class="style-card" href="${stylePath(style)}">${peek ? image(peek.image, '', 'style-card-photo', false, true) : '<span class="style-card-photo" aria-hidden="true"></span>'}<span class="style-card-text"><b>${escapeHTML(style)}</b><small>${pieces(n)}</small></span></a>`; }).join('')}</div>` : ''}
+      ${types.length ? `<div class="piece-types"><span>${styles.length ? 'Or by piece' : 'Pick a piece type'}</span>${types.map(([item, n]) => `<a class="style-chip" href="${itemPath(item)}">${escapeHTML(item)} <span>${n}</span></a>`).join('')}</div>` : ''}
+    </section>` : ''}
+    ${data.shops.length ? `<section class="content-section" aria-labelledby="shops-title">
+      <div class="section-heading"><div><h2 id="shops-title">Meet the shops</h2><p>Small sellers, each with their own eye.</p></div><a class="text-link" href="#/shops">All shops <b aria-hidden="true">${arrowIcon()}</b></a></div>
+      <div class="shop-features">${shopsWithStock.slice(0, 3).map(shopFeature).join('')}</div>
     </section>` : ''}`;
   }
 
@@ -485,17 +481,6 @@
     update();
   }
 
-  function bindStylePeek() {
-    const peek = root.querySelector('.style-peek');
-    if (!peek || !window.matchMedia('(hover: hover) and (min-width: 761px)').matches) return;
-    const img = peek.querySelector('img');
-    root.querySelectorAll('.style-row[data-peek]').forEach(row => {
-      row.addEventListener('pointerenter', () => { img.src = row.dataset.peek; peek.classList.add('is-on'); });
-      row.addEventListener('pointerleave', () => peek.classList.remove('is-on'));
-      row.addEventListener('pointermove', e => { peek.style.left = `${e.clientX + 130}px`; peek.style.top = `${e.clientY}px`; });
-    });
-  }
-
   function markLoaded(scope) {
     scope.querySelectorAll('img').forEach(img => { if (img.complete && img.naturalWidth) img.classList.add('is-loaded'); });
   }
@@ -584,7 +569,6 @@
     bindGallery();
     markLoaded(root);
     bindStickyOrder();
-    bindStylePeek();
     if (route === 'home') bindSellerCounter();
     if (['items', 'search', 'style', 'item'].includes(route)) bindExplore(route === 'style' ? data.styles.find(s => slug(s) === id) || '' : '', route === 'item' ? data.productTypes.find(t => slug(t) === id) || '' : '');
     if (route === 'browse') bindExplore(data.styles.find(s => slug(s) === id) || '', data.productTypes.find(t => slug(t) === (parts[2] || '')) || '');
