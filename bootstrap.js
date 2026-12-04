@@ -63,7 +63,7 @@
       d.addEventListener('close', () => { resolve(d.returnValue === 'yes'); d.remove(); }, {once: true});
       d.addEventListener('click', e => { if (e.target === d) d.close('no'); });
       d.showModal();
-      d.querySelector('[data-confirm-yes]').focus();
+      d.querySelector(danger ? 'button[value=no]' : '[data-confirm-yes]').focus();
     });
   }
   // Runs a DOM update inside a view transition where the browser supports it.

@@ -594,7 +594,7 @@
     if (!dialog.open) dialog.showModal();
     searchInput.select();
     renderSuggestions();
-    try { await window.FINDS_LOAD(); renderSuggestions(); } catch {}
+    try { await window.FINDS_LOAD(); if (!searchResults.contains(document.activeElement)) renderSuggestions(); } catch {}
   }
   document.getElementById('search-open').addEventListener('click', openSearch);
   document.getElementById('search-close').addEventListener('click', () => dialog.close());
@@ -605,6 +605,7 @@
     if (q) location.hash = `#/search/${encodeURIComponent(q)}`;
   });
   searchInput.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); dialog.close(); return; }
     if (e.key !== 'ArrowDown') return;
     e.preventDefault(); searchResults.querySelector('a')?.focus();
   });

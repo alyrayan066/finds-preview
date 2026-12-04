@@ -110,7 +110,7 @@ button[aria-busy=true]::after{content:"";position:absolute;width:16px;height:16p
 .search-open:hover{border-color:var(--ink);color:var(--ink)}
 .search-open kbd{font:600 11px/1 var(--sans);padding:4px 7px;border-radius:6px;background:var(--sunk);color:var(--ink-2)}
 .menu-toggle{display:none}
-.mobile-scrim{position:fixed;inset:0;z-index:44;background:rgba(31,34,38,.42);backdrop-filter:blur(2px);opacity:0;transition:opacity var(--t2)}
+.mobile-scrim{position:fixed;inset:0;z-index:39;background:rgba(31,34,38,.42);backdrop-filter:blur(2px);opacity:0;transition:opacity var(--t2)}
 body.menu-visible .mobile-scrim{opacity:1}
 .mobile-topbar,.topbar-spark{display:none}
 
