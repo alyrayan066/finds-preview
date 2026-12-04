@@ -1,0 +1,51 @@
+// Seller photo upload: full photo + small preview, previews in grids, clean-up on cancel.
+import { createClient } from '@supabase/supabase-js';
+import { chromium } from 'playwright';
+import { execSync } from 'node:child_process';
+const URL=process.env.SUPABASE_URL||'http://127.0.0.1:54321', SITE=process.env.SITE||'http://localhost:8080/', DB=process.env.DB_URL||'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const sql=q=>execSync(`psql ${DB} -At -v ON_ERROR_STOP=1`,{input:q}).toString().trim();
+const svc=createClient(URL,process.env.SERVICE_ROLE_KEY,{auth:{persistSession:false}});
+let pass=0,fail=0; const ok=(c,w)=>{c?pass++:fail++; console.log(c?'ok  ':'FAIL',w);};
+const run=Date.now().toString(36);
+const mk=async t=>{const email=`${t}-${run}@finds.invalid`;const {data}=await svc.auth.admin.createUser({email,password:'Passw0rd!x',email_confirm:true});return {id:data.user.id,email};};
+const seller=await mk('ps'), admin=await mk('pa');
+sql(`insert into public.finds_order_settings(singleton,expiry_hours) values(true,48) on conflict do nothing; insert into public.profiles(id,role) values ('${seller.id}','seller'),('${admin.id}','admin') on conflict(id) do update set role=excluded.role;
+insert into public.shops(id,name,owner_id,status,commission_live_at,delivery_times,other_cities_days) values ('ph-${run}','Photo Shop','${seller.id}','live',now(),'[]','3-5');`);
+const SH='ph-'+run;
+const b=await chromium.launch(); const c=await b.newContext({viewport:{width:1366,height:900}}); const p=await c.newPage();
+// A 3000x2000 JPEG drawn in the browser, so the test needs no image files.
+const photo={name:'photo.jpg',mimeType:'image/jpeg',buffer:Buffer.from(await p.evaluate(async()=>{const cv=document.createElement('canvas');cv.width=3000;cv.height=2000;const g=cv.getContext('2d');for(let i=0;i<400;i++){g.fillStyle=`hsl(${i*37%360} 60% ${30+i%40}%)`;g.fillRect(i*7%3000,i*13%2000,300,200);}const bl=await new Promise(r=>cv.toBlob(r,'image/jpeg',.95));return [...new Uint8Array(await bl.arrayBuffer())];}))};
+const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+p.on('dialog',d=>d.accept());
+await p.goto(SITE+'#/dashboard'); await p.waitForTimeout(1200);
+await p.fill('#login-form [name=email]',seller.email); await p.fill('#login-form [name=password]','Passw0rd!x'); await p.click('#login-form button:not([type=button])'); await p.waitForTimeout(2000);
+await p.goto(SITE+'#/dashboard/products'); await p.waitForTimeout(1200);
+await p.click('#add-product'); await p.waitForTimeout(500);
+await p.setInputFiles('#photo-input',photo); await p.waitForTimeout(4000);
+const objs=sql(`select name||' '||(metadata->>'size') from storage.objects where name like '${SH}/%' order by name`).split('\n'); console.log(objs.join('\n'));
+ok(objs.length===2 && /_m\.webp/.test(objs[0]) && /_t\.webp/.test(objs[1]),'dashboard upload stores photo + preview');
+const [mSize,tSize]=objs.map(o=>Number(o.split(' ')[1])); ok(tSize < mSize/2,`preview much smaller (${tSize} vs ${mSize} bytes)`);
+await p.fill('#product-form [name=name]','Photo test piece'); await p.fill('#product-form [name=price]','350'); await p.fill('#product-form [name=size]','M');
+for (const s of ['condition','style','item_type']) await p.selectOption(`#product-form [name=${s}]`,{index:1}).catch(()=>{});
+await p.click('[data-save=submit]'); await p.waitForTimeout(2000);
+const pid=sql(`select id from public.products where shop_id='${SH}' and name='Photo test piece'`); ok(!!pid,'piece submitted with uploaded photo');
+const ac=createClient(URL,process.env.ANON_KEY,{auth:{persistSession:false}}); await ac.auth.signInWithPassword({email:admin.email,password:'Passw0rd!x'});
+const rv=await ac.rpc('admin_review_product',{p_id:pid,p_decision:'approve',p_note:''}); ok(!rv.error,'admin approves');
+// cancel an upload: both files removed
+await p.goto(SITE+'#/dashboard/products'); await p.waitForTimeout(1000); await p.click('#add-product'); await p.waitForTimeout(400);
+await p.setInputFiles('#photo-input',photo); await p.waitForTimeout(4000);
+ok(sql(`select count(*) from storage.objects where name like '${SH}/%'`)==='4','second upload adds 2 files');
+await p.locator('[data-cancel-edit]').first().click(); await p.waitForTimeout(1500);
+ok(sql(`select count(*) from storage.objects where name like '${SH}/%'`)==='2','cancelling removes photo and preview');
+// public side, anonymous
+const q=await (await b.newContext({viewport:{width:390,height:844}})).newPage();
+await q.goto(SITE+`#/shop/${SH}`); await q.waitForTimeout(2500);
+const card=await q.evaluate(()=>{const i=document.querySelector('.product-image-primary');return i&&{src:i.currentSrc,w:i.naturalWidth}});
+ok(card && /_t\.webp/.test(card.src) && card.w===640,'grid card shows the 640px preview, served publicly: '+JSON.stringify(card));
+await q.goto(SITE+`#/product/${pid}`); await q.waitForTimeout(2000);
+const main=await q.evaluate(()=>{const i=document.querySelector('.detail-image');return i&&{src:i.currentSrc,w:i.naturalWidth}});
+ok(main && /_m\.webp/.test(main.src) && main.w===1600,'product page shows the full 1600px photo: '+JSON.stringify(main));
+const r=await fetch(`${URL}/storage/v1/object/list/product-photos`,{method:'POST',headers:{apikey:process.env.ANON_KEY,Authorization:'Bearer '+process.env.ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({prefix:SH})}); const listed=await r.json();
+ok(Array.isArray(listed)&&listed.length===0,'anonymous bucket listing returns nothing: '+JSON.stringify(listed).slice(0,80));
+ok(errs.length===0,'no page errors '+errs.join(';'));
+await b.close(); console.log(`\n${pass} passed, ${fail} failed`);

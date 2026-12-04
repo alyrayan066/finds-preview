@@ -181,6 +181,29 @@ def shrink(data: bytes) -> tuple[bytes, str] | None:
     return None
 
 
+def web_versions(data: bytes) -> tuple[bytes, bytes] | None:
+    """The photo for the product page (up to 1600 px) and a small preview for grids
+    (up to 640 px), both WebP. None without Pillow or if the image can't be read."""
+    try:
+        from PIL import Image, ImageOps
+        img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert('RGB')
+    except Exception:
+        return None
+    out = []
+    for size, qualities in ((1600, (82, 72, 62, 50)), (640, (78,))):
+        copy = img.copy()
+        copy.thumbnail((size, size))
+        for quality in qualities:
+            buf = io.BytesIO()
+            copy.save(buf, 'WEBP', quality=quality)
+            if buf.tell() <= MAX_UPLOAD:
+                break
+        else:
+            return None
+        out.append(buf.getvalue())
+    return out[0], out[1]
+
+
 def load_image(ref: str, base: Path) -> tuple[bytes, str]:
     if re.match(r'^https?://', ref, re.IGNORECASE):
         req = urllib.request.Request(ref, headers={'User-Agent': 'finds-importer/1.0'})
@@ -400,7 +423,20 @@ class Finds:
             start += 1000
 
     def upload(self, shop_id: str, data: bytes, kind: str) -> str:
-        name = f'{shop_id}/imp-{hashlib.sha256(data).hexdigest()[:32]}.{kind}'
+        # With Pillow, upload name_m.webp plus a name_t.webp preview (the site shows the
+        # preview in grids); without it, the original file as before.
+        stem = f'{shop_id}/imp-{hashlib.sha256(data).hexdigest()[:32]}'
+        web = web_versions(data)
+        if not web:
+            return self.put(f'{stem}.{kind}', data, kind)
+        url = self.put(f'{stem}_m.webp', web[0], 'webp')
+        try:
+            self.put(f'{stem}_t.webp', web[1], 'webp')
+        except RuntimeError:
+            pass  # the site falls back to the full photo
+        return url
+
+    def put(self, name: str, data: bytes, kind: str) -> str:
         mime = {'jpg': 'image/jpeg', 'png': 'image/png', 'webp': 'image/webp'}[kind]
         status, payload = self.request('POST', f'/storage/v1/object/{BUCKET}/{urllib.parse.quote(name)}', raw=data,
                                        headers={'Content-Type': mime, 'x-upsert': 'false', 'cache-control': '31536000'})

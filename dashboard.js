@@ -24,21 +24,26 @@
   const msg = () => notice ? `<p class="message${noticeError ? ' is-error' : ''}" role="status">${esc(notice)}</p>` : '';
   function ticking() { clearInterval(timerId); const tick = () => document.querySelectorAll('[data-due]').forEach(el => { const ms = Date.parse(el.dataset.due) - Date.now(); el.textContent = ms <= 0 ? 'due now' : `${Math.floor(ms / 3600000)}h ${Math.floor(ms % 3600000 / 60000)}m left`; }); tick(); timerId = setInterval(tick, 30000); }
 
-  async function compressed(file) {
-    if (!file.type.startsWith('image/')) throw new Error('Please select an image file.');
-    const image = await createImageBitmap(file), scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+  async function compressed(image, size, quality) {
+    const scale = Math.min(1, size / Math.max(image.width, image.height));
     const canvas = document.createElement('canvas'); canvas.width = Math.max(1, Math.round(image.width * scale)); canvas.height = Math.max(1, Math.round(image.height * scale));
-    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height); image.close();
-    let quality = .82, blob; do { blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality)); quality -= .1; } while (blob && blob.size > 3 * 1024 * 1024 && quality > .3);
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    let blob; do { blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality)); quality -= .1; } while (blob && blob.size > 3 * 1024 * 1024 && quality > .3);
     if (!blob || blob.size > 3 * 1024 * 1024) throw new Error('Photo could not be compressed below 3 MB.'); return blob;
   }
+  // Each photo is stored twice: name_m.webp (up to 1600 px, the product page) and
+  // name_t.webp (up to 640 px, grids and lists). A missing preview falls back to the full photo.
   async function upload(file, shop) {
-    const blob = await compressed(file), path = `${shop}/${crypto.randomUUID()}.webp`;
-    const {error} = await c.storage.from('product-photos').upload(path, blob, {contentType: 'image/webp', upsert: false}); if (error) throw error;
-    return c.storage.from('product-photos').getPublicUrl(path).data.publicUrl;
+    if (!file.type.startsWith('image/')) throw new Error('Please select an image file.');
+    const image = await createImageBitmap(file);
+    let full, small; try { full = await compressed(image, 1600, .82); small = await compressed(image, 640, .78); } finally { image.close(); }
+    const name = `${shop}/${crypto.randomUUID()}`, bucket = c.storage.from('product-photos');
+    const {error} = await bucket.upload(`${name}_m.webp`, full, {contentType: 'image/webp', upsert: false, cacheControl: '31536000'}); if (error) throw error;
+    await bucket.upload(`${name}_t.webp`, small, {contentType: 'image/webp', upsert: false, cacheControl: '31536000'});
+    return bucket.getPublicUrl(`${name}_m.webp`).data.publicUrl;
   }
   const storagePath = url => { const m = String(url).match(/\/storage\/v1\/object\/public\/product-photos\/(.+)$/); return m ? decodeURIComponent(m[1]) : null; };
-  async function removePhotos(urls) { const paths = urls.map(storagePath).filter(Boolean); if (paths.length) await c.storage.from('product-photos').remove(paths); }
+  async function removePhotos(urls) { const paths = urls.map(storagePath).filter(Boolean).flatMap(p => /_m\.webp$/.test(p) ? [p, p.replace(/_m\.webp$/, '_t.webp')] : [p]); if (paths.length) await c.storage.from('product-photos').remove(paths); }
 
   const orderLabels = {confirmed: 'Confirmed', preparing: 'Preparing', shipped: 'In transit', delivered: 'Delivered', completed: 'Completed', disputed: 'Problem reported', returned: 'Returned', cancelled: 'Cancelled'};
   const listingLabels = {draft: 'Draft', pending_review: 'In review', published: 'Live', archived: 'Archived', rejected: 'Needs changes'};
@@ -178,7 +183,7 @@
   }
 
   // ---------- Products ----------
-  const thumb = url => url ? `<img class="dash-thumb" src="${esc(url)}" alt="" loading="lazy">` : '<span class="dash-thumb is-empty"></span>';
+  const thumb = url => url ? `<img class="dash-thumb" src="${esc(window.FINDS_PREVIEW(url))}" data-full="${esc(url)}" onerror="this.onerror=null;this.src=this.dataset.full" alt="" loading="lazy">` : '<span class="dash-thumb is-empty"></span>';
   function productRow(p, ctx) {
     const acts = [];
     acts.push(`<button type="button" data-edit="${esc(p.id)}">Edit</button>`);
@@ -212,7 +217,7 @@
     return `<form id="product-form" class="dash-editor"><a href="#" data-cancel-edit>← Back to products</a><h2>${p.id ? 'EDIT PIECE' : 'ADD A PIECE'}</h2>
       ${p.listing_status === 'rejected' && p.review_note ? `<p class="stage-warning">Finds asked for changes: ${esc(p.review_note)}</p>` : ''}
       ${p.pending_changes ? '<p class="dash-note">Your latest changes are waiting for review. The live listing still shows the previous version. Saving again replaces the pending changes.</p>' : ''}
-      <div class="dash-photos" aria-label="Photos">${photos.map((u, i) => `<figure><img src="${esc(u)}" alt="Photo ${i + 1}">${i === 0 ? '<figcaption>Cover</figcaption>' : ''}<div class="dash-photo-tools"><button type="button" class="danger" data-move="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move photo ${i + 1} earlier">←</button><button type="button" class="danger" data-move="${i}" data-dir="1" ${i === photos.length - 1 ? 'disabled' : ''} aria-label="Move photo ${i + 1} later">→</button><button type="button" class="danger" data-remove-photo="${i}" aria-label="Remove photo ${i + 1}">×</button></div></figure>`).join('')}
+      <div class="dash-photos" aria-label="Photos">${photos.map((u, i) => `<figure><img src="${esc(window.FINDS_PREVIEW(u))}" data-full="${esc(u)}" onerror="this.onerror=null;this.src=this.dataset.full" alt="Photo ${i + 1}" loading="lazy">${i === 0 ? '<figcaption>Cover</figcaption>' : ''}<div class="dash-photo-tools"><button type="button" class="danger" data-move="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move photo ${i + 1} earlier">←</button><button type="button" class="danger" data-move="${i}" data-dir="1" ${i === photos.length - 1 ? 'disabled' : ''} aria-label="Move photo ${i + 1} later">→</button><button type="button" class="danger" data-remove-photo="${i}" aria-label="Remove photo ${i + 1}">×</button></div></figure>`).join('')}
         ${photos.length < 6 ? `<label class="dash-photo-add">Add photos<input type="file" id="photo-input" accept="image/*" multiple></label>` : ''}</div>
       <p class="dash-note">Up to 6 photos. The first is the cover. Photos are compressed before upload.</p><p id="photo-status" role="status"></p>
       <div class="rows"><label>Name<input name="name" required maxlength="120" value="${esc(val('name'))}"></label><label>Price (EGP)<input name="price" type="number" min="0" step="1" required value="${esc(val('price'))}"></label><label>Size<input name="size" maxlength="40" value="${esc(val('size'))}" placeholder="e.g. M, 38, One size"></label><label>Condition<select name="condition">${listOptions(conditions, val('condition') || 'Good')}</select></label><label>Style<select name="style">${listOptions(cfg.styles, val('style'), true)}</select></label><label>Item type<select name="item_type">${listOptions(cfg.itemTypes, val('item_type'), true)}</select></label></div>
@@ -312,7 +317,8 @@
   function reviewPage(ctx) {
     const queue = ctx.allProducts.filter(p => p.listing_status === 'pending_review' || p.pending_changes).sort((a, b) => Date.parse(a.submitted_at || a.created_at) - Date.parse(b.submitted_at || b.created_at));
     const shopName = id => ctx.allShops.find(s => s.id === id)?.name || id;
-    const photoStrip = list => `<div class="dash-review-photos">${(list || []).map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join('') || '<em>No photos</em>'}</div>`;
+    // Each photo and, if it has one, the grid preview buyers see, so both are reviewed.
+    const photoStrip = list => `<div class="dash-review-photos">${(list || []).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Photo" loading="lazy"></a>${window.FINDS_PREVIEW(u) !== u ? `<img class="is-preview" src="${esc(window.FINDS_PREVIEW(u))}" alt="Grid preview" title="Grid preview" loading="lazy">` : ''}`).join('') || '<em>No photos</em>'}</div>`;
     const diff = p => Object.keys(p.pending_changes).filter(k => JSON.stringify(p.pending_changes[k]) !== JSON.stringify(p[k])).map(k => `<tr><th>${fieldNames[k] || k}</th><td>${k === 'photos' ? photoStrip(p[k]) : esc(p[k])}</td><td>${k === 'photos' ? photoStrip(p.pending_changes[k]) : esc(p.pending_changes[k])}</td></tr>`).join('');
     return queue.length ? queue.map(p => `<article class="dash-review" data-review="${esc(p.id)}"><header><div><h3>${esc(p.name)}</h3><p class="dash-meta">${esc(shopName(p.shop_id))} · ${p.pending_changes ? 'Edit to a live piece' : 'New piece'} · sent ${esc(when(p.submitted_at || p.created_at))}</p></div><span class="order-badge">${p.pending_changes ? 'Edit' : p.import_ref ? 'Imported' : 'New'}</span></header>
       ${p.import_ref && !p.pending_changes ? `<p class="dash-note">Imported from ${esc(p.import_ref)}${p.import_notes ? `. <strong>Check:</strong> ${esc(p.import_notes)}` : ''}</p>` : ''}

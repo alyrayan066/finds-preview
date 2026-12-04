@@ -4,7 +4,7 @@ Adds a seller's existing pieces to Finds from a JSON file, so new sellers don't 
 
 ## What you need
 
-- Python 3.9 or newer. Optional: `pip install Pillow`, which lets the tool shrink photos larger than 3 MB (without it, those photos are skipped and reported).
+- Python 3.9 or newer. Recommended: `pip install Pillow`. With it, every photo is saved as a web-sized WebP (up to 1600 px) plus a small preview (640 px) that the site shows in product grids, so pages load faster on phones. Without it, photos are uploaded as they are, and photos larger than 3 MB are skipped and reported.
 - A Finds **admin** account. The tool signs in as you, so it never needs the Supabase service-role key.
 - The seller's shop must already exist (Admin → Sellers). It can still be a hidden draft.
 

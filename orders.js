@@ -74,7 +74,7 @@
       ${a.includes('report') ? `<form class="finds-form order-subform" id="report-form" hidden>${field('What went wrong?', `<select name="reason" required><option value="">Choose one</option>${problemReasons.map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`)}${field('Tell us more', '<textarea name="message" maxlength="1000" rows="3" required minlength="5"></textarea>')}<button class="order-button" data-act="report">Report problem</button></form>` : ''}` : '';
     return `<article class="order-detail${final ? ' is-final' : ''}" data-status="${esc(o.status)}">
       <header class="order-detail-head">
-        ${o.image ? `<img src="${esc(o.image)}" alt="" decoding="async">` : ''}
+        ${o.image ? `<img src="${esc(window.FINDS_PREVIEW(o.image))}" data-full="${esc(o.image)}" onerror="this.onerror=null;this.src=this.dataset.full" alt="" decoding="async">` : ''}
         <div><p class="order-detail-number">${esc(o.orderNumber)}</p><h2>${esc(o.productName)}</h2><p class="order-detail-meta">${esc(o.shopName)} · ${money(o.price)}</p></div>
         <span class="order-badge status-${esc(o.status)}">${esc(labels[o.status] || o.status)}</span>
       </header>

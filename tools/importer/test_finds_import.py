@@ -123,5 +123,40 @@ class Prepare(unittest.TestCase):
         self.assertTrue(report['dry_run'])
 
 
+
+class Uploads(unittest.TestCase):
+    def capture(self):
+        finds = fi.Finds('http://127.0.0.1:54321', 'anon')
+        sent = []
+        def request(method, path, body=None, headers=None, raw=None):
+            sent.append((path.rsplit('/', 1)[-1], headers['Content-Type'], raw))
+            return 200, {}
+        finds.request = request
+        return finds, sent
+
+    def test_photo_and_preview_with_pillow(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest('Pillow not installed')
+        import io
+        buf = io.BytesIO()
+        Image.new('RGB', (3000, 2000), (120, 40, 200)).save(buf, 'JPEG', quality=95)
+        finds, sent = self.capture()
+        url = finds.upload('shop-a', buf.getvalue(), 'jpg')
+        self.assertTrue(url.endswith('_m.webp'))
+        self.assertEqual([n[-7:] for n, _, _ in sent], ['_m.webp', '_t.webp'])
+        self.assertEqual({t for _, t, _ in sent}, {'image/webp'})
+        full, small = (Image.open(io.BytesIO(raw)) for _, _, raw in sent)
+        self.assertEqual(max(full.size), 1600)
+        self.assertEqual(max(small.size), 640)
+
+    def test_unreadable_image_uploads_original(self):
+        finds, sent = self.capture()
+        url = finds.upload('shop-a', JPEG, 'jpg')
+        self.assertTrue(url.endswith('.jpg'))
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0][1], 'image/jpeg')
+
 if __name__ == '__main__':
     unittest.main()

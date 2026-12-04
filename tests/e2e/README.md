@@ -1,0 +1,38 @@
+# Local security and browser tests
+
+These scripts attack and click through a **local** Supabase stack. They create users, shops,
+orders and photos, so never run them against the live project (`api-security.mjs` refuses a
+non-local URL).
+
+| Script | What it checks |
+|---|---|
+| `api-security.mjs` | 126 API checks as anonymous visitors, buyers, two sellers and an admin: who can read and change what, storage upload/delete rules (approved photos can't be replaced), photo URL rules, 12 simultaneous orders for one piece, repeated submissions, invalid input, tracking privacy and rate limits, fulfilment, commission, payments, imports, seller invitations. |
+| `browser-flows.mjs` | The site in Chromium: browsing, guest and registered checkout (3 simultaneous submits), unavailable pieces, tracking, order history, seller and admin dashboards, markup injected into every text field (must never run), no sideways scrolling on phone/tablet/desktop, no JavaScript errors. |
+| `browser-photos.mjs` | Seller photo upload stores a full photo and a small preview, grids use the preview, cancelling removes both, nobody can list the bucket. |
+| `function-server.mjs` | Runs an Edge Function under Node, for machines where the local Edge Runtime can't download npm packages. Not needed when `supabase start` serves functions. |
+
+## Running
+
+```bash
+supabase start                      # applies every migration in supabase/migrations
+eval "$(supabase status -o env | sed 's/^/export /')"
+cd tests/e2e && npm install && npx playwright install chromium
+```
+
+Serve a copy of the site whose `config.js` points at the local stack (`supabaseUrl: 'http://127.0.0.1:54321'`, `supabaseAnonKey` = `$ANON_KEY`) on `http://localhost:8080/`, then:
+
+```bash
+node api-security.mjs
+node browser-flows.mjs
+node browser-photos.mjs
+```
+
+If the local functions don't start, run them under Node and point the tests at them:
+
+```bash
+node function-server.mjs ../../supabase/functions/orders/index.ts orders 54400 &
+node function-server.mjs ../../supabase/functions/invite-seller/index.ts invite 54401 &
+export FN_URL=http://127.0.0.1:54400/ INVITE_URL=http://127.0.0.1:54401/
+```
+
+The database checks run separately: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/marketplace_core_test.sql`.

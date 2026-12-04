@@ -62,3 +62,4 @@
 .stage4 h2{margin-top:1.75rem}
 .stage-dashboard label small{display:block;font-weight:400;color:var(--text-2);margin-top:.25rem}
 @media (max-width:640px){.dash-order,.dash-review{padding:.9rem}.dash-order>header{flex-direction:column}.dash-feed-time{display:block}}
+.dash-review-photos .is-preview{width:48px;height:60px;align-self:flex-end;outline:1px dashed var(--line-strong);margin-left:-.25rem}
