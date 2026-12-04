@@ -9,7 +9,7 @@
   let notice = '';
 
   function signedOut(root) {
-    root.innerHTML = `<section class="checkout account-page"><div class="checkout-head"><h1>MY <span>ACCOUNT</span></h1><p>Save your details and addresses, and see every order in one place. You can still order as a guest without an account.</p></div>
+    root.innerHTML = `<section class="checkout account-page"><div class="checkout-head"><h1>Your account</h1><p>Save your details and addresses, and see every order in one place. You can still order as a guest without an account.</p></div>
       ${notice ? `<p class="form-feedback is-success" role="status">${esc(notice)}</p>` : ''}
       <div class="account-auth">
         <form id="signin" class="finds-form"><h2>Sign in</h2>${field('Email', '<input name="email" type="email" required autocomplete="email">')}${field('Password', '<input name="password" type="password" required autocomplete="current-password">')}<button class="order-button">Sign in</button><button type="button" class="text-button" id="forgot">Forgot your password?</button><p class="form-feedback" role="status"></p></form>
@@ -53,14 +53,14 @@
     const {data: {session}} = await c.auth.getSession();
     if (!session) { signedOut(root); return; }
     const {data: role, error: roleError} = await c.rpc('ensure_buyer_profile');
-    if (roleError) { root.innerHTML = `<section class="checkout account-page"><div class="state-panel" role="alert"><h1>ACCOUNT <span>UNAVAILABLE</span></h1><p>${esc(cleanError(roleError))}</p><button type="button" class="order-button inline-button" data-retry>Try again</button></div></section>`; root.querySelector('[data-retry]').onclick = () => render(root, page); return; }
+    if (roleError) { root.innerHTML = `<section class="checkout account-page"><div class="state-panel" role="alert"><h1>Account unavailable</h1><p>${esc(cleanError(roleError))}</p><button type="button" class="order-button inline-button" data-retry>Try again</button></div></section>`; root.querySelector('[data-retry]').onclick = () => render(root, page); return; }
     if (role !== 'buyer') {
-      root.innerHTML = `<section class="checkout account-page"><div class="state-panel"><h1>${role === 'admin' ? 'ADMIN' : 'SELLER'} <span>ACCOUNT</span></h1><p>You’re signed in as ${esc(session.user.email)}. Manage your ${role === 'admin' ? 'marketplace' : 'shop'} from the dashboard.</p><a class="order-button inline-button" href="#/dashboard">Open dashboard</a></div></section>`;
+      root.innerHTML = `<section class="checkout account-page"><div class="state-panel"><h1>${role === 'admin' ? 'Admin' : 'Seller'} account</h1><p>You’re signed in as ${esc(session.user.email)}. Manage your ${role === 'admin' ? 'marketplace' : 'shop'} from the dashboard.</p><a class="order-button inline-button" href="#/dashboard">Open dashboard</a></div></section>`;
       return;
     }
     const {data: profile} = await c.from('profiles').select('full_name,phone').eq('id', session.user.id).maybeSingle();
     const current = tabs.some(t => t[0] === page) ? page : '';
-    root.innerHTML = `<section class="checkout account-page"><div class="checkout-head account-head"><div><h1>HI${profile?.full_name ? `, <span>${esc(profile.full_name.split(' ')[0].toUpperCase())}</span>` : ' <span>THERE</span>'}</h1><p>${esc(session.user.email)}</p></div><button type="button" class="button-secondary" id="signout">Sign out</button></div>
+    root.innerHTML = `<section class="checkout account-page"><div class="checkout-head account-head"><div><h1>Hi${profile?.full_name ? `, ${esc(profile.full_name.split(' ')[0])}` : ' there'}</h1><p>${esc(session.user.email)}</p></div><button type="button" class="button-secondary" id="signout">Sign out</button></div>
       <nav class="account-tabs" aria-label="Account sections">${tabs.map(([k, v]) => `<a href="#/account${k ? '/' + k : ''}"${k === current ? ' aria-current="page"' : ''}>${v}</a>`).join('')}</nav>
       ${notice ? `<p class="form-feedback is-success" role="status">${esc(notice)}</p>` : ''}
       <div id="account-body"><p class="loading-line">Loading…</p></div></section>`;
@@ -75,7 +75,7 @@
   async function orders(body) {
     const {data, error} = await c.rpc('buyer_orders');
     if (error) { body.innerHTML = `<p class="form-feedback is-error">${esc(cleanError(error))}</p>`; return; }
-    if (!data.length) { body.innerHTML = '<div class="empty-state"><h2>NO ORDERS YET</h2><p>Orders you place while signed in show up here.</p><a class="order-button inline-button" href="#/items">Browse pieces</a></div>'; return; }
+    if (!data.length) { body.innerHTML = '<div class="empty-state"><h2>No orders yet</h2><p>Orders you place while signed in show up here.</p><a class="order-button inline-button" href="#/items">Browse pieces</a></div>'; return; }
     const labels = window.FINDS_ORDERS.labels;
     const active = data.filter(o => !['completed','returned','cancelled'].includes(o.status)), past = data.filter(o => !active.includes(o));
     const row = o => `<a class="account-order" href="#/track/${encodeURIComponent(o.orderNumber)}">${o.image ? `<img src="${esc(window.FINDS_PREVIEW(o.image))}" data-full="${esc(o.image)}" onerror="this.onerror=null;this.src=this.dataset.full" alt="" loading="lazy">` : '<span class="account-order-ph"></span>'}<span class="account-order-main"><span class="account-order-name">${esc(o.productName)}</span><span class="account-order-meta">${esc(o.orderNumber)} · ${esc(o.shopName)} · EGP ${Number(o.price).toLocaleString('en-US')}</span></span><span class="order-badge status-${esc(o.status)}">${esc(labels[o.status] || o.status)}</span>${o.actions?.length ? '<span class="account-order-flag">Action available</span>' : ''}</a>`;
@@ -128,7 +128,8 @@
       card.outerHTML = form(a); bindForm(body.querySelector(`.address-form[data-id="${a.id}"]`));
     });
     body.querySelectorAll('[data-delete]').forEach(b => b.onclick = async () => {
-      if (!confirm('Delete this address?')) return;
+      const ok = window.FINDS_UI ? await window.FINDS_UI.confirm({title: 'Delete this address?', body: 'It won’t be offered at checkout any more. Past orders keep their address.', confirm: 'Delete address', cancel: 'Keep it', danger: true}) : window.confirm('Delete this address?');
+      if (!ok) return;
       await c.from('buyer_addresses').delete().eq('id', b.dataset.delete);
       addresses(body);
     });

@@ -542,7 +542,7 @@ input:user-invalid,select:user-invalid,textarea:user-invalid{border-color:var(--
 .pin-actions{display:flex;flex-wrap:wrap;gap:10px}
 .pin-panel{display:grid;gap:12px}
 .pin-map{height:320px;border-radius:var(--r-field);overflow:hidden;border:1px solid var(--line)}
-@media (max-width:900px){.checkout-layout{grid-template-columns:1fr}.checkout-summary{position:static;grid-template-columns:96px minmax(0,1fr);align-items:center}.checkout-summary .tag{display:none}}
+@media (max-width:900px){.checkout-layout{grid-template-columns:1fr}.checkout-summary{position:static;grid-template-columns:96px minmax(0,1fr);align-items:center}.checkout-summary .tag{display:none}.summary-price{display:block;margin:4px 0 0;font-weight:700}}
 
 /* Confirmation, tracking */
 .confirm-page .state-panel{max-width:720px;margin:0 auto}

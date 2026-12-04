@@ -431,17 +431,25 @@
   }
 
   function bindStickyOrder() {
-    if (stickyObserver) { stickyObserver.disconnect(); stickyObserver = null; }
+    if (stickyObserver) { stickyObserver(); stickyObserver = null; }
     const bar = root.querySelector('#sticky-order');
     const area = root.querySelector('#order-area');
-    if (!bar || !area || !('IntersectionObserver' in window)) return;
-    stickyObserver = new IntersectionObserver(([entry]) => {
-      const show = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+    if (!bar || !area) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      if (!area.isConnected) return;
+      const show = area.getBoundingClientRect().bottom < 0;
+      if (bar.classList.contains('is-visible') === show) return;
       bar.classList.toggle('is-visible', show);
       bar.setAttribute('aria-hidden', String(!show));
       bar.querySelector('a').tabIndex = show ? 0 : -1;
-    });
-    stickyObserver.observe(area);
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
+    window.addEventListener('scroll', onScroll, {passive: true});
+    window.addEventListener('resize', onScroll, {passive: true});
+    stickyObserver = () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); if (frame) cancelAnimationFrame(frame); };
+    update();
   }
 
   function bindStylePeek() {
