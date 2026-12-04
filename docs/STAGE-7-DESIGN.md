@@ -7,6 +7,7 @@ Visual and interaction redesign of every page: the public shop, checkout and tra
 Finds sells one-of-a-kind secondhand pieces from small Alexandria sellers, so the site borrows from a thrift rail rather than a department store:
 
 - **The home page opens on a clothing rail** of real pieces that are available right now. Each one hangs from a hanger and swings slightly when you point at it.
+- **The headline carries a live seller counter** on a seven-segment display. It counts shops that are live on Finds, read from the same public data the shops page uses, so it changes on its own when you set a shop live or suspend one. It counts up when the page opens (skipped with reduced motion) and links to the shops page.
 - **Every price is a kraft hang tag.** The same tag appears on cards, the product page, checkout and search, so price always looks the same.
 - **Sold pieces get a red "Sold" stamp** and stay visible, because "when it's gone, it's gone" is part of the brand.
 
@@ -61,7 +62,7 @@ Type: **Bricolage Grotesque** (self-hosted, free OFL licence) in narrow widths f
 | `api-security.mjs` | 126 passed |
 | `browser-flows.mjs` (includes no sideways scrolling on 10 pages at phone, tablet and desktop sizes) | 61 passed |
 | `browser-photos.mjs` | 10 passed |
-| `browser-ui.mjs` (new) | 34 passed |
+| `browser-ui.mjs` (new) | 37 passed |
 | `tools/importer` | 14 passed |
 
 ## Screenshots

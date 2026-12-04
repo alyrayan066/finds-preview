@@ -95,6 +95,39 @@
       <span class="rail-label">${escapeHTML(product.name)}<small>${escapeHTML(shopFor(product.shop)?.name || '')}</small></span></a>`;
   }
 
+  const SEGMENTS = {a: '8,6 13,1 43,1 48,6 43,11 13,11', b: '50,8 55,13 55,43 50,48 45,43 45,13', c: '50,52 55,57 55,87 50,92 45,87 45,57', d: '8,94 13,89 43,89 48,94 43,99 13,99', e: '6,52 11,57 11,87 6,92 1,87 1,57', f: '6,8 11,13 11,43 6,48 1,43 1,13', g: '8,50 13,45 43,45 48,50 43,55 13,55'};
+  const DIGITS = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg'];
+  const segDigit = () => `<svg class="seg-digit" viewBox="0 0 56 100" aria-hidden="true" focusable="false">${Object.entries(SEGMENTS).map(([k, pts]) => `<polygon data-seg="${k}" points="${pts}"/>`).join('')}</svg>`;
+  function showDigits(display, n) {
+    const text = String(n).padStart(display.children.length, ' ');
+    [...display.children].forEach((digit, i) => {
+      const lit = text[i] === ' ' ? '' : DIGITS[Number(text[i])];
+      digit.querySelectorAll('polygon').forEach(seg => seg.classList.toggle('is-on', lit.includes(seg.dataset.seg)));
+    });
+  }
+  function sellerCounter(count) {
+    if (!count) return '';
+    const width = Math.max(2, String(count).length);
+    const label = count === 1 ? 'seller, invited by Finds' : 'sellers, each one invited by Finds';
+    return `<a class="seller-count" href="#/shops" aria-label="${count} ${count === 1 ? 'seller' : 'sellers'} on Finds. Meet the shops"><span class="seg-display" data-count="${count}">${segDigit().repeat(width)}</span><span class="seller-count-label" aria-hidden="true">${label}</span></a>`;
+  }
+  function bindSellerCounter() {
+    const display = root.querySelector('.seg-display');
+    if (!display) return;
+    const target = Number(display.dataset.count);
+    if (reducedMotion.matches) { showDigits(display, target); return; }
+    const steps = Math.min(target, 12);
+    let step = 0;
+    showDigits(display, 0);
+    const tick = () => {
+      if (!display.isConnected) return;
+      step += 1;
+      showDigits(display, Math.round(target * step / steps));
+      if (step < steps) setTimeout(tick, 70 + step * 12); else display.classList.add('is-settled');
+    };
+    setTimeout(tick, 450);
+  }
+
   function homePage() {
     const available = data.products.filter(product => !isSold(product));
     const rail = available.slice(0, 7);
@@ -106,7 +139,7 @@
     const shopsWithStock = [...data.shops].sort((a, b) => productsFor(b.id).filter(p => !isSold(p)).length - productsFor(a.id).filter(p => !isSold(p)).length);
     return `<section class="home-hero" aria-labelledby="home-title">
       <div class="hero-copy">
-        <h1 id="home-title" class="hero-tagline"><span>Your style.</span><span class="hero-line-2">All in one place.</span></h1>
+        <div class="hero-head"><h1 id="home-title" class="hero-tagline"><span>Your style.</span><span class="hero-line-2">All in one place.</span></h1>${sellerCounter(data.shops.length)}</div>
         <div class="hero-aside"><p>One-of-a-kind pieces from independent Egyptian sellers. When a piece is gone, it’s gone.</p>
           <div class="hero-actions"><a class="order-button" href="#/items">Shop all pieces</a><a class="button-secondary" href="#/shops">Meet the shops</a></div></div>
       </div>
@@ -552,6 +585,7 @@
     markLoaded(root);
     bindStickyOrder();
     bindStylePeek();
+    if (route === 'home') bindSellerCounter();
     if (['items', 'search', 'style', 'item'].includes(route)) bindExplore(route === 'style' ? data.styles.find(s => slug(s) === id) || '' : '', route === 'item' ? data.productTypes.find(t => slug(t) === id) || '' : '');
     if (route === 'browse') bindExplore(data.styles.find(s => slug(s) === id) || '', data.productTypes.find(t => slug(t) === (parts[2] || '')) || '');
     if (route === 'shop') bindStoreFilter(id);

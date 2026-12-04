@@ -32,6 +32,13 @@ const go=async(p,h)=>{await p.goto(SITE+h); await p.waitForTimeout(1500);};
 // Search dialog
 let p=await page();
 await go(p,'#/home');
+const liveShops=Number(sql(`select count(*) from public.shops where status='live'`));
+await p.waitForTimeout(2200);
+ok(await p.locator('.seg-display').getAttribute('data-count')===String(liveShops),`seller counter shows the live shop count (${liveShops})`);
+const lit=await p.evaluate(()=>[...document.querySelectorAll('.seg-display .seg-digit')].map(d=>[...d.querySelectorAll('.is-on')].map(x=>x.dataset.seg).sort().join('')));
+const DIG=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
+ok(lit.map(x=>x?DIG.indexOf(x):'').join('')===String(liveShops),'seven-segment digits spell the count: '+lit.join('|'));
+ok(/sellers? on Finds/.test(await p.locator('.seller-count').getAttribute('aria-label')),'counter has a readable label for screen readers');
 await p.keyboard.press('/'); await p.waitForTimeout(300);
 ok(await p.locator('#search-dialog[open]').count()===1,'"/" opens the search dialog');
 await p.keyboard.type(`Amber Silk Scarf ${run}`); await p.waitForTimeout(400);
