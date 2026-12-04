@@ -13,7 +13,7 @@ async function telegram(text:string):Promise<{sent:boolean,reason?:string}>{
   return response.ok && json.ok ? {sent:true} : {sent:false,reason:'Telegram did not accept the alert.'};
  }catch{return {sent:false,reason:'Telegram could not be reached.'}}
 }
-// Order emails go through Brevo's free plan. The API key and sender stay in Edge Function secrets.
+// Order emails go through Resend's free plan. The API key and sender stay in Edge Function secrets.
 const esc=(x:unknown)=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as Record<string,string>)[c]);
 const egp=(n:unknown)=>`EGP ${Number(n||0).toLocaleString('en-US')}`;
 const cairo=(d:unknown)=>d?new Date(String(d)).toLocaleString('en-GB',{timeZone:'Africa/Cairo',weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'';
@@ -43,10 +43,9 @@ function compose(m:Mail,site:string){
  return {subject:t.subject,text,html};
 }
 async function sendEmails(db:any):Promise<{sent:number,failed:number}>{
- const key=Deno.env.get('BREVO_API_KEY')||'', from=Deno.env.get('FINDS_EMAIL_FROM')||'';
+ const key=Deno.env.get('RESEND_API_KEY')||'', from=(Deno.env.get('FINDS_EMAIL_FROM')||'').trim();
  const site=(Deno.env.get('FINDS_SITE_URL')||'https://alyrayan066.github.io/finds-preview/').replace(/#.*$/,'');
- const api=Deno.env.get('FINDS_EMAIL_API_URL')||'https://api.brevo.com/v3/smtp/email';
- const sender=from.match(/^\s*(.*?)\s*<([^>]+)>\s*$/); const senderName=sender?.[1]||'Finds', senderEmail=sender?.[2]||from.trim();
+ const api=Deno.env.get('FINDS_EMAIL_API_URL')||'https://api.resend.com/emails';
  const {data,error}=await db.rpc('finds_claim_emails',{p_limit:20});
  if(error||!Array.isArray(data)) return {sent:0,failed:0};
  let sent=0, failed=0;
@@ -54,9 +53,10 @@ async function sendEmails(db:any):Promise<{sent:number,failed:number}>{
   const result=(ok:boolean,err?:string,permanent=false)=>db.rpc('finds_email_result',{p_id:m.id,p_ok:ok,p_error:err||null,p_permanent:permanent});
   const mail=compose(m,site);
   if(!mail){await result(false,'Unknown email type',true);failed++;continue;}
-  if(!key||!senderEmail){await result(false,'Email is not configured on the server.',true);failed++;continue;}
+  if(!key||!from){await result(false,'Email is not configured on the server.',true);failed++;continue;}
   try{
-   const r=await fetch(api,{method:'POST',headers:{'api-key':key,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({sender:{name:senderName,email:senderEmail},to:[{email:m.to}],subject:mail.subject,textContent:mail.text,htmlContent:mail.html}),signal:AbortSignal.timeout(5000)});
+   if(sent+failed) await new Promise(r=>setTimeout(r,600));
+   const r=await fetch(api,{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json','Idempotency-Key':`finds-email-${m.id}`},body:JSON.stringify({from,to:[m.to],subject:mail.subject,text:mail.text,html:mail.html}),signal:AbortSignal.timeout(5000)});
    if(r.ok){await result(true);sent++;}
    else{const body=(await r.text()).slice(0,300);await result(false,`Email service answered ${r.status}: ${body}`,r.status>=400&&r.status<500&&r.status!==429);failed++;}
   }catch(e){await result(false,'Email service could not be reached.');failed++;}

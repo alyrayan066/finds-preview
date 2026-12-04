@@ -92,7 +92,7 @@ The Stage 4 migration (not yet applied) was also edited:
 
 ## Setup
 
-1. Everything from `docs/STAGE-4-MARKETPLACE-CORE.md` (backup, migrations, Brevo email secrets, deploying the `orders` function, the email retry job).
+1. Everything from `docs/STAGE-4-MARKETPLACE-CORE.md` (backup, migrations, Resend email secrets, deploying the `orders` function, the email retry job).
 2. Apply `202612040007_imports_notifications.sql` right after the Stage 4 migration.
 3. Importer, on your computer: Python 3.9+, plus `pip install Pillow` for shrinking large photos. Run it from `tools/importer` (see its README). Start with `--dry-run`.
 4. Nothing to set up for the map or notifications.

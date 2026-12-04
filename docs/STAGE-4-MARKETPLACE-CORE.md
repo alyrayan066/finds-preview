@@ -14,7 +14,7 @@ What this release adds, how to deploy it safely, and what is still missing.
 
 **Commissions** are created only when an order completes, from the order's own price. An order placed within the shop's first 14 days (from its commission start) is recorded at 0%; after that, 10%. Cancelled and returned orders are never charged, and a completed order later returned is voided (or becomes a credit if already paid). Marking a piece "sold elsewhere" carries no commission. The existing InstaPay payment reporting is unchanged.
 
-**Emails, no WhatsApp.** WhatsApp is removed from the order flow (the confirmation-page button, the seller dashboard buttons and the Finds number in `config.js`). Every buyer gives an email at checkout (signed-in buyers' account email is filled in). Order changes queue emails in a new `finds_emails` table, and the `orders` Edge Function sends them through Brevo's free plan:
+**Emails, no WhatsApp.** WhatsApp is removed from the order flow (the confirmation-page button, the seller dashboard buttons and the Finds number in `config.js`). Every buyer gives an email at checkout (signed-in buyers' account email is filled in). Order changes queue emails in a new `finds_emails` table, and the `orders` Edge Function sends them through Resend's free plan:
 
 - Buyer: order confirmed (receipt), in transit, delivered (please confirm or report), completed (when automatic or decided by Finds), cancelled, returned, cancellation request declined.
 - Seller: new order (with the buyer's details), cancellation request, problem reported, order cancelled by the buyer, the timer or Finds, returned.
@@ -55,11 +55,13 @@ Do these back to back, ideally at a quiet time. Between steps 2 and 4 the old si
 
 ## Setting up emails (free)
 
-1. Create a free Brevo account (brevo.com, 300 emails a day, no card). Under Senders, add and verify the address emails come from (your Gmail works; a custom domain later improves delivery and keeps emails out of spam).
-2. In Brevo → SMTP & API → API keys, create a key.
+1. Create a free Resend account (resend.com; 3,000 emails a month, 100 a day, no card).
+   - Resend only delivers to other people once you've verified a domain you own (Domains → Add domain, then add the DNS records it shows at your domain registrar).
+   - Without a domain you can only send from `onboarding@resend.dev` to your own Resend email. That's fine for a first test, but buyers and sellers won't receive anything.
+2. In Resend → API Keys, create a key with "Sending access".
 3. Set the Edge Function secrets (Supabase → Edge Functions → Secrets, or the CLI):
-   - `BREVO_API_KEY` = the key
-   - `FINDS_EMAIL_FROM` = `Finds <the-verified-address>`
+   - `RESEND_API_KEY` = the key
+   - `FINDS_EMAIL_FROM` = `Finds <orders@your-verified-domain>` (or `Finds <onboarding@resend.dev>` for a test to yourself)
    - `FINDS_SITE_URL` = `https://alyrayan066.github.io/finds-preview/` (optional; this is the default)
 4. Retry job: in the SQL Editor, with the `pg_net` extension enabled (Database → Extensions), run once, replacing the anon key with the public one from `config.js`:
 
@@ -72,21 +74,21 @@ Do these back to back, ideally at a quiet time. Between steps 2 and 4 the old si
    $$);
    ```
 
-   It only sends what is already queued (it's also how timer emails, such as an automatic cancellation, go out). About 8,600 calls a month, well inside the free Edge Function allowance.
-5. The same Brevo account fixes buyer sign-up and password-reset emails: Supabase → Authentication → SMTP Settings, host `smtp-relay.brevo.com`, port 587, with the SMTP login and key from Brevo.
+   It only sends what is already queued (it's also how emails from timers, such as an automatic completion, go out). About 8,600 calls a month, well inside the free Edge Function allowance.
+5. The same Resend account can send buyer sign-up and password-reset emails: Supabase → Authentication → SMTP Settings, host `smtp.resend.com`, port 465, username `resend`, password = an API key, sender = an address on your verified domain.
 
 Until step 3 is done, orders still work, but each email is marked "failed: Email is not configured" in the admin log.
 
 ## Decisions for you
 
-- **Buyer sign-up emails.** Supabase's built-in email sender only delivers to your own team's addresses. Connecting Brevo as the SMTP sender (step 5 above) fixes this; otherwise turn off "Confirm email" in Supabase → Authentication → Providers → Email.
+- **Buyer sign-up emails.** Supabase's built-in email sender only delivers to your own team's addresses. Connecting Resend as the SMTP sender (step 5 above, needs the verified domain) fixes this; otherwise turn off "Confirm email" in Supabase → Authentication → Providers → Email.
 - **Auth redirect URL.** Make sure `https://alyrayan066.github.io/finds-preview/` is in Authentication → URL Configuration → Redirect URLs (it already is if seller invites work).
 - **"Sold elsewhere" and commission.** Following the approved plan, a seller marking a piece sold outside Finds pays no commission. Tell me if you'd rather charge it.
 
 ## Testing
 
 - Database: `supabase/tests/marketplace_core_test.sql`, 121 checks covering order emails (who gets what, permissions, retries, stale emails, the off switch), permissions between buyers, sellers, admin and anonymous visitors; the whole lifecycle; commissions and the free period; timers; disputes; publishing and review; payments and credits. Run against a local or test database only; it rolls back.
-- Browser: the buyer (guest and registered), seller and admin flows were run end to end against a local Supabase stack, including real photo uploads to storage and both Edge Functions. Emails were sent to a local stand-in for Brevo and checked (recipients, subjects, links, buyer details, no WhatsApp). Brevo itself wasn't called from here: the request format follows Brevo's documented API but should be confirmed with a test order after setup.
+- Browser: the buyer (guest and registered), seller and admin flows were run end to end against a local Supabase stack, including real photo uploads to storage and both Edge Functions. Emails were sent to a local stand-in for Resend and checked (recipients, subjects, links, buyer details, no WhatsApp). Resend itself wasn't called from here: the request format follows Resend's documented API but should be confirmed with a test order after setup.
 
 ## Not built yet
 
