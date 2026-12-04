@@ -1,34 +1,48 @@
-// Stage 4: external payment reporting only. The server owns all ledger writes.
+// Commissions and seller balances. The server owns all ledger writes; payments happen outside Finds.
 (() => {
- const esc=x=>String(x??'').replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
- const money=x=>Number(x||0).toFixed(2);
- const date=x=>x?new Date(x).toLocaleString():'—';
- async function all(query){let out=[];for(let i=0;;i+=1000){const {data,error}=await query.range(i,i+999);if(error)throw error;out.push(...data);if(data.length<1000)return out;}}
- const table=rows=>`<div class="stage-table"><table><thead><tr><th>Sale</th><th>Product</th><th>Price</th><th>Rate</th><th>Commission</th><th>Status</th><th>Paid / void date</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(date(r.sold_at))}</td><td>${esc(r.product_name)}</td><td>EGP ${money(r.price)}</td><td>${Number(r.rate)*100}%</td><td>EGP ${money(r.amount)}</td><td>${esc(r.status)}</td><td>${esc(date(r.status==='Void'?r.voided_at:r.paid_at))}</td></tr>`).join('')}</tbody></table></div>`;
- const eventsTable=events=>events.length?`<details><summary>Activity history (who and when)</summary><ul>${events.map(e=>`<li>${esc(date(e.occurred_at))} — ${esc(e.action.replaceAll('_',' '))} — ${esc(e.actor_id||'system')} ${e.commission_id?'· sale #'+esc(e.commission_id):''} ${e.payment_id?'· payment #'+esc(e.payment_id):''}</li>`).join('')}</ul></details>`:'<p>No activity recorded.</p>';
- const paymentsTable=(payments,admin)=>payments.length?`<div class="stage-table"><table><thead><tr><th>Shop</th><th>Amount</th><th>Reference</th><th>Status</th><th>Sent</th><th>Received</th><th></th></tr></thead><tbody>${payments.map(p=>`<tr><td>${esc(p.shop_name)}</td><td>EGP ${money(p.amount)}</td><td>${esc(p.reference||'—')}</td><td>${esc(p.status)}</td><td>${esc(date(p.sent_at))}</td><td>${esc(date(p.received_at))}</td><td>${admin&&p.status==='Sent'?`<button type="button" data-receive="${p.id}">Mark received</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p>No payments reported.</p>';
- window.FINDS_STAGE4={async render(root,{client:c,admin,shops,shop,notice,refresh}){
-  root.innerHTML='<section class="stage-dashboard"><p>Loading balances…</p></section>';
-  try{
-   const [commissions,payments,balances,events]=await Promise.all([
-    all(c.from('finds_commissions').select('*').order('sold_at',{ascending:false})),
-    all(c.from('finds_commission_payments').select('*').order('sent_at',{ascending:false})),
-    all(c.rpc('finds_commission_balances')),
-    all(c.from('finds_commission_events').select('*').order('occurred_at',{ascending:false}))]);
-   const name=id=>shops.find(s=>s.id===id)?.name||id;
-   payments.forEach(p=>p.shop_name=name(p.shop_id));
-   const balance=id=>Number(balances.find(b=>b.shop_id===id)?.balance||0);
-   const label=n=>n<0?`Credit EGP ${money(-n)}`:`Owed EGP ${money(n)}`;
-   const message=notice?`<p class="message" role="status">${esc(notice)}</p>`:'';
-   if(admin){
-    root.innerHTML=`<section class="stage-dashboard"><a href="#/dashboard">Back to dashboard</a><h1>COMMISSIONS</h1>${message}<p>Total owed across all shops: <strong>EGP ${money(balances.reduce((t,b)=>t+Math.max(0,Number(b.balance)),0))}</strong> (credits shown per shop, not netted against other shops).</p><h2>SHOP BALANCES</h2>${shops.map(s=>`<article><h3>${esc(s.name)} · ${label(balance(s.id))}</h3><p>Commission ${s.commission_live_at?'configured':'not configured'} · Free period: ${esc(s.commission_free_days)} days</p><details><summary>Configure commission for a real shop</summary><p>Enter the actual start only after the shop goes live. Until configured, sales work normally and no commissions are recorded.</p><form data-terms="${esc(s.id)}"><label>Actual commission start date and time<input name="live" type="datetime-local" required></label><label>Free days<input name="days" type="number" min="0" max="3650" step="1" required value="${esc(s.commission_free_days)}"></label><button>Save commission terms</button></form></details></article>`).join('')}<h2>PAYMENTS REPORTED</h2><p>Confirm receipt only after checking InstaPay outside the site.</p>${paymentsTable(payments,true)}<h2>ALL SALES</h2>${commissions.length?shops.map(s=>`<h3>${esc(s.name)}</h3>${table(commissions.filter(x=>x.shop_id===s.id))}`).join(''):'<p>No commission sales yet. Earlier sales were not reconstructed.</p>'}<h2>ACTIVITY</h2>${eventsTable(events)}</section>`;
-    root.querySelectorAll('[data-terms]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');b.disabled=true;const {error}=await c.rpc('finds_set_commission_terms',{p_shop:f.dataset.terms,p_live_at:new Date(f.elements.live.value).toISOString(),p_free_days:Number(f.elements.days.value)});refresh(error?.message||'Commission terms saved.');});
-    root.querySelectorAll('[data-receive]').forEach(b=>b.onclick=async()=>{if(!confirm('Have you verified this payment in InstaPay?'))return;b.disabled=true;const {error}=await c.rpc('finds_payment_received',{p_payment:Number(b.dataset.receive)});refresh(error?.message||'Payment marked received.');});
-   }else if(shop){
-    const pending=payments.some(p=>p.shop_id===shop.id&&p.status==='Sent'), bal=balance(shop.id);
-    root.innerHTML=`<section class="stage-dashboard"><a href="#/dashboard">Back to dashboard</a><h1>BALANCE</h1>${message}<p><strong>${label(bal)}</strong></p>${shop.commission_live_at?'':'<p>Commission is not configured for this shop; sales still work normally.</p>'}<p>We recommend sending your balance every week. Payments happen outside Finds via InstaPay; this site does not process payments.</p><p>Finds InstaPay: <strong>${esc(window.FINDS_CONFIG.instaPayDetails)}</strong></p>${pending?'<p>A payment is awaiting admin confirmation. Its reported amount has not yet been deducted.</p>':''}${bal>0&&!pending?'<form id="sent-form"><label>Optional reference<input name="reference" maxlength="200"></label><button>I sent payment</button></form>':''}<h2>SALES</h2>${commissions.length?table(commissions):'<p>No commission sales yet. Earlier sales were not reconstructed.</p>'}<h2>PAYMENTS</h2>${paymentsTable(payments,false)}<h2>ACTIVITY</h2>${eventsTable(events)}</section>`;
-    const form=root.querySelector('#sent-form');if(form)form.onsubmit=async e=>{e.preventDefault();const b=form.querySelector('button');b.disabled=true;const {error}=await c.rpc('finds_payment_sent',{p_shop:shop.id,p_reference:form.elements.reference.value.trim()||null});refresh(error?.message||'Payment reported as sent; awaiting admin confirmation.');};
-   }else root.innerHTML='<section class="stage-dashboard"><a href="#/dashboard">Back to dashboard</a><h1>BALANCE</h1><p>No shop assigned.</p></section>';
-  }catch(error){root.innerHTML=`<section class="stage-dashboard"><a href="#/dashboard">Back to dashboard</a><h1>COMMISSIONS UNAVAILABLE</h1><p>${esc(error.message||error)}</p></section>`;}
- }};
+  const esc = x => String(x ?? '').replace(/[&<>"']/g, a => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
+  const money = x => Number(x || 0).toFixed(2);
+  const date = x => x ? new Date(x).toLocaleString() : '—';
+  async function all(query) { let out = []; for (let i = 0; ; i += 1000) { const {data, error} = await query.range(i, i + 999); if (error) throw error; out.push(...data); if (data.length < 1000) return out; } }
+  const table = (rows, orders) => `<div class="stage-table"><table><thead><tr><th>Completed</th><th>Order</th><th>Piece</th><th>Price</th><th>Rate</th><th>Commission</th><th>Status</th><th>Paid / void date</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(date(r.sold_at))}</td><td>${esc(orders.find(o => o.id === r.order_id)?.order_number || (r.order_id ? '#' + r.order_id : 'Before orders'))}</td><td>${esc(r.product_name)}</td><td>EGP ${money(r.price)}</td><td>${Number(r.rate) * 100}%${Number(r.rate) === 0 ? ' <small>free period</small>' : ''}</td><td>EGP ${money(r.amount)}</td><td>${esc(r.status)}</td><td>${esc(date(r.status === 'Void' ? r.voided_at : r.paid_at))}</td></tr>`).join('')}</tbody></table></div>`;
+  const eventsTable = events => events.length ? `<details><summary>Activity history (who and when)</summary><ul>${events.map(e => `<li>${esc(date(e.occurred_at))} — ${esc(e.action.replaceAll('_', ' '))} — ${esc(e.actor_id || 'system')} ${e.commission_id ? '· sale #' + esc(e.commission_id) : ''} ${e.payment_id ? '· payment #' + esc(e.payment_id) : ''}</li>`).join('')}</ul></details>` : '<p>No activity recorded.</p>';
+  const paymentsTable = (payments, admin) => payments.length ? `<div class="stage-table"><table><thead><tr><th>Shop</th><th>Amount</th><th>Reference</th><th>Status</th><th>Sent</th><th>Received</th><th></th></tr></thead><tbody>${payments.map(p => `<tr><td>${esc(p.shop_name)}</td><td>EGP ${money(p.amount)}</td><td>${esc(p.reference || '—')}</td><td>${esc(p.status)}</td><td>${esc(date(p.sent_at))}</td><td>${esc(date(p.received_at))}</td><td>${admin && p.status === 'Sent' ? `<button type="button" data-receive="${p.id}">Mark received</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p>No payments reported.</p>';
+  const pendingTable = list => list.length ? `<div class="stage-table"><table><thead><tr><th>Order</th><th>Piece</th><th>Price</th><th>Status</th><th>Completes</th></tr></thead><tbody>${list.map(o => `<tr><td>${esc(o.order_number)}</td><td>${esc(o.product_name)}</td><td>EGP ${money(o.price)}</td><td>${o.status === 'disputed' ? 'Problem reported' : 'Buyer protection'}</td><td>${o.status === 'disputed' ? 'After Finds resolves it' : esc(date(o.protection_ends_at))}</td></tr>`).join('')}</tbody></table></div>` : '<p>No sales waiting.</p>';
+
+  window.FINDS_STAGE4 = {async render(root, {client: c, admin, shops, shop, orders = [], notice, refresh}) {
+    root.innerHTML = '<p class="loading">Loading balances…</p>';
+    try {
+      const [commissions, payments, balances, events] = await Promise.all([
+        all(c.from('finds_commissions').select('*').order('sold_at', {ascending: false})),
+        all(c.from('finds_commission_payments').select('*').order('sent_at', {ascending: false})),
+        all(c.rpc('finds_commission_balances')),
+        all(c.from('finds_commission_events').select('*').order('occurred_at', {ascending: false}))]);
+      const name = id => shops.find(s => s.id === id)?.name || id;
+      payments.forEach(p => p.shop_name = name(p.shop_id));
+      const balance = id => Number(balances.find(b => b.shop_id === id)?.balance || 0);
+      const label = n => n < 0 ? `Credit EGP ${money(-n)}` : `Owed EGP ${money(n)}`;
+      const message = notice ? `<p class="message" role="status">${esc(notice)}</p>` : '';
+      const pending = orders.filter(o => ['delivered', 'disputed'].includes(o.status));
+      if (admin) {
+        root.innerHTML = `<div class="stage4">${message}<p>Total owed across all shops: <strong>EGP ${money(balances.reduce((t, b) => t + Math.max(0, Number(b.balance)), 0))}</strong> (credits shown per shop, not netted against other shops).</p><p class="dash-note">Commission is 10% of the order price, charged only when an order completes. Orders placed in a shop’s first free days are recorded at 0%.</p>
+          <h2>SHOP BALANCES</h2>${shops.map(s => `<article class="stage-panel"><h3>${esc(s.name)} · ${label(balance(s.id))}</h3><p>${s.commission_live_at ? `Commission start: ${esc(date(s.commission_live_at))} · first ${esc(s.commission_free_days)} days free` : s.status === 'live' ? '<strong class="stage-warning">Live without a commission start date: completed orders are not being charged.</strong>' : 'Commission starts when the shop goes live.'}</p><details><summary>${s.commission_live_at ? 'Change' : 'Set'} commission start</summary><p>Use the date the shop actually went live. Changing it doesn’t rewrite past commissions.</p><form data-terms="${esc(s.id)}"><label>Commission start date and time<input name="live" type="datetime-local" required></label><label>Free days<input name="days" type="number" min="0" max="3650" step="1" required value="${esc(s.commission_free_days)}"></label><button>Save commission terms</button></form></details></article>`).join('')}
+          <h2>PAYMENTS REPORTED</h2><p>Confirm receipt only after checking InstaPay outside the site.</p>${paymentsTable(payments, true)}
+          <h2>WAITING TO COMPLETE</h2><p class="dash-note">Delivered orders inside buyer protection, and disputed orders. Not charged yet.</p>${pendingTable(pending)}
+          <h2>ALL SALES</h2>${commissions.length ? shops.filter(s => commissions.some(x => x.shop_id === s.id)).map(s => `<h3>${esc(s.name)}</h3>${table(commissions.filter(x => x.shop_id === s.id), orders)}`).join('') : '<p>No commission sales yet. Earlier sales were not reconstructed.</p>'}
+          <h2>ACTIVITY</h2>${eventsTable(events)}</div>`;
+        root.querySelectorAll('[data-terms]').forEach(f => f.onsubmit = async e => { e.preventDefault(); const b = f.querySelector('button'); b.disabled = true; const {error} = await c.rpc('finds_set_commission_terms', {p_shop: f.dataset.terms, p_live_at: new Date(f.elements.live.value).toISOString(), p_free_days: Number(f.elements.days.value)}); refresh(error?.message || 'Commission terms saved.'); });
+        root.querySelectorAll('[data-receive]').forEach(b => b.onclick = async () => { if (!confirm('Have you verified this payment in InstaPay?')) return; b.disabled = true; const {error} = await c.rpc('finds_payment_received', {p_payment: Number(b.dataset.receive)}); refresh(error?.message || 'Payment marked received.'); });
+      } else if (shop) {
+        const sentPending = payments.some(p => p.shop_id === shop.id && p.status === 'Sent'), bal = balance(shop.id);
+        const freeUntil = shop.commission_live_at ? new Date(Date.parse(shop.commission_live_at) + shop.commission_free_days * 86400000) : null;
+        root.innerHTML = `<div class="stage4">${message}<p class="dash-balance"><strong>${label(bal)}</strong></p>
+          <p>${freeUntil ? freeUntil > new Date() ? `Your free period runs until <strong>${esc(date(freeUntil))}</strong>: orders placed before then carry no commission.` : 'Finds charges 10% of the order price on completed orders.' : 'Your commission period starts when your shop goes live, beginning with ' + esc(shop.commission_free_days) + ' free days.'}</p>
+          <p>Payments happen outside Finds via InstaPay; this site does not process payments. We recommend sending your balance every week.</p><p>Finds InstaPay: <strong>${esc(window.FINDS_CONFIG.instaPayDetails)}</strong></p>
+          ${sentPending ? '<p class="dash-note">A payment is awaiting admin confirmation. Its amount is deducted once confirmed.</p>' : ''}${bal > 0 && !sentPending ? '<form id="sent-form"><label>Optional reference<input name="reference" maxlength="200"></label><button>I sent payment</button></form>' : ''}
+          <h2>WAITING TO COMPLETE</h2><p class="dash-note">Orders you marked delivered are charged only after the buyer confirms or the protection period ends.</p>${pendingTable(pending)}
+          <h2>SALES</h2>${commissions.length ? table(commissions, orders) : '<p>No commission sales yet.</p>'}<h2>PAYMENTS</h2>${paymentsTable(payments, false)}<h2>ACTIVITY</h2>${eventsTable(events)}</div>`;
+        const form = root.querySelector('#sent-form'); if (form) form.onsubmit = async e => { e.preventDefault(); const b = form.querySelector('button'); b.disabled = true; const {error} = await c.rpc('finds_payment_sent', {p_shop: shop.id, p_reference: form.elements.reference.value.trim() || null}); refresh(error?.message || 'Payment reported as sent; awaiting admin confirmation.'); };
+      } else root.innerHTML = '<p>No shop assigned.</p>';
+    } catch (error) { root.innerHTML = `<p class="message is-error">Commissions unavailable: ${esc(error.message || error)}</p>`; }
+  }};
 })();

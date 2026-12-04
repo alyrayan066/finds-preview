@@ -5,8 +5,6 @@ window.FINDS_CONFIG = {
   contactDetails: 'Instagram @finds.egypt · aly.rayan067@gmail.com',
   // Public InstaPay payment address, supplied by the Finds owner.
   instaPayDetails: 'alyrayan06@instapay',
-  // Egyptian international number, digits only, starting with 20. Leave blank until known.
-  findsWhatsApp: '201098658582',
   // Admin highlights only; these do not change the 48-hour expiry rule.
   adminOverdueHours: { ordered: 72, inTransit: 72 },
   styles: ['Grunge', 'Coquette', 'Streetwear', '90s Vintage', 'Old Money', 'Y2K'],

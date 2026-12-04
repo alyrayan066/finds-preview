@@ -1,0 +1,127 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import finds_import as fi
+
+JPEG = b'\xff\xd8\xff\xe0' + b'0' * 200
+PNG = b'\x89PNG\r\n\x1a\n' + b'1' * 200
+OPTIONS = {'styles': ['Grunge', '90s Vintage', 'Y2K'], 'types': ['Skirts', 'Tops', 'Dresses', 'T-shirts', 'Jeans']}
+
+
+class Captions(unittest.TestCase):
+    def test_prices_with_currency(self):
+        self.assertEqual(fi.prices_in('Plaid skirt 450 EGP')[0], [450])
+        self.assertEqual(fi.prices_in('price: 1,200 LE')[0], [1200])
+        self.assertEqual(fi.prices_in('السعر ٣٥٠ جنيه')[0], [350])
+        self.assertEqual(fi.prices_in('was 600 egp now 450 egp')[0], [600, 450])
+
+    def test_lone_number_is_a_guess(self):
+        self.assertEqual(fi.prices_in('Vintage tee 380'), ([380], True))
+        self.assertEqual(fi.prices_in('Bought in 2019, size 38'), ([], False))
+        self.assertEqual(fi.prices_in('no numbers here'), ([], False))
+
+    def test_sold_detection(self):
+        for caption in ('SOLD ✅', 'sold out', 'Reserved for @someone', 'تم البيع', 'محجوز', 'on hold'):
+            self.assertIsNotNone(fi.looks_sold(caption), caption)
+        for caption in ('Soldier print tee', 'available now', 'Unsold stock sale 300 EGP'):
+            self.assertIsNone(fi.looks_sold(caption), caption)
+        self.assertIsNotNone(fi.looks_sold('Giveaway time!'))
+
+    def test_name_from_caption(self):
+        self.assertEqual(fi.name_from('🖤 Black mesh top 🖤 Size S · 300 EGP\nDM to buy #y2k'), 'Black mesh top')
+        self.assertEqual(fi.name_from('#vintage #thrift'), '')
+        self.assertEqual(fi.name_from('Static print knit sweater oversized. 700 LE. Worn once'), 'Static print knit sweater oversized')
+        self.assertEqual(fi.name_from('Linen shirt · size L · 300 EGP'), 'Linen shirt')
+        self.assertIsNone(fi.SIZE.search('oversized fit'))
+
+    def test_condition_and_type(self):
+        self.assertEqual(fi.condition_from('Worn once, like new'), 'Like new')
+        self.assertEqual(fi.condition_from('NWT never worn'), 'New with tags')
+        self.assertEqual(fi.condition_from('used, small stain'), 'Worn')
+        self.assertIsNone(fi.condition_from('cute'))
+        self.assertEqual(fi.type_from('cute baby tee'), 'T-shirts')
+        self.assertEqual(fi.type_from('mini skirt'), 'Skirts')
+        self.assertEqual(fi.type_from('shirt dress'), 'Dresses')
+
+    def test_post_ref(self):
+        self.assertEqual(fi.post_ref('https://www.instagram.com/p/C3xYz_12-a/?igsh=abc'), 'ig:C3xYz_12-a')
+        self.assertEqual(fi.post_ref('https://instagram.com/reel/Abc123/'), 'ig:Abc123')
+        self.assertEqual(fi.post_ref(' seller-007 '), 'seller-007')
+
+
+class Prepare(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.base = Path(self.dir.name)
+        (self.base / 'a.jpg').write_bytes(JPEG)
+        (self.base / 'b.png').write_bytes(PNG)
+        (self.base / 'fake.jpg').write_bytes(b'not an image')
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def prep(self, raw, **kw):
+        return fi.prepare(0, raw, self.base, OPTIONS, kw.get('max_age'), kw.get('include_sold', False))
+
+    def test_full_entry(self):
+        it = self.prep({'ref': 'https://www.instagram.com/p/AAA111/', 'name': 'Plaid skirt', 'price': 450, 'size': 'M',
+                        'condition': 'like new', 'type': 'skirts', 'style': '90s vintage', 'images': ['a.jpg', 'b.png']})
+        self.assertEqual(it.status, 'ready')
+        self.assertEqual(it.ref, 'ig:AAA111')
+        self.assertEqual(it.data['condition'], 'Like new')
+        self.assertEqual(it.data['item_type'], 'Skirts')
+        self.assertEqual(it.data['style'], '90s Vintage')
+        self.assertEqual(len(it.images), 2)
+        self.assertEqual(it.notes, [])
+
+    def test_caption_only(self):
+        it = self.prep({'caption': 'Y2K baby tee 🦋 size S\n350 EGP · good condition', 'images': ['a.jpg']})
+        self.assertEqual(it.status, 'ready')
+        self.assertEqual((it.data['name'], it.data['price'], it.data['size'], it.data['condition'], it.data['item_type']),
+                         ('Y2K baby tee', 350, 'S', 'Good', 'T-shirts'))
+        self.assertTrue(it.ref.startswith('photo:'))
+        self.assertIn('Price read from the caption', it.notes)
+
+    def test_skips(self):
+        self.assertEqual(self.prep({'caption': 'Skirt 400 EGP SOLD', 'images': ['a.jpg']}).status, 'skipped')
+        self.assertEqual(self.prep({'name': 'Skirt', 'price': 400, 'sold': True, 'images': ['a.jpg']}).status, 'skipped')
+        self.assertEqual(self.prep({'caption': 'Skirt 400 EGP SOLD', 'images': ['a.jpg']}, include_sold=True).status, 'ready')
+        self.assertEqual(self.prep({'name': 'Skirt', 'images': ['a.jpg']}).reason, 'No price in the file or caption')
+        self.assertIn('looks wrong', self.prep({'name': 'Skirt', 'price': 5, 'images': ['a.jpg']}).reason)
+        self.assertEqual(self.prep({'name': 'Skirt', 'price': 'free', 'images': ['a.jpg']}).reason, 'Price “free” isn’t a number')
+        self.assertEqual(self.prep({'name': 'Skirt', 'price': '450 EGP', 'images': ['a.jpg']}).data['price'], 450)
+        self.assertEqual(self.prep({'name': 'Skirt', 'price': 400, 'images': ['fake.jpg', 'missing.jpg']}).reason, 'No usable photos')
+        old = self.prep({'name': 'Skirt', 'price': 400, 'posted_at': '2020-01-01', 'images': ['a.jpg']}, max_age=90)
+        self.assertEqual(old.status, 'skipped')
+
+    def test_bad_photo_is_dropped_not_fatal(self):
+        it = self.prep({'name': 'Skirt', 'price': 400, 'condition': 'Good', 'images': ['a.jpg', 'fake.jpg']})
+        self.assertEqual(it.status, 'ready')
+        self.assertEqual(len(it.images), 1)
+        self.assertTrue(any('not a JPEG' in n for n in it.notes))
+
+    def test_missing_condition_defaults_with_note(self):
+        it = self.prep({'name': 'Skirt', 'price': 400, 'images': ['a.jpg']})
+        self.assertEqual(it.data['condition'], 'Good')
+        self.assertIn('Condition not stated; set to Good', it.notes)
+
+    def test_offline_run_reports_duplicates(self):
+        doc = {'shop': 'test-shop', 'products': [
+            {'ref': 'p1', 'name': 'Skirt', 'price': 400, 'images': ['a.jpg']},
+            {'ref': 'p1', 'name': 'Skirt again', 'price': 400, 'images': ['b.png']},
+            {'ref': 'p3', 'name': 'Same photo', 'price': 300, 'images': ['a.jpg']},
+            {'ref': 'p4', 'caption': 'Top SOLD 200 EGP', 'images': ['b.png']},
+            'not an object']}
+        f = self.base / 'import.json'
+        f.write_text(json.dumps(doc))
+        code = fi.main([str(f), '--offline', '--report-dir', str(self.base / 'reports')])
+        self.assertEqual(code, 0)
+        report = json.loads(next((self.base / 'reports').glob('*.json')).read_text())
+        self.assertEqual([r['status'] for r in report['items']], ['would import', 'duplicate', 'duplicate', 'skipped', 'invalid'])
+        self.assertTrue(report['dry_run'])
+
+
+if __name__ == '__main__':
+    unittest.main()

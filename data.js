@@ -3,15 +3,12 @@
   Keep product IDs unique (FN-001 through FN-012 for the sample set).
   Add or replace image files in /images and update the matching filename below.
   Styles belong to products, never shops. Use Like new, Good, or Worn.
-  Set whatsappNumber to a real Egyptian international number (digits only,
-  starting with 20) to activate the Order links. It is intentionally blank.
 */
 window.FINDS_DATA = {
   brand: 'finds',
   logoImage: 'images/finds-logo-blue.svg',
   tagline: 'Your style. All in one place.',
   policyEmail: '[email]',
-  whatsappNumber: '',
   styles: window.FINDS_CONFIG.styles,
   productTypes: window.FINDS_CONFIG.itemTypes,
   shops: [
