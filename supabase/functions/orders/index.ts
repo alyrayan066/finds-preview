@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.8';
+import nodemailer from 'npm:nodemailer@10.6.3';
 const cors = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'};
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json'}});
 // Database errors prefixed with FINDS: are written for buyers; anything else stays generic.
@@ -13,7 +14,8 @@ async function telegram(text:string):Promise<{sent:boolean,reason?:string}>{
   return response.ok && json.ok ? {sent:true} : {sent:false,reason:'Telegram did not accept the alert.'};
  }catch{return {sent:false,reason:'Telegram could not be reached.'}}
 }
-// Order emails go through Resend's free plan. The API key and sender stay in Edge Function secrets.
+// Order emails go through Gmail (SMTP with an app password) when FINDS_SMTP_USER and FINDS_SMTP_PASS
+// are set, otherwise through Resend's free plan. Credentials and the sender stay in Edge Function secrets.
 const esc=(x:unknown)=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as Record<string,string>)[c]);
 const egp=(n:unknown)=>`EGP ${Number(n||0).toLocaleString('en-US')}`;
 const cairo=(d:unknown)=>d?new Date(String(d)).toLocaleString('en-GB',{timeZone:'Africa/Cairo',weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'';
@@ -42,25 +44,59 @@ function compose(m:Mail,site:string){
  const html=`<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#1d2026;max-width:560px">${t.intro.map(x=>`<p>${esc(x)}</p>`).join('')}<table style="border-collapse:collapse;margin:16px 0">${t.rows.filter(r=>r[1]).map(([k,v])=>`<tr><td style="padding:4px 16px 4px 0;color:#5b6270">${esc(k)}</td><td style="padding:4px 0"><strong>${esc(v)}</strong></td></tr>`).join('')}</table><p><a href="${esc(t.link[1])}" style="display:inline-block;background:#6a9cc4;color:#10131a;padding:10px 18px;text-decoration:none;font-weight:bold">${esc(t.link[0])}</a></p><p style="color:#5b6270;font-size:13px">Finds · independent Egyptian sellers</p></div>`;
  return {subject:t.subject,text,html};
 }
-async function sendEmails(db:any):Promise<{sent:number,failed:number}>{
- const key=Deno.env.get('RESEND_API_KEY')||'', from=(Deno.env.get('FINDS_EMAIL_FROM')||'').trim();
- const site=(Deno.env.get('FINDS_SITE_URL')||'https://alyrayan066.github.io/finds-preview/').replace(/#.*$/,'');
- const api=Deno.env.get('FINDS_EMAIL_API_URL')||'https://api.resend.com/emails';
- const {data,error}=await db.rpc('finds_claim_emails',{p_limit:20});
- if(error||!Array.isArray(data)) return {sent:0,failed:0};
- let sent=0, failed=0;
- for(const m of data as Mail[]){
-  const result=(ok:boolean,err?:string,permanent=false)=>db.rpc('finds_email_result',{p_id:m.id,p_ok:ok,p_error:err||null,p_permanent:permanent});
-  const mail=compose(m,site);
-  if(!mail){await result(false,'Unknown email type',true);failed++;continue;}
-  if(!key||!from){await result(false,'Email is not configured on the server.',true);failed++;continue;}
-  try{
-   if(sent+failed) await new Promise(r=>setTimeout(r,600));
-   const r=await fetch(api,{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json','Idempotency-Key':`finds-email-${m.id}`},body:JSON.stringify({from,to:[m.to],subject:mail.subject,text:mail.text,html:mail.html}),signal:AbortSignal.timeout(5000)});
-   if(r.ok){await result(true);sent++;}
-   else{const body=(await r.text()).slice(0,300);await result(false,`Email service answered ${r.status}: ${body}`,r.status>=400&&r.status<500&&r.status!==429);failed++;}
-  }catch(e){await result(false,'Email service could not be reached.');failed++;}
+type Outcome={ok:true}|{ok:false,error:string,permanent:boolean};
+type Mailer={send:(id:number,to:string,mail:{subject:string,text:string,html:string})=>Promise<Outcome>,close:()=>void};
+function mailer():Mailer|null{
+ const from=(Deno.env.get('FINDS_EMAIL_FROM')||'').trim();
+ const user=(Deno.env.get('FINDS_SMTP_USER')||'').trim(), pass=(Deno.env.get('FINDS_SMTP_PASS')||'').replace(/\s+/g,'');
+ if(user&&pass){
+  const port=Number(Deno.env.get('FINDS_SMTP_PORT')||465);
+  const transport=nodemailer.createTransport({host:Deno.env.get('FINDS_SMTP_HOST')||'smtp.gmail.com',port,secure:port===465,auth:{user,pass},connectionTimeout:8000,greetingTimeout:8000,socketTimeout:10000});
+  // Gmail only sends as the signed-in account, so any other sender address is replaced by it.
+  const sender=from.toLowerCase().includes(user.toLowerCase())?from:`Finds <${user}>`;
+  return {
+   send:async(_id,to,mail)=>{
+    try{await transport.sendMail({from:sender,to,subject:mail.subject,text:mail.text,html:mail.html});return {ok:true};}
+    catch(e:any){
+     const code=Number(e?.responseCode)||0;
+     if(!code&&!e?.response) return {ok:false,error:'Email server could not be reached.',permanent:false};
+     return {ok:false,error:`Email server answered ${code||e?.code||'error'}: ${String(e?.response||e?.message||'').slice(0,300)}`,permanent:code>=500};
+    }
+   },
+   close:()=>transport.close(),
+  };
  }
+ const key=Deno.env.get('RESEND_API_KEY')||'', api=Deno.env.get('FINDS_EMAIL_API_URL')||'https://api.resend.com/emails';
+ if(!key||!from) return null;
+ return {
+  send:async(id,to,mail)=>{
+   try{
+    const r=await fetch(api,{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json','Idempotency-Key':`finds-email-${id}`},body:JSON.stringify({from,to:[to],subject:mail.subject,text:mail.text,html:mail.html}),signal:AbortSignal.timeout(5000)});
+    if(r.ok) return {ok:true};
+    return {ok:false,error:`Email service answered ${r.status}: ${(await r.text()).slice(0,300)}`,permanent:r.status>=400&&r.status<500&&r.status!==429};
+   }catch{return {ok:false,error:'Email service could not be reached.',permanent:false};}
+  },
+  close:()=>{},
+ };
+}
+async function sendEmails(db:any):Promise<{sent:number,failed:number}>{
+ const site=(Deno.env.get('FINDS_SITE_URL')||'https://alyrayan066.github.io/finds-preview/').replace(/#.*$/,'');
+ const {data,error}=await db.rpc('finds_claim_emails',{p_limit:20});
+ if(error||!Array.isArray(data)||!data.length) return {sent:0,failed:0};
+ const out=mailer();
+ let sent=0, failed=0;
+ try{
+  for(const m of data as Mail[]){
+   const result=(ok:boolean,err?:string,permanent=false)=>db.rpc('finds_email_result',{p_id:m.id,p_ok:ok,p_error:err||null,p_permanent:permanent});
+   const mail=compose(m,site);
+   if(!mail){await result(false,'Unknown email type',true);failed++;continue;}
+   if(!out){await result(false,'Email is not configured on the server.',true);failed++;continue;}
+   if(sent+failed) await new Promise(r=>setTimeout(r,600));
+   const r=await out.send(m.id,m.to,mail);
+   if(r.ok){await result(true);sent++;}
+   else{await result(false,r.error,r.permanent);failed++;}
+  }
+ }finally{out?.close();}
  return {sent,failed};
 }
 Deno.serve(async (req:Request)=>{

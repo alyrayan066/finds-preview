@@ -55,6 +55,21 @@ Do these back to back, ideally at a quiet time. Between steps 2 and 4 the old si
 
 ## Setting up emails (free)
 
+### Option A (current): Gmail, sending as findseg32@gmail.com
+
+Resend can't send from a `@gmail.com` address (it only sends from domains you own), so with no domain the `orders` function sends through Gmail's own SMTP server instead. When `FINDS_SMTP_USER` and `FINDS_SMTP_PASS` are set, Gmail is used; otherwise the function falls back to Resend (Option B).
+
+1. Sign in to findseg32@gmail.com and turn on 2-Step Verification (myaccount.google.com → Security). App passwords need it.
+2. Create an app password: myaccount.google.com/apppasswords → name it "Finds" → copy the 16-letter password. It is shown once. It only lets the holder send and read this mailbox, not change the account; revoke it there any time.
+3. Set the Edge Function secrets (Supabase → Edge Functions → Secrets):
+   - `FINDS_SMTP_USER` = `findseg32@gmail.com`
+   - `FINDS_SMTP_PASS` = the app password (spaces are fine)
+   - `FINDS_EMAIL_FROM` = `Finds <findseg32@gmail.com>` (optional; any sender that isn't this Gmail address is replaced by it, because Gmail only sends as the signed-in account)
+   - `FINDS_SMTP_HOST` / `FINDS_SMTP_PORT` are optional and default to `smtp.gmail.com` / `465`. (Supabase blocks ports 25 and 587 from Edge Functions; 465 is allowed.)
+4. Limits: a personal Gmail account sends roughly 500 emails a day. Gmail keeps a copy of each email in the account's Sent folder. A wrong or revoked app password shows as "failed: Email server answered 535" in Admin → Orders → Emails.
+
+### Option B: Resend (needs a domain you own)
+
 1. Create a free Resend account (resend.com; 3,000 emails a month, 100 a day, no card).
    - Resend only delivers to other people once you've verified a domain you own (Domains → Add domain, then add the DNS records it shows at your domain registrar).
    - Without a domain you can only send from `onboarding@resend.dev` to your own Resend email. That's fine for a first test, but buyers and sellers won't receive anything.
@@ -70,14 +85,15 @@ Do these back to back, ideally at a quiet time. Between steps 2 and 4 the old si
      select net.http_post(
        url := 'https://cztyzngwyzjnpltapqve.supabase.co/functions/v1/orders',
        headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer <anon key>'),
-       body := '{"action":"send-emails"}'::jsonb)
+       body := '{"action":"send-emails"}'::jsonb,
+       timeout_milliseconds := 15000)
    $$);
    ```
 
-   It only sends what is already queued (it's also how emails from timers, such as an automatic completion, go out). About 8,600 calls a month, well inside the free Edge Function allowance.
+   The 15-second timeout matters: pg_net's default of 5 seconds can expire while the function is still starting up, and the run then sends nothing. This retry job is needed for both email options. It only sends what is already queued (it's also how emails from timers, such as an automatic completion, go out). About 8,600 calls a month, well inside the free Edge Function allowance.
 5. The same Resend account can send buyer sign-up and password-reset emails: Supabase → Authentication → SMTP Settings, host `smtp.resend.com`, port 465, username `resend`, password = an API key, sender = an address on your verified domain.
 
-Until step 3 is done, orders still work, but each email is marked "failed: Email is not configured" in the admin log.
+Until the email secrets (Option A or B) are set, orders still work, but each email is marked "failed: Email is not configured" in the admin log.
 
 ## Decisions for you
 
