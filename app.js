@@ -10,7 +10,8 @@
   const drawerClose = document.getElementById('drawer-close');
   const desktopNav = window.matchMedia('(min-width: 981px)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const tickerPhrases = ['Coming soon', 'Sellers wanted, DM us', 'Now welcoming Egyptian sellers', 'One of a kind', "Style you can't Google", "Grandpa's closet, but cooler", 'Found.'];
+  const tickerPhrases = ['CONSIDER YOURSELF A GOOD FINDER', 'TOO GOOD TO BE MASS-PRODUCED', 'THE GOOD STUFF, EDITED', 'WE SCROLL SO YOU DON’T HAVE TO'];
+  const TICKER_SPEED = 18;
   const money = value => `EGP ${Number(value).toLocaleString('en-US')}`;
   const escapeHTML = UI.esc;
   const slug = value => String(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -140,7 +141,7 @@
     return `<section class="home-hero" aria-labelledby="home-title">
       <div class="hero-copy">
         <div class="hero-head"><h1 id="home-title" class="hero-tagline"><span>Your style.</span><span class="hero-line-2">All in one place.</span></h1>${sellerCounter(data.shops.length)}</div>
-        <div class="hero-aside"><p>One-of-a-kind pieces from independent Egyptian sellers. When a piece is gone, it’s gone.</p>
+        <div class="hero-aside"><p>A collection of hard-to-find pieces from Egypt’s independent fashion scene. Find something that feels like you.</p>
           <div class="hero-actions"><a class="order-button" href="#/items">Shop all pieces</a><a class="button-secondary" href="#/shops">Meet the shops</a></div></div>
       </div>
       <div class="rail"><div class="rail-bar" aria-hidden="true"></div>${railMarkup}</div>
@@ -652,7 +653,7 @@
     first.setAttribute('aria-label', tickerPhrases.join('. '));
     second.innerHTML = cycle.repeat(repetitions);
     second.setAttribute('aria-hidden', 'true');
-    track.style.animationDuration = `${60 * repetitions}s`;
+    track.style.animationDuration = `${Math.max(20, first.getBoundingClientRect().width / TICKER_SPEED).toFixed(1)}s`;
   }
 
   document.getElementById('seller-contact').textContent = `To add your store to Finds, contact us at ${window.FINDS_CONFIG.contactDetails}`;
