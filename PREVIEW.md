@@ -1,5 +1,7 @@
 # Preview the Finds website on your own computer
 
+> Want to click every button for real (place orders, approve pieces, ship orders) with test data? Use [LOCAL-PREVIEW.md](LOCAL-PREVIEW.md) instead.
+
 This shows the redesigned website on your PC at **http://localhost:5173**, built exactly the way GitHub Pages builds the live site. It shows the real shops and pieces from Finds.
 
 **Nothing you do in the preview changes the live website.** A safety switch built into the preview blocks every change to live data: placing orders, saving products or shops, uploads, new accounts, password emails. You can still browse, search, open every page, and sign in to look at the seller and admin dashboards. If you press a button that would change something, you'll see the message "Preview mode: changes to live data are switched off on this computer." An amber label in the corner reminds you that you're in preview mode. Neither the label nor the safety switch is ever published.
