@@ -719,7 +719,8 @@
   scrim.addEventListener('click', closeMenu);
   menu.addEventListener('click', event => { if (event.target.closest('a')) closeMenu(); });
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu.classList.contains('menu-open')) { closeMenu(); menuToggle.focus(); } });
-  window.addEventListener('hashchange', render);
+  // Arriving from an email link opens Set your password once; anywhere the person goes next is theirs.
+  window.addEventListener('hashchange', () => { if (/^#\/(?!set-password)/.test(location.hash)) window.FINDS_INVITE_RETURN = false; render(); });
   document.getElementById('to-top').addEventListener('click', () => window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' }));
   const onScroll = () => document.body.classList.toggle('is-scrolled', window.scrollY > 8);
   window.addEventListener('scroll', onScroll, { passive: true });
