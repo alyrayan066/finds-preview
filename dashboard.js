@@ -96,18 +96,28 @@
   }
 
   // ---------- Layout ----------
-  const sellerTabs = [['', 'Overview'], ['orders', 'Orders'], ['products', 'Products'], ['shop', 'Shop'], ['balance', 'Balance']];
-  const adminTabs = [['', 'Overview'], ['orders', 'Orders'], ['products', 'Products'], ['sellers', 'Sellers'], ['commissions', 'Commissions'], ['activity', 'Activity'], ['admins', 'Admins'], ['settings', 'Settings'], ['system-check', 'System']];
+  // Sections, grouped the way people think about the work. Admins also reach a shop's own page from Sellers.
+  const sellerNav = [['', [['', 'Overview'], ['orders', 'Orders'], ['products', 'Products'], ['notifications', 'Notifications']]], ['Your shop', [['shop', 'Shop details'], ['balance', 'Balance']]]];
+  const adminNav = [['', [['', 'Overview'], ['notifications', 'Notifications']]], ['Orders and money', [['orders', 'Orders'], ['commissions', 'Commissions']]], ['Sellers', [['sellers', 'Sellers'], ['products', 'Products']]], ['Team and setup', [['admins', 'Admins'], ['activity', 'Activity'], ['settings', 'Settings'], ['system-check', 'System']]]];
+  const navTabs = admin => (admin ? adminNav : sellerNav).flatMap(([, items]) => items);
+  const pageIntro = {
+    seller: {'': 'What needs you today, at a glance.', orders: 'Every order for your shop, with the next step on each one.', products: 'Add pieces, edit them and change their status. Changes show on Finds straight away.', notifications: 'New orders and updates about your shop.', shop: 'What buyers see about your shop, how they pay you, and delivery times.', balance: 'Commission you owe Finds and the payments you’ve sent.'},
+    admin: {'': 'The state of Finds at a glance. Details live on each page.', notifications: 'New orders, reported problems and payments.', orders: 'Follow every order. Sellers and buyers run them; you can watch, not change them.', commissions: 'What each shop owes, payments to confirm, and every sale.', sellers: 'Every shop and its seller. Open a shop to change its listing, details or seller login.', products: 'Pieces in one shop at a time.', admins: 'Who can sign in as a Finds admin.', activity: 'Everything that happened, newest first.', settings: 'Order timers and email switches.', 'system-check': 'Scheduled jobs and email health.'}
+  };
   function shell(ctx, page, body) {
-    const tabs = ctx.admin ? adminTabs : sellerTabs;
+    const tabs = navTabs(ctx.admin);
     const badge = k => { const n = ctx.badges?.[k]; return n ? `<span class="dash-count" aria-label="${n} need attention">${n}</span>` : ''; };
-    const showShop = ctx.shops.length > 1 && ['', 'orders', 'products', 'shop'].includes(page) && !(ctx.admin && ['', 'orders'].includes(page));
-    const title = [...tabs, ['shop', 'Shop']].find(t => t[0] === page)?.[1] || 'Overview';
+    const showShop = ctx.shops.length > 1 && ['', 'orders', 'products', 'shop'].includes(page) && !(ctx.admin && ['', 'orders', 'shop'].includes(page));
+    const adminShop = ctx.admin && page === 'shop';
+    const title = adminShop ? ctx.shop?.name || 'Shop' : tabs.find(t => t[0] === page)?.[1] || 'Overview';
     const kicker = ctx.admin ? 'Finds admin' : ctx.shop ? ctx.shop.name : 'Seller dashboard';
-    const viewShop = !ctx.admin && ctx.shop?.status === 'live' ? `<a class="finds-btn is-quiet" href="#/shop/${encodeURIComponent(ctx.shop.id)}">View your shop</a>` : '';
+    const intro = adminShop ? 'Listing, shop details and the seller’s login.' : pageIntro[ctx.admin ? 'admin' : 'seller'][page] || '';
+    const current = adminShop ? 'sellers' : page;
+    const viewShop = ctx.shop?.status === 'live' && (!ctx.admin || adminShop) ? `<a class="finds-btn is-quiet" href="#/shop/${encodeURIComponent(ctx.shop.id)}">View ${ctx.admin ? 'shop' : 'your shop'}</a>` : '';
+    const nav = (ctx.admin ? adminNav : sellerNav).map(([label, items]) => `<div class="dash-nav-group">${label ? `<p class="dash-nav-label">${esc(label)}</p>` : ''}${items.map(([k, v]) => `<a href="#/dashboard${k ? '/' + k : ''}"${k === current ? ' aria-current="page"' : ''}><span>${v}</span>${badge(k)}</a>`).join('')}</div>`).join('');
     return `<section class="stage-dashboard">
-      <div class="dash-head"><div><p class="dash-kicker">${esc(kicker)}</p><h1>${esc(title)}</h1><p class="dash-sub">Signed in as ${esc(ctx.session.user.email)}</p></div><div class="dash-head-tools">${viewShop}<button id="signout" class="danger" type="button">Sign out</button></div></div>
-      <nav class="dash-tabs" aria-label="Dashboard sections">${tabs.map(([k, v]) => `<a href="#/dashboard${k ? '/' + k : ''}"${k === page ? ' aria-current="page"' : ''}><span>${v}</span>${badge(k)}</a>`).join('')}</nav>
+      <div class="dash-head"><div><p class="dash-kicker">${adminShop ? '<a href="#/dashboard/sellers">← All sellers</a>' : esc(kicker)}</p><h1>${esc(title)}</h1>${intro ? `<p class="dash-sub">${esc(intro)}</p>` : ''}</div><div class="dash-head-tools">${viewShop}<span class="dash-who" title="Signed in">${esc(ctx.session.user.email)}</span><button id="signout" class="danger" type="button">Sign out</button></div></div>
+      <nav class="dash-tabs" aria-label="Dashboard sections">${nav}</nav>
       <div class="dash-main">${showShop ? `<label class="dash-shop-select">Shop<select id="shop-select">${ctx.shops.map(s => `<option value="${esc(s.id)}" ${s.id === selectedShop ? 'selected' : ''}>${esc(s.name)}${ctx.admin ? ` (${esc(s.status)})` : ''}</option>`).join('')}</select></label>` : ''}
       ${msg()}${body}</div></section>`;
   }
@@ -135,7 +145,7 @@
       <form class="dash-inline" id="ship-${o.id}" hidden data-order-form="ship"><div class="rows"><label>Courier <small>optional</small><input name="courier" maxlength="120" placeholder="e.g. Bosta, own delivery"></label><label>Tracking note <small>optional</small><input name="tracking" maxlength="300" placeholder="Tracking number or ETA"></label></div><button>Confirm shipped</button></form>
       <form class="dash-inline" id="cancel-${o.id}" hidden data-order-form="cancel"><label>Reason<select name="reason" required><option value="">Choose a reason</option><option value="buyer_unreachable">Buyer unreachable</option><option value="buyer_refused_delivery">Buyer refused delivery</option><option value="item_unavailable">Item no longer available</option><option value="other">Other</option></select></label><label>Note for the buyer <small>required for “Other”</small><input name="note" maxlength="300"></label>${o.status === 'shipped' ? '<label class="dash-check"><input type="checkbox" name="relist"> I have the piece back; put it on sale again</label>' : ''}<button class="danger">Cancel this order</button></form>
       <form class="dash-inline" id="return-${o.id}" hidden data-order-form="accept_return"><label>Note for the buyer <small>optional</small><input name="note" maxlength="500" placeholder="e.g. Refunded on pickup"></label><label class="dash-check"><input type="checkbox" name="relist"> I have the piece back; put it on sale again</label><button>Mark returned</button></form>` : '';
-    const watchOnly = !canAct && !['completed', 'returned', 'cancelled'].includes(o.status) ? '<p class="dash-note" data-view-only>View only. The seller and the buyer manage this order.</p>' : '';
+    const watchOnly = !canAct && !['completed', 'returned', 'cancelled'].includes(o.status) ? '<p class="dash-viewonly" data-view-only>View only. The seller and the buyer manage this order.</p>' : '';
     return `${a.length ? `<div class="dash-row">${a.join('')}</div>` : ''}${forms}${watchOnly}`;
   }
   const emailKinds = {placed: 'Order placed', accepted: 'Seller confirmed', shipped: 'Shipped', delivered: 'Delivered, please confirm', completed: 'Completed', cancelled: 'Cancelled', returned: 'Returned', cancel_declined: 'Cancellation declined', new_order: 'New order', cancel_request: 'Cancellation request', dispute: 'Problem reported'};
@@ -144,6 +154,26 @@
   function emailList(o, ctx) {
     const list = (ctx.emails || []).filter(e => e.order_id === o.id);
     return `<details><summary>Emails (${list.filter(e => e.status === 'sent').length} sent${list.some(e => e.status === 'failed') ? `, ${list.filter(e => e.status === 'failed').length} failed` : ''})</summary>${list.length ? `<ol class="dash-timeline">${list.map(e => `<li><span>${esc(when(e.sent_at || e.created_at))}</span> ${esc(emailStatus[e.status] || e.status)}: ${esc(emailKinds[e.kind] || e.kind)} to ${esc(e.recipient)} (${esc(e.to_email)})${e.last_error ? ` — <span class="stage-warning">${esc(e.last_error)}</span>` : ''}</li>`).join('')}</ol>` : '<p>No emails for this order.</p>'}</details>`;
+  }
+  // One plain sentence on every open order: what happens next, and who does it.
+  function nextStep(o, ctx) {
+    const mine = !ctx.admin || ctx.shops.find(s => s.id === o.shop_id)?.owner_id === ctx.session.user.id;
+    const due = o.protection_ends_at ? when(o.protection_ends_at) : 'soon';
+    const seller = {
+      request: 'Answer the buyer’s cancellation request below before you ship.',
+      confirmed: 'Contact the buyer to arrange payment and delivery, then mark it in transit. The piece is reserved for them.',
+      shipped: 'Mark it delivered once the buyer has it.',
+      delivered: `Nothing to do. The buyer confirms they received it, or it completes on its own ${due}.`,
+      disputed: 'Contact the buyer to sort out the problem below.'};
+    const watcher = {
+      request: 'Waiting for the seller to answer the buyer’s cancellation request.',
+      confirmed: 'Waiting for the seller to arrange payment and delivery with the buyer.',
+      shipped: 'In transit. Waiting for the seller to mark it delivered.',
+      delivered: `Waiting for the buyer to confirm. Completes on its own ${due}.`,
+      disputed: 'Waiting for the buyer and the seller to settle the reported problem.'};
+    const key = o.cancel_request_status === 'open' ? 'request' : o.status === 'preparing' ? 'confirmed' : o.status;
+    const text = (mine ? seller : watcher)[key];
+    return text ? `<p class="dash-next${mine && key !== 'delivered' ? ' is-yours' : ''}"><strong>${mine && key !== 'delivered' ? 'Your next step' : 'Next'}</strong>${esc(text)}</p>` : '';
   }
   function orderCard(o, ctx) {
     const shop = ctx.allShops.find(s => s.id === o.shop_id);
@@ -156,8 +186,7 @@
     return `<article class="dash-order" data-order="${o.id}" data-number="${esc(o.order_number)}" data-status="${esc(o.status)}">
       <header><div><h3><small>${esc(o.order_number)}</small>${esc(o.product_name)}</h3><p class="dash-meta">${ctx.admin ? `${esc(shop?.name || o.shop_id)} · ` : ''}${money(o.price)} · ordered ${esc(when(o.created_at))}</p></div><span class="order-badge status-${esc(o.status)}">${esc(orderLabels[o.status] || o.status)}</span></header>
       ${progress}${flags.join('')}
-      ${o.status === 'confirmed' ? '<p class="dash-note">Confirmed automatically and the piece is reserved. Contact the buyer to arrange payment and delivery, then mark it in transit.</p>' : ''}
-      ${o.status === 'delivered' && o.protection_ends_at ? `<p class="dash-note">Waiting for the buyer to confirm. Completes automatically ${esc(when(o.protection_ends_at))} if no problem is reported.</p>` : ''}
+      ${nextStep(o, ctx)}
       ${o.status === 'disputed' ? `<div class="dash-callout is-danger"><strong>Buyer reported: ${esc((o.dispute_reason || 'other').replace(/_/g, ' '))}</strong>${o.dispute_message ? `<p>“${esc(o.dispute_message)}”</p>` : ''}<p>${ctx.admin ? 'The buyer and the seller settle this between them: the buyer can withdraw the report, or the seller can accept the return.' : 'Contact the buyer to sort it out. If you take the piece back, accept the return. If the buyer is happy after all, they withdraw the report and the order completes.'}</p></div>` : ''}
       ${['cancelled', 'returned'].includes(o.status) ? `<p class="dash-note">${esc(reasonLabels[o.cancel_reason] || o.status)}${o.status_note ? ` — “${esc(o.status_note)}”` : ''}</p>` : ''}
       ${o.cancel_request_status === 'declined' ? `<p class="dash-note">Cancellation request declined: “${esc(o.cancel_request_answer)}”</p>` : ''}
@@ -208,26 +237,35 @@
 
   // ---------- Products ----------
   const thumb = url => url ? `<img class="dash-thumb" src="${esc(window.FINDS_PREVIEW(url))}" data-full="${esc(url)}" onerror="this.onerror=null;this.src=this.dataset.full" alt="" loading="lazy">` : '<span class="dash-thumb is-empty"></span>';
+  // One status per piece, combining whether it's listed and whether it's sold.
+  const pieceState = p => p.listing_status === 'archived' ? 'archived' : p.listing_status !== 'published' ? 'draft' : p.status === 'sold' ? 'sold' : ['ordered', 'in_transit'].includes(p.status) ? 'reserved' : 'forsale';
+  const stateLabels = {forsale: 'For sale', reserved: 'Reserved', sold: 'Sold', draft: 'Draft', archived: 'Archived'};
+  const stateHints = {forsale: 'Visible and can be ordered', reserved: 'An order is in progress', sold: 'Shows as sold in your shop', draft: 'Not visible to buyers', archived: 'Hidden from buyers'};
+  function statusMoves(p, ctx) {
+    const soldOnFinds = ctx.orders.some(o => o.product_id === p.id && o.status === 'completed');
+    return {forsale: [['mark_sold', 'Sold elsewhere'], ['archive', 'Archived (hide it)']],
+      sold: [...(soldOnFinds ? [] : [['mark_available', 'For sale again']]), ['archive', 'Archived (hide it)']],
+      draft: [['publish', 'Publish (for sale)'], ['archive', 'Archived (hide it)']],
+      archived: [['unarchive', p.published_at ? 'Restore (back in shop)' : 'Restore as draft']],
+      reserved: []}[pieceState(p)];
+  }
   function productRow(p, ctx) {
-    const acts = [];
-    acts.push(`<button type="button" data-edit="${esc(p.id)}">Edit</button>`);
-    if (p.listing_status === 'archived') acts.push(`<button type="button" class="danger" data-product-act="unarchive" data-id="${esc(p.id)}">Restore</button>`);
-    else if (!['ordered', 'in_transit'].includes(p.status)) acts.push(`<button type="button" class="danger" data-product-act="archive" data-id="${esc(p.id)}">Archive</button>`);
-    if (p.status === 'available' && p.listing_status === 'published') acts.push(`<button type="button" class="danger" data-product-act="mark_sold" data-id="${esc(p.id)}">Sold elsewhere</button>`);
-    if (p.status === 'sold' && !ctx.orders.some(o => o.product_id === p.id && o.status === 'completed')) acts.push(`<button type="button" class="danger" data-product-act="mark_available" data-id="${esc(p.id)}">Mark available</button>`);
-    if ((!p.published_at || ctx.admin) && !ctx.orders.some(o => o.product_id === p.id)) acts.push(`<button type="button" class="danger" data-product-act="delete" data-id="${esc(p.id)}">Delete</button>`);
-    return `<tr data-name="${esc(p.name.toLowerCase())}"><td>${thumb(p.photos?.[0] || p.image)}</td><td><strong>${esc(p.name)}</strong>${ctx.admin && ctx.showShopCol ? `<br><small>${esc(ctx.allShops.find(s => s.id === p.shop_id)?.name || '')}</small>` : ''}</td><td data-label="Price">${money(p.price)}</td><td data-label="Size">${esc(p.size || '—')}</td><td><span class="order-badge listing-${esc(p.listing_status)}">${esc(listingLabels[p.listing_status])}</span></td><td data-label="Sale">${esc(saleLabels[p.status] || p.status)}</td><td class="dash-actions">${acts.join('')}</td></tr>`;
+    const state = pieceState(p), moves = statusMoves(p, ctx);
+    const canDelete = (!p.published_at || ctx.admin) && !ctx.orders.some(o => o.product_id === p.id);
+    const control = moves.length
+      ? `<label class="dash-status-menu"><span class="visually-hidden">Change status of ${esc(p.name)}</span><select data-status-change data-id="${esc(p.id)}"><option value="" selected>Change status…</option>${moves.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>`
+      : '<small class="dash-locked">Locked while the order is in progress</small>';
+    return `<tr data-name="${esc(p.name.toLowerCase())}" data-state="${state}"><td>${thumb(p.photos?.[0] || p.image)}</td><td><strong>${esc(p.name)}</strong><br><small class="dash-piece-meta">${money(p.price)} · Size ${esc(p.size || '—')}${ctx.admin && ctx.showShopCol ? ` · ${esc(ctx.allShops.find(s => s.id === p.shop_id)?.name || '')}` : ''}</small></td><td class="dash-state"><span class="piece-state is-${state}">${stateLabels[state]}</span><small class="dash-state-hint">${stateHints[state]}</small></td><td class="dash-actions">${control}<button type="button" data-edit="${esc(p.id)}">Edit</button>${canDelete ? `<button type="button" class="danger" data-product-act="delete" data-id="${esc(p.id)}">Delete</button>` : ''}</td></tr>`;
   }
   function productsPage(ctx) {
     if (editing) return productEditor(ctx);
-    const filters = {all: () => true, draft: p => ['draft', 'pending_review', 'rejected'].includes(p.listing_status), live: p => p.listing_status === 'published', archived: p => p.listing_status === 'archived'};
-    const names = {all: 'All', draft: 'Drafts', live: 'Live', archived: 'Archived'};
+    const filters = {all: () => true, forsale: p => ['forsale', 'reserved'].includes(pieceState(p)), sold: p => pieceState(p) === 'sold', draft: p => pieceState(p) === 'draft', archived: p => pieceState(p) === 'archived'};
+    const names = {all: 'All', forsale: 'For sale', sold: 'Sold', draft: 'Drafts', archived: 'Archived'};
     const list = ctx.products.filter(filters[productFilter] || filters.all);
     if (!ctx.shop) return '<p class="dash-empty">No shop assigned yet.</p>';
-    return `<div class="dash-filters"><div class="dash-chips" role="group" aria-label="Filter products">${Object.keys(names).map(k => `<button type="button" class="dash-chip" data-pfilter="${k}" aria-pressed="${k === productFilter}">${names[k]} <span>${ctx.products.filter(filters[k]).length}</span></button>`).join('')}</div><label>Search<input id="product-search" type="search" value="${esc(productSearch)}" placeholder="Search pieces"></label></div>
-      <div class="dash-row"><button type="button" id="add-product">Add a piece</button></div>
-      <p class="dash-note">Publishing a piece puts it on Finds straight away, and edits to live pieces show immediately. Archive a piece to take it down.</p>
-      ${list.length ? `<div class="stage-table"><table class="products-table"><thead><tr><th></th><th>Piece</th><th>Price</th><th>Size</th><th>Listing</th><th>Sale</th><th></th></tr></thead><tbody>${list.map(p => productRow(p, ctx)).join('')}</tbody></table></div>` : '<p class="dash-empty">No pieces here yet.</p>'}`;
+    return `<div class="dash-toolbar"><button type="button" id="add-product">Add a piece</button><label class="dash-search"><span class="visually-hidden">Search pieces</span><input id="product-search" type="search" value="${esc(productSearch)}" placeholder="Search pieces"></label></div>
+      <div class="dash-chips" role="group" aria-label="Filter products">${Object.keys(names).map(k => `<button type="button" class="dash-chip" data-pfilter="${k}" aria-pressed="${k === productFilter}">${names[k]} <span>${ctx.products.filter(filters[k]).length}</span></button>`).join('')}</div>
+      ${list.length ? `<div class="stage-table"><table class="products-table"><thead><tr><th><span class="visually-hidden">Photo</span></th><th>Piece</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>${list.map(p => productRow(p, ctx)).join('')}</tbody></table></div>` : `<p class="dash-empty">${productFilter === 'all' ? 'No pieces yet. Add your first piece to start selling.' : 'No pieces with this status.'}</p>`}`;
   }
   function productEditor(ctx) {
     const p = editing.product || {};
@@ -248,15 +286,20 @@
     const search = root.querySelector('#product-search'); if (search) search.oninput = () => { productSearch = search.value; const q = productSearch.trim().toLowerCase(); root.querySelectorAll('tr[data-name]').forEach(r => { r.hidden = !!q && !r.dataset.name.includes(q); }); }; if (search?.value) search.oninput();
     const add = root.querySelector('#add-product'); if (add) add.onclick = () => { editing = {product: null, photos: [], uploaded: []}; render(root, 'dashboard', page); };
     root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const p = ctx.products.find(x => x.id === b.dataset.edit); editing = {product: p, photos: [...(p.photos || [])], uploaded: []}; render(root, 'dashboard', page); });
-    root.querySelectorAll('[data-product-act]').forEach(b => b.onclick = async () => {
-      const act = b.dataset.productAct, p = ctx.products.find(x => x.id === b.dataset.id);
-      const question = {delete: [`Delete “${p.name}”?`, 'The piece and its photos are removed permanently.', 'Delete piece', true], archive: [`Archive “${p.name}”?`, 'It’s hidden from your shop. You can restore it later.', 'Archive', false], mark_sold: [`Mark “${p.name}” sold?`, 'Use this when it sold outside Finds. It shows as sold in your shop.', 'Mark sold', false]}[act];
-      if (question && !await ask(...question)) return;
-      b.disabled = true;
-      const {error} = await c.rpc('seller_product_action', {p_id: p.id, p_action: act});
-      if (error) fail(error); else { say(`“${p.name}” updated.`); if (act === 'delete') await removePhotos(p.photos || []); }
+    const questions = p => ({delete: [`Delete “${p.name}”?`, 'The piece and its photos are removed permanently.', 'Delete piece', true], archive: [`Archive “${p.name}”?`, 'It’s hidden from your shop. You can restore it later.', 'Archive', false], mark_sold: [`Mark “${p.name}” sold?`, 'Use this when it sold outside Finds. It shows as sold in your shop.', 'Mark sold', false], publish: [`Publish “${p.name}”?`, 'It goes on sale on Finds straight away.', 'Publish', false]});
+    const done = {delete: 'deleted', archive: 'archived', unarchive: 'restored', mark_sold: 'marked sold', mark_available: 'is for sale again', publish: 'published'};
+    const change = async (p, act, control) => {
+      const question = questions(p)[act];
+      if (question && !await ask(...question)) { if (control.tagName === 'SELECT') control.value = ''; return; }
+      control.disabled = true;
+      const {error} = act === 'publish'
+        ? await c.rpc('seller_save_product', {p: {id: p.id, shop_id: p.shop_id, name: p.name, description: p.description, price: Number(p.price), size: p.size, condition: p.condition, style: p.style, item_type: p.item_type, photos: p.photos || [], submit: true}})
+        : await c.rpc('seller_product_action', {p_id: p.id, p_action: act});
+      if (error) fail(error); else { say(`“${p.name}” ${done[act] || 'updated'}.`); if (act === 'delete') await removePhotos(p.photos || []); }
       render(root, 'dashboard', page);
-    });
+    };
+    root.querySelectorAll('[data-product-act]').forEach(b => b.onclick = () => change(ctx.products.find(x => x.id === b.dataset.id), b.dataset.productAct, b));
+    root.querySelectorAll('[data-status-change]').forEach(sel => sel.onchange = () => { if (sel.value) change(ctx.products.find(x => x.id === sel.dataset.id), sel.value, sel); });
     const form = root.querySelector('#product-form');
     if (!form) return;
     const keep = () => { editing.form = Object.fromEntries(['name','price','size','condition','style','item_type','description'].map(k => [k, form.elements[k].value])); };
@@ -290,7 +333,7 @@
     const shop = ctx.shop;
     if (!shop) return '<p class="dash-empty">No shop assigned yet.</p>';
     const owner = ctx.accounts?.find(a => a.id === shop.owner_id);
-    return `${ctx.admin ? `<form id="shop-admin" class="stage-panel"><h2>Listing</h2><div class="rows"><label>Status<select name="status">${['draft','live','suspended'].map(s => `<option value="${s}" ${s === shop.status ? 'selected' : ''}>${{draft: 'Draft (hidden)', live: 'Live', suspended: 'Suspended (hidden)'}[s]}</option>`).join('')}</select></label><label>Sort order<input name="sort" type="number" step="1" value="${esc(shop.sort_order)}"></label></div><p class="dash-note">Going live for the first time starts the commission clock (${esc(shop.commission_free_days)} days free). ${shop.commission_live_at ? `Commission start: ${esc(when(shop.commission_live_at))}.` : 'Commission start: not set.'}${ctx.settings?.trusted_publishing_enabled ? '' : ' Trusted publishing is switched off in Settings, so every shop is reviewed.'}</p><button>Save listing settings</button></form>` : `<p class="dash-note">Shop status: <strong>${esc({draft: 'Draft — not visible yet. Finds will publish it when you’re ready.', live: 'Live', suspended: 'Suspended — hidden from buyers. Contact Finds.'}[shop.status])}</strong></p>`}
+    return `${ctx.admin ? `<form id="shop-admin" class="stage-panel"><h2>Listing</h2><div class="rows"><label>Status<select name="status">${['draft','live','suspended'].map(s => `<option value="${s}" ${s === shop.status ? 'selected' : ''}>${{draft: 'Draft (hidden)', live: 'Live', suspended: 'Suspended (hidden)'}[s]}</option>`).join('')}</select></label><label>Sort order<input name="sort" type="number" step="1" value="${esc(shop.sort_order)}"></label></div><p class="dash-note">Going live for the first time starts the commission clock (${esc(shop.commission_free_days)} days free). ${shop.commission_live_at ? `Commission start: ${esc(when(shop.commission_live_at))}.` : 'Commission start: not set.'}</p><button>Save listing settings</button></form>` : `<p class="dash-note">Shop status: <strong>${esc({draft: 'Draft — not visible yet. Finds will publish it when you’re ready.', live: 'Live', suspended: 'Suspended — hidden from buyers. Contact Finds.'}[shop.status])}</strong></p>`}
       <form id="shop-form"><h2>Shop details and delivery</h2>${sampleDelivery(shop) ? '<p class="stage-warning">⚠ Sample delivery estimates — replace with real values.</p>' : ''}<div class="rows"><label>Shop name<input name="name" required maxlength="120" value="${esc(shop.name)}"></label><label>Instagram handle<input name="instagram" maxlength="31" pattern="@?[A-Za-z0-9._]{0,30}" value="${esc(shop.instagram === 'seller_username' ? '' : shop.instagram)}"></label></div><label>Description<textarea name="description" maxlength="1000">${esc(shop.description)}</textarea></label><label>How buyers pay you<input name="payment_note" maxlength="300" value="${esc(shop.payment_note)}" placeholder="e.g. Cash on delivery or InstaPay before shipping"></label><p class="dash-note">Shown on your pieces, at checkout and on the order confirmation.</p>${deliveryMarkup(shop.delivery_times || [], shop.other_cities_days)}<button>Save shop and delivery</button></form>
       ${ctx.admin ? `<div class="stage-panel"><h2>Seller login</h2>${shop.owner_id ? `<p>${owner ? `${esc(owner.email)} · last sign-in ${esc(when(owner.last_sign_in_at))}` : 'Attached'}</p>${owner?.role === 'seller' ? '<button type="button" class="danger" id="renew-invite">Generate copyable seller link</button><button type="button" class="danger" id="test-reset">Send password reset email</button>' : '<p class="stage-warning">Owner is not a seller account. Review the assignment before inviting a seller.</p>'}` : '<label>Seller email to attach<input id="attach-email" type="email" required placeholder="seller@example.com"></label><button type="button" class="danger" id="attach-seller">Attach seller and generate invite link</button>'}<div id="invite-result" role="status"></div></div>` : ''}`;
   }
@@ -312,8 +355,8 @@
   // ---------- Admin pages ----------
   function sellersPage(ctx) {
     const count = (id, f) => ctx.allProducts.filter(p => p.shop_id === id && f(p)).length;
-    return `<form id="invite-form"><h2>Invite a seller</h2><p class="dash-note">Creates the seller login and a draft shop. The shop stays hidden until you set it live on its Shop page.</p><div class="rows"><label>Seller email<input name="email" type="email" required></label><label>Shop name<input name="shopName" required maxlength="120"></label></div>${deliveryMarkup()}<label class="dash-check"><input type="checkbox" name="sendEmail" checked> Send invite email</label><button>Create seller and invite</button><p class="dash-note">If the box is unchecked, no email is sent and you get a copyable invite link instead.</p></form>
-      <div class="stage-panel"><h2>Shops</h2><div class="stage-table"><table><thead><tr><th>Shop</th><th>Status</th><th>Seller</th><th>Live pieces</th><th>Commission start</th><th></th></tr></thead><tbody>${ctx.allShops.map(s => { const owner = ctx.accounts.find(a => a.id === s.owner_id); return `<tr><td><strong>${esc(s.name)}</strong></td><td><span class="order-badge shop-${esc(s.status)}">${esc(s.status)}</span></td><td>${owner ? esc(owner.email) : '<span class="dash-reject">No login attached</span>'}</td><td>${count(s.id, p => p.listing_status === 'published')}</td><td>${s.commission_live_at ? esc(when(s.commission_live_at)) : s.status === 'live' ? '<span class="dash-reject">Not set</span>' : '—'}</td><td><button type="button" data-manage="${esc(s.id)}">Manage</button></td></tr>`; }).join('')}</tbody></table></div></div>
+    return `<div class="stage-panel"><h2>Shops <small class="dash-count">${ctx.allShops.length}</small></h2><div class="stage-table"><table><thead><tr><th>Shop</th><th>Status</th><th>Seller</th><th>Live pieces</th><th>Commission start</th><th></th></tr></thead><tbody>${ctx.allShops.map(s => { const owner = ctx.accounts.find(a => a.id === s.owner_id); return `<tr><td><strong>${esc(s.name)}</strong></td><td><span class="order-badge shop-${esc(s.status)}">${esc(s.status)}</span></td><td>${owner ? esc(owner.email) : '<span class="dash-reject">No login attached</span>'}</td><td>${count(s.id, p => p.listing_status === 'published')}</td><td>${s.commission_live_at ? esc(when(s.commission_live_at)) : s.status === 'live' ? '<span class="dash-reject">Not set</span>' : '—'}</td><td><button type="button" data-manage="${esc(s.id)}">Manage</button></td></tr>`; }).join('')}</tbody></table></div></div>
+      <details class="stage-panel dash-invite"${ctx.allShops.length ? '' : ' open'}><summary><h2>Invite a seller</h2><span>New sellers get a login and a draft shop</span></summary><form id="invite-form"><p class="dash-note">Creates the seller login and a draft shop. The shop stays hidden until you set it live on its Shop page.</p><div class="rows"><label>Seller email<input name="email" type="email" required></label><label>Shop name<input name="shopName" required maxlength="120"></label></div>${deliveryMarkup()}<label class="dash-check"><input type="checkbox" name="sendEmail" checked> Send invite email</label><button>Create seller and invite</button><p class="dash-note">If the box is unchecked, no email is sent and you get a copyable invite link instead.</p></form></details>
       <div class="stage-panel"><h2>Accounts</h2><p class="dash-note">${ctx.accounts.filter(a => a.role === 'buyer').length} buyer accounts · ${ctx.accounts.filter(a => a.role === 'seller').length} sellers · ${ctx.accounts.filter(a => a.role === 'admin').length} admins</p><details><summary>Show sellers and admins</summary><ul>${ctx.accounts.filter(a => a.role !== 'buyer').map(a => `<li>${esc(a.email)} — ${esc(a.role)} · last sign-in ${esc(when(a.last_sign_in_at))}</li>`).join('')}</ul></details></div>`;
   }
   function bindSellers(root, ctx, page) {
@@ -417,6 +460,19 @@
     const alertButton = root.querySelector('#test-alert');
     if (alertButton) alertButton.onclick = async () => { alertButton.disabled = true; const out = root.querySelector('#alert-result'); try { const {data, error} = await c.functions.invoke('orders', {body: {action: 'test-alert'}}); if (error) throw error; out.textContent = data.sent ? 'Test alert sent.' : (data.reason || 'Alert failed. Check the server configuration.'); } catch { out.textContent = 'Test alert failed. Check the server configuration.'; } finally { alertButton.disabled = false; } };
   }
+  // ---------- Notifications ----------
+  function notificationsPage(ctx) {
+    const list = ctx.notes || [], unread = list.filter(n => !n.read_at).length;
+    return `<div class="dash-row dash-split"><p class="dash-lead">${unread ? `${unread} unread` : 'You’re all caught up.'}</p>${unread ? '<button type="button" id="read-all">Mark all as read</button>' : ''}</div>
+      ${list.length ? `<ol class="notification-list dash-notes">${list.map(n => `<li class="notification${n.read_at ? '' : ' is-unread'}"><a href="${esc(n.link || '#/dashboard/notifications')}" data-note="${n.id}"><span class="notification-title">${esc(n.title)}</span>${n.body ? `<span class="notification-body">${esc(n.body)}</span>` : ''}<span class="notification-time">${esc(when(n.created_at))}</span></a></li>`).join('')}</ol><p class="dash-note">Showing the latest ${list.length}. Each one opens what it’s about.</p>` : '<p class="dash-empty">No notifications yet. New orders and updates appear here.</p>'}`;
+  }
+  function bindNotifications(root, page) {
+    const sync = () => window.FINDS_NOTIFY?.refresh?.();
+    root.querySelector('#read-all')?.addEventListener('click', async e => { e.target.disabled = true; await c.rpc('mark_notifications_read', {p_ids: null}); sync(); render(root, 'dashboard', page); });
+    root.querySelectorAll('[data-note]').forEach(a => a.addEventListener('click', () => { if (a.closest('.is-unread')) c.rpc('mark_notifications_read', {p_ids: [Number(a.dataset.note)]}).then(sync); }));
+  }
+  const unreadLine = ctx => { const n = (ctx.notes || []).filter(x => !x.read_at); return n.length ? `<a class="dash-unread" href="#/dashboard/notifications"><span class="dash-count">${n.length}</span><span><strong>${esc(n[0].title)}</strong>${n.length > 1 ? ` and ${n.length - 1} more unread` : ''}</span><span aria-hidden="true">→</span></a>` : ''; };
+
   function pipeline(list, title) {
     const keys = ['confirmed', 'preparing', 'shipped', 'delivered', 'disputed', 'completed'];
     const counts = keys.map(k => [k, list.filter(o => o.status === k).length]).filter(([, n]) => n);
@@ -428,18 +484,21 @@
   }
   function overviewPage(ctx) {
     const o = ctx.orders, stat = (n, label, href, hot = false) => `<a class="dash-stat${n === 0 ? ' is-zero' : hot ? ' is-hot' : ''}" href="${href}"><strong>${n}</strong><span>${label}</span></a>`;
+    const owed = n => n < 0 ? `Credit ${money(-n)}` : money(n);
     if (ctx.admin) {
       const liveNoStart = ctx.allShops.filter(s => s.status === 'live' && !s.commission_live_at);
       const escalated = o.filter(x => x.cancel_request_status === 'open' && hoursSince(x.cancel_requested_at) > (ctx.settings?.cancel_request_escalate_hours || 24));
       const attention = o.filter(x => x.status === 'disputed' || escalated.includes(x));
-      return `<div class="dash-stats">${stat(o.filter(x => x.status === 'disputed').length, 'open disputes', '#/dashboard/orders', true)}${stat(o.filter(x => activeStatuses.includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(o.filter(x => x.status === 'completed').length, 'completed orders', '#/dashboard/orders')}${stat(ctx.allShops.filter(s => s.status === 'live').length, 'live shops', '#/dashboard/sellers')}</div>
+      const totalOwed = (ctx.balances || []).reduce((t, b) => t + Math.max(0, Number(b.balance)), 0);
+      return `${unreadLine(ctx)}<div class="dash-stats">${stat(o.filter(x => x.status === 'disputed').length, 'problems reported', '#/dashboard/orders', true)}${stat(o.filter(x => activeStatuses.includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.paymentsToConfirm || 0, 'payments to confirm', '#/dashboard/commissions', true)}<a class="dash-stat${totalOwed ? '' : ' is-zero'}" href="#/dashboard/commissions"><strong class="is-money">${money(totalOwed)}</strong><span>owed to Finds</span></a>${stat(ctx.allShops.filter(s => s.status === 'live').length, 'live shops', '#/dashboard/sellers')}</div>
         ${liveNoStart.length ? `<p class="stage-warning">Live shops without a commission start date: ${liveNoStart.map(s => esc(s.name)).join(', ')}. Set it on the Commissions page.</p>` : ''}
         ${pipeline(o, 'Orders across Finds')}
         <h2>Orders to watch</h2><p class="dash-note">Reported problems and unanswered cancellation requests. The buyer and the seller settle these; you can follow along.</p>${attention.length ? attention.map(x => orderCard(x, ctx)).join('') : '<p class="dash-empty">Nothing to watch right now.</p>'}`;
     }
     const todo = o.filter(x => x.status === 'confirmed' || x.cancel_request_status === 'open' || x.status === 'disputed');
-    return `${ctx.shop?.status === 'draft' ? '<p class="dash-note">Your shop is a draft and not visible to buyers yet. Add pieces now; Finds will set your shop live.</p>' : ''}
-      <div class="dash-stats">${stat(o.filter(x => x.status === 'confirmed').length, 'new orders to send', '#/dashboard/orders', true)}${stat(o.filter(x => ['preparing','shipped','delivered'].includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.products.filter(p => p.listing_status === 'published' && p.status === 'available').length, 'pieces for sale', '#/dashboard/products')}${stat(o.filter(x => x.status === 'completed').length, 'completed sales', '#/dashboard/balance')}</div>
+    const bal = Number((ctx.balances || []).find(b => b.shop_id === ctx.shop?.id)?.balance || 0);
+    return `${ctx.shop?.status === 'draft' ? '<p class="dash-note">Your shop is a draft and not visible to buyers yet. Add pieces now; Finds will set your shop live.</p>' : ''}${unreadLine(ctx)}
+      <div class="dash-stats">${stat(o.filter(x => x.status === 'confirmed').length, 'new orders to send', '#/dashboard/orders', true)}${stat(o.filter(x => ['preparing','shipped','delivered'].includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.products.filter(p => p.listing_status === 'published' && p.status === 'available').length, 'pieces for sale', '#/dashboard/products')}${stat(o.filter(x => x.status === 'completed').length, 'completed sales', '#/dashboard/balance')}<a class="dash-stat${bal > 0 ? '' : ' is-zero'}" href="#/dashboard/balance"><strong class="is-money">${owed(bal)}</strong><span>${bal < 0 ? 'credit with Finds' : 'owed to Finds'}</span></a></div>
       ${pipeline(o, 'Where your orders are')}
       <h2>To do</h2>${todo.length ? todo.map(x => orderCard(x, ctx)).join('') : '<p class="dash-empty">You’re all caught up.</p>'}`;
   }
@@ -471,19 +530,23 @@
       const ordersQ = allRows(c.from('orders').select('*').order('created_at', {ascending: false}));
       const productsQ = allRows(admin ? c.from('products').select('*').order('updated_at', {ascending: false}) : c.from('products').select('*').order('updated_at', {ascending: false}));
       const eventsQ = allRows(c.from('finds_order_events').select('*').order('occurred_at'));
-      const [settingsR, orders, allProducts, events] = await Promise.all([settingsQ, ordersQ, productsQ, eventsQ]);
-      const ctx = {session, admin, shops, allShops, shop, settings: settingsR.data, orders: admin ? orders : orders.filter(o => shops.some(s => s.id === o.shop_id)), allProducts, events};
+      const notesQ = c.from('finds_notifications').select('*').order('id', {ascending: false}).limit(page === 'notifications' ? 100 : 30);
+      const balancesQ = page === '' ? c.rpc('finds_commission_balances') : Promise.resolve({data: []});
+      const sentQ = admin && page === '' ? c.from('finds_commission_payments').select('id', {count: 'exact', head: true}).eq('status', 'Sent') : Promise.resolve({count: 0});
+      const [settingsR, orders, allProducts, events, notesR, balancesR, sentR] = await Promise.all([settingsQ, ordersQ, productsQ, eventsQ, notesQ, balancesQ, sentQ]);
+      const ctx = {session, admin, shops, allShops, shop, settings: settingsR.data, orders: admin ? orders : orders.filter(o => shops.some(s => s.id === o.shop_id)), allProducts, events, notes: notesR.data || [], balances: balancesR.data || [], paymentsToConfirm: sentR.count || 0};
       ctx.products = shop ? allProducts.filter(p => p.shop_id === shop.id) : [];
       if (admin) {
         const [accounts, activity, logs, emails] = await Promise.all([allRows(c.rpc('admin_accounts')), allRows(c.from('finds_activity').select('*').order('occurred_at', {ascending: false})), allRows(c.rpc('admin_status_log')), allRows(c.from('finds_emails').select('*').order('id', {ascending: false}))]);
         Object.assign(ctx, {accounts, activity, logs, emails});
       }
+      const unread = ctx.notes.filter(n => !n.read_at).length;
       ctx.badges = admin
-        ? {orders: orders.filter(o => o.status === 'disputed').length}
-        : {orders: ctx.orders.filter(o => o.status === 'confirmed' || o.cancel_request_status === 'open').length};
+        ? {orders: orders.filter(o => o.status === 'disputed').length, notifications: unread}
+        : {orders: ctx.orders.filter(o => o.status === 'confirmed' || o.cancel_request_status === 'open').length, notifications: unread};
       const nav = document.querySelector('[data-nav="dashboard"]');
       if (nav) { nav.querySelector('.waiting-count')?.remove(); const n = admin ? 0 : ctx.badges.orders; if (n) { const b = document.createElement('span'); b.className = 'waiting-count'; b.textContent = String(n); b.setAttribute('aria-label', `${n} orders need action`); nav.appendChild(b); } }
-      const tabs = [...(admin ? adminTabs : sellerTabs).map(t => t[0]), ...(admin ? ['shop'] : [])];
+      const tabs = [...navTabs(admin).map(t => t[0]), ...(admin ? ['shop'] : [])];
       if (!tabs.includes(page)) page = '';
       let body;
       const target = page === 'orders' && focus ? ctx.orders.find(o => o.order_number === focus) : null;
@@ -496,6 +559,7 @@
       else if (page === 'admins') body = await adminsPage(ctx);
       else if (page === 'settings') body = settingsPage(ctx);
       else if (page === 'system-check') body = await systemPage(ctx);
+      else if (page === 'notifications') body = notificationsPage(ctx);
       else body = overviewPage(ctx);
       root.innerHTML = shell(ctx, page, body);
       bindShell(root, ctx, page);
@@ -509,6 +573,7 @@
       if (page === 'settings') bindSettings(root, page);
       if (page === 'admins') bindAdmins(root, ctx, page);
       if (page === 'system-check') bindSystem(root);
+      if (page === 'notifications') bindNotifications(root, page);
     } catch (err) {
       root.innerHTML = `<section class="stage-dashboard"><h1>Dashboard unavailable</h1><p class="message is-error">${esc(cleanError(err))}</p><button type="button" id="retry">Try again</button><button type="button" class="danger" id="signout">Sign out</button></section>`;
       root.querySelector('#retry').onclick = () => render(root, route, page);

@@ -401,7 +401,7 @@ class App(tk.Tk):
         c.columnconfigure(1, weight=1)
         c.rowconfigure(7, weight=1)
         ttk.Label(c, text='Import a seller’s pieces', style='Head.TLabel').grid(row=0, column=0, columnspan=3, sticky='w')
-        ttk.Label(c, text='Imported pieces go live in the shop straight away. A draft shop stays hidden until you set it live.',
+        ttk.Label(c, text='Everything imported waits in Admin → Review. Nothing is public until you approve it.',
                   style='Hint.TLabel').grid(row=1, column=0, columnspan=3, sticky='w', pady=(2, 14))
         self.file_var, self.shop_var = tk.StringVar(), tk.StringVar()
         ttk.Label(c, text='JSON file', style='Card.TLabel').grid(row=2, column=0, sticky='w', pady=5, padx=(0, 14))
@@ -472,7 +472,7 @@ class App(tk.Tk):
             return
         dry = self.dry_var.get()
         shop_id = self.shop_from_label(label)
-        if not dry and not messagebox.askyesno('Import pieces?', f'Upload the photos and add the pieces to {label.split("  (")[0]}? They go live straight away.'):
+        if not dry and not messagebox.askyesno('Import pieces?', f'Upload the photos and add the pieces to {label.split("  (")[0]}? They’ll wait in Admin → Review.'):
             return
         argv = [path, '--shop', shop_id, '--report-dir', str(reports_dir())] + (['--dry-run'] if dry else []) + (['--include-sold'] if self.sold_var.get() else [])
         self.log.configure(state='normal')

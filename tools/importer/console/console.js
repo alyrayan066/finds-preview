@@ -603,7 +603,7 @@
   }
   function importPage(log = '') {
     const shops = state.model?.shops || [];
-    shell('import', top('Import pieces', 'Imported pieces go live in the shop straight away. A shop that is still a draft stays hidden until you set it live.') + `
+    shell('import', top('Import pieces', 'Everything imported waits in Admin, Review on the website. Nothing is public until you approve it.') + `
       <div class="panel"><form class="form" id="imp" style="max-width:720px">
         <label class="field">JSON file<span class="copy-row"><input name="file" required placeholder="Choose the shop’s JSON file" value="${esc(state.importFile)}"><button type="button" class="btn small" id="pick">Choose…</button></span></label>
         <label class="field">Shop<select name="shop" required><option value="">Choose a shop</option>${shops.map(s => `<option value="${esc(s.id)}"${state.importShop === s.id ? ' selected' : ''}>${esc(s.name)} (${esc(s.id)}, ${esc(s.status)})</option>`).join('')}</select></label>
@@ -625,7 +625,7 @@
     f.onsubmit = async e => {
       e.preventDefault();
       const dry = f.dry.checked;
-      if (!dry && !await confirmBox({title: 'Import pieces?', body: `Upload the photos and add the pieces to ${esc(f.shop.selectedOptions[0].textContent)}? They go live straight away.`, ok: 'Import'})) return;
+      if (!dry && !await confirmBox({title: 'Import pieces?', body: `Upload the photos and add the pieces to ${esc(f.shop.selectedOptions[0].textContent)}? They’ll wait in Admin, Review.`, ok: 'Import'})) return;
       const b = main.querySelector('#go'); b.disabled = true; b.textContent = dry ? 'Checking…' : 'Importing…';
       const {data: {session}} = await sb.auth.getSession();
       const r = await api('/api/import', {accessToken: session?.access_token, file: f.file.value.trim(), shop: f.shop.value, dryRun: dry, includeSold: f.sold.checked});

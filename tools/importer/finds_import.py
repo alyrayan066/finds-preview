@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Import a seller's existing pieces into Finds from a structured JSON file.
 
-Imported pieces are uploaded to the shop's photo folder and published straight
-away (still hidden while the shop itself is a draft). Running the same file again
+Imported pieces are uploaded to the shop's photo folder and land in the admin
+review queue; nothing is published automatically. Running the same file again
 skips pieces that were already imported. See tools/importer/README.md.
 """
 from __future__ import annotations
@@ -506,7 +506,7 @@ def write_report(items: list[Item], shop: str, source: Path, out_dir: Path, dry_
 
 def main(argv=None, finds: 'Finds | None' = None) -> int:
     cfg = public_config()
-    ap = argparse.ArgumentParser(description='Import a seller’s pieces into their Finds shop.')
+    ap = argparse.ArgumentParser(description='Import a seller’s pieces into the Finds review queue.')
     ap.add_argument('file', type=Path, help='JSON file (see tools/importer/README.md)')
     ap.add_argument('--shop', help='shop id; overrides "shop" in the file')
     ap.add_argument('--dry-run', action='store_true', help='check everything, upload and save nothing')
@@ -610,7 +610,7 @@ def main(argv=None, finds: 'Finds | None' = None) -> int:
             print(f'  entry {it.index + 1} ({it.ref or "no reference"}): {it.status}, {it.reason}')
     print(f'Report: {md}\n        {js}')
     if created:
-        print('Imported pieces are live in the shop now. The seller can edit or archive them from their dashboard.')
+        print('Imported pieces are waiting in Admin → Review. Nothing is public until you approve it.')
     return 1 if any(it.status == 'failed' for it in items) else 0
 
 
