@@ -295,7 +295,7 @@
     return `<section class="storefront">
       <div class="store-cover-wrap">${image(shop.cover, '', 'store-cover', true)}</div>
       <div class="store-heading">${image(shop.logo, '', 'store-logo') || '<span></span>'}<div class="store-identity"><p class="eyebrow">Independent seller</p><h1>${escapeHTML(shop.name)}</h1>${shop.description ? `<p class="store-description">${escapeHTML(shop.description)}</p>` : ''}
-        <ul class="store-stats"><li><b>${available}</b> available</li><li><b>${products.length - available}</b> sold</li>${handle ? `<li><a href="https://www.instagram.com/${encodeURIComponent(handle)}" target="_blank" rel="noopener noreferrer">@${escapeHTML(handle)} on Instagram <span aria-hidden="true">${arrowIcon()}</span></a></li>` : ''}</ul></div></div>
+        <ul class="store-stats"><li><b>${available}</b> available</li><li><b>${products.length - available}</b> sold</li></ul></div></div>
       <div class="store-body">
         <div>
           <div class="store-products-head"><h2>The collection <span>(${products.length})</span></h2>${types.length > 1 ? `<div class="store-filter" role="group" aria-label="Filter this shop’s pieces"><button type="button" class="chip" data-type="" aria-pressed="true">All</button>${types.map(t => `<button type="button" class="chip" data-type="${escapeHTML(t)}" aria-pressed="false">${escapeHTML(t)} <span>${products.filter(p => p.itemType === t).length}</span></button>`).join('')}</div>` : ''}</div>

@@ -101,7 +101,7 @@ def seed(api: Api, log=print) -> None:
         meta = {'finds_signup': 'buyer', 'full_name': name} if role == 'buyer' else {'full_name': name}
         user = api.admin('POST', '/auth/v1/admin/users', {'email': email, 'password': PASSWORD, 'email_confirm': True, 'user_metadata': meta})
         ids[email] = user['id']
-        api.admin('POST', '/rest/v1/profiles?on_conflict=id', {'id': user['id'], 'role': role, 'full_name': name},
+        api.admin('POST', '/rest/v1/profiles?on_conflict=id', {'id': user['id'], 'role': role, 'full_name': name, **({'is_owner': True} if role == 'admin' else {})},
                   headers={'Prefer': 'resolution=merge-duplicates'})
     log(f'  {len(ACCOUNTS)} test accounts')
     admin = api.sign_in('admin@finds.test')
