@@ -296,15 +296,16 @@
     const types = [...new Set(products.map(p => p.itemType).filter(Boolean))];
     return `<section class="storefront">
       <div class="store-cover-wrap">${image(shop.cover, '', 'store-cover', true)}</div>
-      <div class="store-heading">${image(shop.logo, '', 'store-logo') || '<span></span>'}<div class="store-identity"><p class="eyebrow">Independent seller</p><h1>${escapeHTML(shop.name)}</h1>${shop.description ? `<p class="store-description">${escapeHTML(shop.description)}</p>` : ''}
-        <ul class="store-stats"><li><b>${available}</b> available</li><li><b>${products.length - available}</b> sold</li>${window.FINDS_SAVED ? `<li class="store-share">${window.FINDS_SAVED.followButton(shop.id, shop.name)}</li>` : ''}<li class="store-share"><button type="button" class="share-button" data-share>${shareIcon}Share shop</button></li></ul></div></div>
+      <div class="store-heading">${image(shop.logo, '', 'store-logo') || '<span></span>'}<div class="store-identity"><p class="eyebrow">Independent seller</p><h1>${escapeHTML(shop.name)}</h1>${window.FINDS_REVIEWS ? window.FINDS_REVIEWS.verifiedBadge(shop.id) : ''}${shop.description ? `<p class="store-description">${escapeHTML(shop.description)}</p>` : ''}
+        <ul class="store-stats"><li><b>${available}</b> available</li><li><b>${products.length - available}</b> sold</li>${window.FINDS_REVIEWS ? window.FINDS_REVIEWS.trustList(shop.id) : ''}${window.FINDS_SAVED ? `<li class="store-share">${window.FINDS_SAVED.followButton(shop.id, shop.name)}</li>` : ''}<li class="store-share"><button type="button" class="share-button" data-share>${shareIcon}Share shop</button></li></ul></div></div>
       <div class="store-body">
         <div>
           <div class="store-products-head"><h2>The collection <span>(${products.length})</span></h2>${types.length > 1 ? `<div class="store-filter" role="group" aria-label="Filter this shop’s pieces"><button type="button" class="chip" data-type="" aria-pressed="true">All</button>${types.map(t => `<button type="button" class="chip" data-type="${escapeHTML(t)}" aria-pressed="false">${escapeHTML(t)} <span>${products.filter(p => p.itemType === t).length}</span></button>`).join('')}</div>` : ''}</div>
           ${products.length ? `<div class="product-grid" id="store-grid" style="--cols:3">${products.map(productCard).join('')}</div>` : `<div class="empty-state" role="status"><h2>Nothing listed yet</h2><p>${escapeHTML(shop.name)} hasn’t added any pieces. Browse other shops in the meantime.</p><a class="text-link" href="#/items">See all pieces</a></div>`}
         </div>
-        <aside class="store-side">${deliveryList(shop)}${shop.paymentNote ? `<div class="delivery-block payment-block"><h2>Paying the seller</h2><p>${escapeHTML(shop.paymentNote)}</p></div>` : ''}</aside>
+        <aside class="store-side">${window.FINDS_REVIEWS ? window.FINDS_REVIEWS.verifiedNote(shop.id) : ''}${deliveryList(shop)}${shop.paymentNote ? `<div class="delivery-block payment-block"><h2>Paying the seller</h2><p>${escapeHTML(shop.paymentNote)}</p></div>` : ''}</aside>
       </div>
+      ${window.FINDS_REVIEWS ? window.FINDS_REVIEWS.reviewsSection() : ''}
       ${handle ? `<footer class="store-footer"><p>For contact and issues: <a href="https://www.instagram.com/${encodeURIComponent(handle)}" target="_blank" rel="noopener noreferrer">@${escapeHTML(handle)}</a></p></footer>` : ''}
     </section>`;
   }
@@ -348,7 +349,7 @@
             ${sold ? '<span class="sold-stamp detail-sold">Sold</span>' : ''}
           </div>${thumbs}
         </div>
-        <div class="detail-copy">${shop ? `<a class="detail-shop" href="#/shop/${encodeURIComponent(shop.id)}">${image(shop.logo, '', '')}${escapeHTML(shop.name)}</a>` : ''}<h1>${escapeHTML(product.name)}</h1>
+        <div class="detail-copy">${shop ? `<a class="detail-shop" href="#/shop/${encodeURIComponent(shop.id)}">${image(shop.logo, '', '')}${escapeHTML(shop.name)}${window.FINDS_REVIEWS ? window.FINDS_REVIEWS.verifiedBadge(shop.id, true) : ''}</a>` : ''}<h1>${escapeHTML(product.name)}</h1>
           <div class="detail-price-row"><p class="detail-price">${money(product.price)}</p><div class="status-pill${sold ? ' status-sold' : ''}"><span></span>${sold ? 'Sold' : 'Available, one of a kind'}</div></div>
           ${product.description ? `<p class="detail-description">${escapeHTML(product.description)}</p>` : ''}
           <dl class="product-facts">${product.size ? `<div><dt>Size</dt><dd>${escapeHTML(product.size)}</dd></div>` : ''}${product.condition ? `<div><dt>Condition</dt><dd>${escapeHTML(product.condition)}</dd></div>` : ''}${product.style ? `<div><dt>Style</dt><dd><a href="${stylePath(product.style)}">${escapeHTML(product.style)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${product.itemType ? `<div><dt>Piece</dt><dd><a href="${itemPath(product.itemType)}">${escapeHTML(product.itemType)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${code ? `<div><dt>Product code</dt><dd class="tabular">${escapeHTML(code)}</dd></div>` : ''}</dl>
@@ -649,7 +650,7 @@
     if (route === 'home') bindSellerCounter();
     if (['items', 'search', 'style', 'item'].includes(route)) bindExplore(route === 'style' ? data.styles.find(s => slug(s) === id) || '' : '', route === 'item' ? data.productTypes.find(t => slug(t) === id) || '' : '');
     if (route === 'browse') bindExplore(data.styles.find(s => slug(s) === id) || '', data.productTypes.find(t => slug(t) === (parts[2] || '')) || '');
-    if (route === 'shop') bindStoreFilter(id);
+    if (route === 'shop') { bindStoreFilter(id); window.FINDS_REVIEWS?.bindShopReviews(root, id); }
     setActiveNav(route);
     if (window.FINDS_SAVED) window.FINDS_SAVED.ready().then(() => window.FINDS_SAVED.paint(root));
     const titled = route === 'product' ? data.products.find(item => item.id === id)?.name

@@ -1010,3 +1010,48 @@ a.saved-name:hover{color:var(--blue-ink)}
 .follow-all{margin:0 0 18px;font-weight:600;color:var(--ink)}
 .follow-notify input,.follow-all input{width:18px;height:18px;accent-color:var(--blue-ink)}
 @media (max-width:560px){.saved-item{grid-template-columns:64px 1fr;gap:12px}.saved-pic{width:64px}.saved-item>.text-button{grid-column:2;justify-self:start}}
+
+/* ---------- Reviews, verified mark and shop stats ---------- */
+.stars{display:inline-flex;gap:1px;color:var(--line-2);font-size:1rem;line-height:1;letter-spacing:0}
+.stars .is-on{color:#B7791F}
+.verified-badge{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:4px 12px 4px 6px;border-radius:var(--r-pill);background:var(--wash);color:var(--blue-deep);font-size:var(--fs-s);font-weight:650;cursor:help}
+.verified-badge svg,.verified-note svg{width:20px;height:20px;flex:none;fill:var(--blue-ink);stroke:none}
+.verified-badge svg .tick,.verified-note svg .tick{fill:none;stroke:var(--paper);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.verified-badge.is-small{margin:0 0 0 8px;padding:0;background:none;font-size:0}
+.verified-badge.is-small svg{width:17px;height:17px}
+.verified-badge.is-small span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.verified-note{display:flex;gap:10px;align-items:flex-start;margin:0 0 18px;padding:14px 16px;border-radius:var(--r-card);background:var(--wash);color:var(--ink);font-size:var(--fs-s)}
+.store-stats .trust-rating{display:inline-flex;align-items:center;gap:6px}
+.store-stats .trust-rating span{color:var(--ink-2);font-weight:500}
+.shop-reviews{max-width:820px}
+.shop-reviews>h2{margin-bottom:6px}
+.reviews-list{display:grid;gap:14px;margin-top:18px}
+.review{display:grid;gap:6px;padding:16px 18px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--paper)}
+.review header,.dash-review header{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.review-who{font-weight:650}
+.review-when,.review-piece{color:var(--ink-3);font-size:var(--fs-s)}
+.review-piece{margin:0}
+.review-body{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.review-reply{margin-top:6px;padding:10px 14px;border-left:3px solid var(--blue);border-radius:4px;background:var(--mist);font-size:var(--fs-s)}
+.review-reply p{margin:0;white-space:pre-line}
+.review-reply-head{font-weight:650;color:var(--blue-ink)}
+.review-orders{display:grid;gap:14px;max-width:760px}
+.review-order{display:grid;gap:10px;padding:16px 18px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--paper)}
+.review-order-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.review-order-piece{margin:0;font-weight:650}
+.review-order-shop{margin:0;color:var(--ink-3);font-size:var(--fs-s)}
+.review-form{gap:10px}
+.star-input{display:flex;gap:2px;margin:0;padding:0;border:0}
+.star-input legend{margin-bottom:4px;font-size:var(--fs-s);font-weight:600;color:var(--ink-2)}
+.star-input label{position:relative;cursor:pointer}
+.star-input input{position:absolute;opacity:0;width:1px;height:1px}
+.star-input label>span[aria-hidden]{display:block;padding:2px 3px;font-size:2rem;line-height:1;color:var(--line-2);transition:color var(--t1)}
+.star-input:has(input:checked) label>span[aria-hidden]{color:#B7791F}
+.star-input label:has(input:checked)~label>span[aria-hidden]{color:var(--line-2)}
+.star-input input:focus-visible+span{outline:2px solid var(--blue-ink);outline-offset:2px;border-radius:4px}
+.dash-review{display:grid;gap:8px;padding:14px 16px;margin-bottom:12px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.dash-review.is-hidden{opacity:.75;border-style:dashed}
+.dash-review p{margin:0}
+.dash-review header span{color:var(--ink-3);font-size:var(--fs-s)}
+.review-reply-form,.review-mod-form{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.review-reply-form label,.review-mod-form label{display:grid;gap:4px;flex:1 1 260px;font-size:var(--fs-s)}
