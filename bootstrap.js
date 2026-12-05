@@ -8,6 +8,11 @@
   window.FINDS_AUTH_ERROR = authHash.get('error_description') || (authHash.get('error') ? 'That link is no longer valid.' : '');
   window.FINDS_BUYER_RETURN = buyerReturn === 'reset' ? 'reset' : buyerReturn === 'confirm' || ['signup','email_change'].includes(authType) ? 'confirm' : '';
   window.FINDS_INVITE_RETURN = !window.FINDS_BUYER_RETURN && (['invite','recovery'].includes(authType) || !!window.FINDS_AUTH_ERROR);
+  // Invite and password links made by Finds carry the token here. It is redeemed only when the
+  // person saves a password, so link previews in chat apps can't use it up.
+  const query = new URLSearchParams(location.search), linkToken = query.get('finds_link') || '', linkType = query.get('finds_type');
+  window.FINDS_LINK = /^[a-f0-9]{20,200}$/i.test(linkToken) && ['invite','recovery'].includes(linkType) ? {token: linkToken, type: linkType} : null;
+  if (window.FINDS_LINK) { window.FINDS_BUYER_RETURN = ''; window.FINDS_INVITE_RETURN = true; window.FINDS_AUTH_ERROR = ''; }
   // Photos uploaded as name_m.webp have a small preview at name_t.webp for grids and lists.
   window.FINDS_PREVIEW = src => /\/product-photos\/[^?#]+_m\.webp$/.test(String(src || '')) ? String(src).replace(/_m\.webp$/, '_t.webp') : src;
   window.FINDS_DATA = {brand:'finds',logoImage:'images/finds-logo-blue.svg',tagline:'Your style. All in one place.',policyEmail:config.contactDetails,styles:[],productTypes:[],shops:[],products:[]};

@@ -643,7 +643,7 @@
     shell('admins', top('Admin accounts', state.me.is_owner ? 'You’re the owner: you can invite and remove admins.' : 'Only the Finds owner can invite or remove admins.') + `
       ${error ? `<p class="msg error">${esc(errText(error))}</p>` : ''}
       <div class="grid split"><div class="panel"><div class="panel-head"><h2>Admins</h2><p>The same login works in this app and on the website’s admin dashboard</p></div>
-        <div class="table-wrap"><table><thead><tr><th>Admin</th><th>Role</th><th>Added</th><th>Last sign-in</th><th></th></tr></thead><tbody>${list.map(a => `<tr><td><b>${esc(a.full_name || a.email)}</b><div class="sub">${esc(a.email)}</div></td><td>${a.is_owner ? 'Owner' : 'Admin'}</td><td>${esc(new Date(a.created_at).toLocaleDateString())}</td><td>${a.last_sign_in_at ? esc(new Date(a.last_sign_in_at).toLocaleString()) : '<span class="badge owes">Invited, not signed in yet</span>'}</td><td class="num">${state.me.is_owner && !a.is_owner ? `<button class="btn small danger" data-revoke="${esc(a.id)}" data-email="${esc(a.email)}">Remove access</button>` : ''}</td></tr>`).join('')}</tbody></table></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Admin</th><th>Role</th><th>Added</th><th>Last sign-in</th><th></th></tr></thead><tbody>${list.map(a => `<tr><td><b>${esc(a.full_name || a.email)}</b><div class="sub">${esc(a.email)}</div></td><td>${a.is_owner ? 'Owner' : 'Admin'}</td><td>${esc(new Date(a.created_at).toLocaleDateString())}</td><td>${a.last_sign_in_at ? esc(new Date(a.last_sign_in_at).toLocaleString()) : '<span class="badge owes">Invited, not signed in yet</span>'}</td><td class="num">${state.me.is_owner && !a.is_owner ? `<button class="btn small" data-admin-link="${esc(a.id)}" data-email="${esc(a.email)}">New password link</button> <button class="btn small danger" data-revoke="${esc(a.id)}" data-email="${esc(a.email)}">Remove access</button>` : ''}</td></tr>`).join('')}</tbody></table></div></div>
         <div class="panel">${state.me.is_owner ? `<h2>Invite an admin</h2><p style="color:var(--ink-2);margin:6px 0 14px">They get a link to choose their password. Admins can see all orders, buyers’ details and money, so only invite people you trust. The email must not already have a Finds account.</p>
           <form class="form" id="inv-admin"><label class="field">Email<input name="email" type="email" required></label><label class="field">Name <small>optional</small><input name="name" maxlength="120"></label><button class="btn primary" style="justify-self:start">Create admin invite</button><div id="ia-msg">${result}</div></form>` : '<h2>Inviting admins</h2><p style="color:var(--ink-2);margin-top:6px">Ask the Finds owner. Admin accounts can’t be created by signing up, on the website or here.</p>'}</div></div>`);
     const main = document.getElementById('main');
@@ -653,6 +653,13 @@
       const {error: e2} = await sb.rpc('owner_revoke_admin', {p_user: b.dataset.revoke});
       if (e2) return toast(errText(e2), true);
       toast('Admin access removed'); admins();
+    });
+    main.querySelectorAll('[data-admin-link]').forEach(b => b.onclick = async () => {
+      if (!await confirmBox({title: 'Make a new password link?', body: `Use this when ${esc(b.dataset.email)} lost their link or it says it has expired. The new link lets them choose a password.`, ok: 'Make link'})) return;
+      b.disabled = true;
+      const {data: d2, error: e2} = await sb.functions.invoke('invite-seller', {body: {action: 'admin-link', userId: b.dataset.adminLink}});
+      if (e2 || d2?.error) { b.disabled = false; return toast(await fnError(e2, d2), true); }
+      admins(`<div class="msg ok">New password link for ${esc(b.dataset.email)}. Send it to them. It opens the Finds website, where they choose a password; then they can sign in here and on the website.${copyRow(d2.inviteLink)}</div>`);
     });
     const f = main.querySelector('#inv-admin');
     if (f) f.onsubmit = async e => {

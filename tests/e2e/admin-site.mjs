@@ -16,7 +16,7 @@ async function accountSignIn(p, email) {
   await p.locator('form button[type=submit], form button:not([type=button])').first().click();
   await p.waitForTimeout(3000);
 }
-const confirmUI = async p => { const d = p.locator('.finds-dialog button, dialog button').filter({hasText: /Record payment|Save adjustment|Create invite|Remove access/}); await d.last().click(); };
+const confirmUI = async p => { const d = p.locator('.finds-dialog button, dialog button').filter({hasText: /Record payment|Save adjustment|Create invite|Make link|Remove access/}); await d.last().click(); };
 
 const p = await page();
 await accountSignIn(p, 'admin@finds.test');
@@ -77,7 +77,7 @@ const email = 'site.admin@finds.test';
 await p.fill('#invite-admin input[name=email]', email); await p.click('#invite-admin button');
 await confirmUI(p); await p.waitForSelector('#admin-invite-link', {timeout: 20000});
 const link = await p.inputValue('#admin-invite-link');
-ok(/type=invite/.test(link), 'owner gets an invite link on the website');
+ok(/finds_link=[a-f0-9]+&finds_type=invite$/.test(link), 'owner gets an invite link on the website');
 const p2 = await page();
 await p2.goto(link); await p2.waitForSelector('#password-form', {timeout: 15000});
 await p2.fill('#password-form input[name=password]', 'SiteAdmin-2026'); await p2.click('#password-form button'); await p2.waitForTimeout(3500);
@@ -87,7 +87,9 @@ ok(await p2.locator('#invite-admin').count() === 0 && await p2.locator('[data-re
 const {error: dupe} = await p2.evaluate(async () => { const r = await window.findsClient.functions.invoke('invite-seller', {body: {action: 'invite-admin', email: 'x2.admin@finds.test'}}); return {error: r.error ? 'refused' : r.data?.error || null}; });
 ok(!!dupe, 'a non-owner admin calling invite-admin directly is refused');
 await p.reload(); await p.waitForTimeout(3000);
-await p.locator(`[data-email="${email}"]`).click(); await confirmUI(p); await p.waitForTimeout(3000);
+await p.locator(`[data-admin-link][data-email="${email}"]`).click(); await confirmUI(p); await p.waitForSelector('#admin-new-link', {timeout: 20000});
+ok(/finds_type=recovery$/.test(await p.inputValue('#admin-new-link')), 'owner makes a new password link for another admin on the website');
+await p.locator(`[data-revoke][data-email="${email}"]`).click(); await confirmUI(p); await p.waitForTimeout(3000);
 await p2.goto(SITE + '#/dashboard/commissions'); await p2.reload(); await p2.waitForTimeout(3500);
 ok(await p2.locator('a[href="#/dashboard/commissions"]').count() === 0, 'revoked admin loses the admin dashboard immediately');
 const {data: users} = await db.auth.admin.listUsers();

@@ -97,7 +97,7 @@ await p.goto(C + '#/admins'); await p.waitForTimeout(1200);
 await p.fill('#inv-admin input[name=email]', email); await p.fill('#inv-admin input[name=name]', 'Second Admin');
 await p.click('#inv-admin .btn'); await p.locator('dialog').last().locator('.btn.primary').click(); await p.waitForSelector('.copy-row input', {timeout: 20000});
 const link = await p.locator('.copy-row input').inputValue().catch(() => '');
-ok(/verify\?token=|token_hash=|type=invite/.test(link), 'owner gets an admin invite link');
+ok(/finds_link=[a-f0-9]+&finds_type=invite$/.test(link), 'owner gets an admin invite link');
 const site = await b.newContext({viewport: {width: 1280, height: 900}});
 const sp = await site.newPage();
 await sp.goto(link); await sp.waitForSelector('#password-form', {timeout: 15000});
@@ -112,6 +112,8 @@ ok(await p2.locator('.owed-tag').count() === 1, 'invited admin signs in to the c
 await p2.goto(C + '#/admins'); await p2.waitForTimeout(1200);
 ok(await p2.locator('#inv-admin').count() === 0 && await p2.locator('[data-revoke]').count() === 0, 'non-owner admin cannot invite or revoke');
 await p.reload(); await p.waitForTimeout(1500);
+await p.click(`[data-admin-link="${u.id}"]`); await p.locator('dialog').last().locator('.btn.primary').click(); await p.waitForSelector('.copy-row input', {timeout: 20000});
+ok(/finds_type=recovery$/.test(await p.locator('.copy-row input').inputValue()), 'owner makes a new password link for another admin in the app');
 await p.click(`[data-revoke="${u.id}"]`); await p.click('dialog .btn.danger'); await p.waitForTimeout(1500);
 const {data: prof} = await admin.from('profiles').select('role').eq('id', u.id).single();
 ok(prof.role === 'buyer', 'revoked admin is now a buyer');
