@@ -74,7 +74,7 @@
   function passwordPage(root, session) {
     const link = window.FINDS_LINK;
     const canSet = !!link || !!session;
-    root.innerHTML = `<section class="stage-dashboard is-solo"><p class="dash-kicker">Your Finds account</p><h1>Set your password</h1>${msg(true)}${canSet ? `${link ? '<p>Choose a password for your Finds account. You’ll use it to sign in on this website and in the Finds Importer app.</p>' : ''}<form id="password-form"><label>New password<input name="password" type="password" minlength="8" required autocomplete="new-password"></label><button>Save password</button></form>` : '<p>This link has expired or is invalid. Ask for a new one.</p>'}</section>`;
+    root.innerHTML = `<section class="stage-dashboard is-solo"><p class="dash-kicker">Your Finds account</p><h1>Set your password</h1>${msg(true)}${canSet ? `${link ? '<p>Choose a password for your Finds account. You’ll use it to sign in on this website and in the Finds Importer app.</p>' : ''}<form id="password-form"><label>New password<input name="password" type="password" minlength="8" required autocomplete="new-password"></label><button>Save password</button></form>` : (notice ? '' : '<p>This link has expired or is invalid. Ask for a new one.</p>')}</section>`;
     notice = '';
     const form = root.querySelector('#password-form');
     if (form) form.onsubmit = async e => {
