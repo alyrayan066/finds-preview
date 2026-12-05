@@ -6,7 +6,7 @@
   const UI = window.FINDS_UI;
   const esc = UI.esc;
   const cleanError = err => String(err?.message || err || 'Something went wrong. Please try again.').replace(/^FINDS:/, '');
-  const day = d => new Date(d).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'});
+  const day = d => new Date(d).toLocaleDateString((window.FINDS_I18N?.locale || 'en-GB'), {day: 'numeric', month: 'short', year: 'numeric'});
   const stars = n => `<span class="stars" role="img" aria-label="${n} out of 5 stars">${[1, 2, 3, 4, 5].map(i => `<span class="${i <= Math.round(n) ? 'is-on' : ''}" aria-hidden="true">★</span>`).join('')}</span>`;
   const tick = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.6 5l3.5-.4.9 3.4 3 1.9-1.4 3.2 1.4 3.2-3 1.9-.9 3.4-3.5-.4L12 24l-2.6-2.5-3.5.4-.9-3.4-3-1.9 1.4-3.2L2 10.2l3-1.9.9-3.4 3.5.4z"/><path class="tick" d="m8 12.5 2.8 2.8L16.5 9.5"/></svg>';
   const statsFor = id => window.FINDS_DATA.stats?.[id] || null;
@@ -84,9 +84,9 @@
     const shopName = id => ctx.allShops.find(s => s.id === id)?.name || id;
     const visible = data.filter(r => r.status === 'visible');
     const avg = visible.length ? (visible.reduce((t, r) => t + r.rating, 0) / visible.length).toFixed(1) : '—';
-    const row = r => `<article class="dash-review${r.status === 'hidden' ? ' is-hidden' : ''}" data-review="${r.id}"><header>${stars(r.rating)}<b>${esc(r.display_name)}</b><span>${esc(day(r.created_at))}</span>${ctx.admin ? `<span>· ${esc(shopName(r.shop_id))}</span>` : ''}${r.status === 'hidden' ? '<span class="piece-state is-archived">Hidden</span>' : ''}</header>
+    const row = r => `<article class="dash-review${r.status === 'hidden' ? ' is-hidden' : ''}" data-review="${r.id}"><header>${stars(r.rating)}<b dir="auto">${esc(r.display_name)}</b><span>${esc(day(r.created_at))}</span>${ctx.admin ? `<span>· <span dir="auto">${esc(shopName(r.shop_id))}</span></span>` : ''}${r.status === 'hidden' ? '<span class="piece-state is-archived">Hidden</span>' : ''}</header>
       ${r.body ? `<p dir="auto">${esc(r.body)}</p>` : '<p class="dash-note">Rating only, no text.</p>'}
-      ${r.status === 'hidden' && r.hidden_reason ? `<p class="dash-note">Hidden: ${esc(r.hidden_reason)}</p>` : ''}
+      ${r.status === 'hidden' && r.hidden_reason ? `<p class="dash-note">Hidden: <span dir="auto">${esc(r.hidden_reason)}</span></p>` : ''}
       ${r.reply ? `<div class="review-reply"><p class="review-reply-head">${ctx.admin ? 'Seller’s reply' : 'Your reply'}</p><p dir="auto">${esc(r.reply)}</p></div>`
         : !ctx.admin ? `<form class="review-reply-form" data-reply="${r.id}"><label>Reply once, publicly<textarea name="reply" maxlength="600" rows="2" dir="auto" required></textarea></label><button type="submit">Post reply</button></form>` : ''}
       ${ctx.admin ? `<form class="review-mod-form" data-mod="${r.id}" data-hide="${r.status === 'visible'}"><label>Reason<input name="reason" maxlength="300" required minlength="5" placeholder="${r.status === 'visible' ? 'Why it breaks the rules' : 'Why it can be shown again'}"></label><button type="submit" class="${r.status === 'visible' ? 'danger' : ''}">${r.status === 'visible' ? 'Hide review' : 'Restore review'}</button></form>` : ''}</article>`;

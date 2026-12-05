@@ -9,7 +9,7 @@
   const siteUrl = () => window.FINDS_SITE.href;
   const orderDetails = (o, shopName) => `${o.order_number}\nShop: ${shopName}\nPiece: ${o.product_name}\nPrice: EGP ${o.price}\nBuyer: ${o.buyer_name}\nPhone: ${o.phone}${o.buyer_email ? '\nEmail: ' + o.buyer_email : ''}\nCity: ${o.city}\nAddress: ${o.address}${o.map_link ? '\nMap: ' + o.map_link : ''}`;
   const money = n => `EGP ${Number(n || 0).toLocaleString('en-US', {maximumFractionDigits: 2})}`;
-  const when = d => d ? new Date(d).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}) : '—';
+  const when = d => d ? new Date(d).toLocaleString((window.FINDS_I18N?.locale || 'en-GB'), {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}) : '—';
   const hoursSince = d => (Date.now() - Date.parse(d)) / 3600000;
   const cleanError = e => String(e?.message || e || 'Something went wrong').replace(/^FINDS:/, '');
   async function allRows(query) { const out = []; for (let n = 0; ; n += 1000) { const {data, error} = await query.range(n, n + 999); if (error) throw error; out.push(...data); if (data.length < 1000) return out; } }
@@ -184,13 +184,13 @@
     const reached = stepIndex(o.status);
     const progress = reached < 0 ? '' : `<ol class="mini-steps" aria-label="Step ${reached + 1} of ${steps.length}: ${esc(orderLabels[o.status] || o.status)}">${steps.map((k, i) => `<li class="${i <= reached ? 'is-done' : ''}"></li>`).join('')}</ol>`;
     return `<article class="dash-order" data-order="${o.id}" data-number="${esc(o.order_number)}" data-status="${esc(o.status)}">
-      <header><div><h3><small>${esc(o.order_number)}</small>${esc(o.product_name)}</h3><p class="dash-meta">${ctx.admin ? `${esc(shop?.name || o.shop_id)} · ` : ''}${money(o.price)} · ordered ${esc(when(o.created_at))}</p></div><span class="order-badge status-${esc(o.status)}">${esc(orderLabels[o.status] || o.status)}</span></header>
+      <header><div><h3><small>${esc(o.order_number)}</small><span dir="auto">${esc(o.product_name)}</span></h3><p class="dash-meta">${ctx.admin ? `<span dir="auto">${esc(shop?.name || o.shop_id)}</span> · ` : ''}${money(o.price)} · ordered ${esc(when(o.created_at))}</p></div><span class="order-badge status-${esc(o.status)}">${esc(orderLabels[o.status] || o.status)}</span></header>
       ${progress}${flags.join('')}
       ${nextStep(o, ctx)}
       ${o.status === 'disputed' ? `<div class="dash-callout is-danger"><strong>Buyer reported: ${esc((o.dispute_reason || 'other').replace(/_/g, ' '))}</strong>${o.dispute_message ? `<p>“${esc(o.dispute_message)}”</p>` : ''}<p>${ctx.admin ? 'The buyer and the seller settle this between them: the buyer can withdraw the report, or the seller can accept the return.' : 'Contact the buyer to sort it out. If you take the piece back, accept the return. If the buyer is happy after all, they withdraw the report and the order completes.'}</p></div>` : ''}
       ${['cancelled', 'returned'].includes(o.status) ? `<p class="dash-note">${esc(reasonLabels[o.cancel_reason] || o.status)}${o.status_note ? ` — “${esc(o.status_note)}”` : ''}</p>` : ''}
-      ${o.cancel_request_status === 'declined' ? `<p class="dash-note">Cancellation request declined: “${esc(o.cancel_request_answer)}”</p>` : ''}
-      <div class="dash-buyer"><p><strong>${esc(o.buyer_name)}</strong> · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.buyer_email ? ` · <a href="mailto:${esc(o.buyer_email)}">${esc(o.buyer_email)}</a>` : ''}${o.buyer_id ? ' · <span class="dash-tag">Registered buyer</span>' : ''}<br>${esc(o.city)} · ${esc(o.address)}${o.map_link ? ` · <a href="${esc(o.map_link)}" target="_blank" rel="noopener noreferrer">Map pin</a>` : ''}<br>Delivery estimate: ${esc(o.delivery_days)} days${o.courier ? ` · Courier: ${esc(o.courier)}` : ''}${o.tracking_note ? ` · ${esc(o.tracking_note)}` : ''}</p>
+      ${o.cancel_request_status === 'declined' ? `<p class="dash-note">Cancellation request declined: <span dir="auto">“${esc(o.cancel_request_answer)}”</span></p>` : ''}
+      <div class="dash-buyer"><p><strong>${esc(o.buyer_name)}</strong> · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.buyer_email ? ` · <a href="mailto:${esc(o.buyer_email)}">${esc(o.buyer_email)}</a>` : ''}${o.buyer_id ? ' · <span class="dash-tag">Registered buyer</span>' : ''}<br>${esc(o.city)} · <span dir="auto">${esc(o.address)}</span>${o.map_link ? ` · <a href="${esc(o.map_link)}" target="_blank" rel="noopener noreferrer">Map pin</a>` : ''}<br>Delivery estimate: ${esc(o.delivery_days)} days${o.courier ? ` · Courier: <span dir="auto">${esc(o.courier)}</span>` : ''}${o.tracking_note ? ` · <span dir="auto">${esc(o.tracking_note)}</span>` : ''}</p>
         <div class="dash-row"><button type="button" class="danger" data-copy-order>Copy details</button></div></div>
       ${orderActions(o, ctx)}
       ${ctx.admin ? emailList(o, ctx) : ''}
@@ -382,7 +382,7 @@
       ...ctx.events.map(e => ({at: e.occurred_at, kind: 'order', text: `${ctx.orders.find(o => o.id === e.order_id)?.order_number || 'Order'}: ${e.message}`, who: e.actor})),
       ...ctx.logs.map(l => ({at: l.changed_at, kind: 'stock', text: `${l.product_name}: ${saleLabels[l.old_status] || l.old_status} → ${saleLabels[l.new_status] || l.new_status}`, who: l.actor}))
     ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 300);
-    return items.length ? `<ol class="dash-feed">${items.map(i => `<li><span class="dash-feed-time">${esc(when(i.at))}</span><span class="dash-tag">${esc(i.kind)}</span> ${esc(i.text)} <small>— ${esc(i.who)}</small></li>`).join('')}</ol><p class="dash-note">Latest 300 events.</p>` : '<p class="dash-empty">No activity yet.</p>';
+    return items.length ? `<ol class="dash-feed">${items.map(i => `<li><span class="dash-feed-time">${esc(when(i.at))}</span><span class="dash-tag">${esc(i.kind)}</span> <span dir="auto">${esc(i.text)}</span> <small>— ${esc(i.who)}</small></li>`).join('')}</ol><p class="dash-note">Latest 300 events.</p>` : '<p class="dash-empty">No activity yet.</p>';
   }
   function settingsPage(ctx) {
     const s = ctx.settings || {};
@@ -491,7 +491,7 @@
       const attention = o.filter(x => x.status === 'disputed' || escalated.includes(x));
       const totalOwed = (ctx.balances || []).reduce((t, b) => t + Math.max(0, Number(b.balance)), 0);
       return `${unreadLine(ctx)}<div class="dash-stats">${stat(o.filter(x => x.status === 'disputed').length, 'problems reported', '#/dashboard/orders', true)}${stat(o.filter(x => activeStatuses.includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.paymentsToConfirm || 0, 'payments to confirm', '#/dashboard/commissions', true)}<a class="dash-stat${totalOwed ? '' : ' is-zero'}" href="#/dashboard/commissions"><strong class="is-money">${money(totalOwed)}</strong><span>owed to Finds</span></a>${stat(ctx.allShops.filter(s => s.status === 'live').length, 'live shops', '#/dashboard/sellers')}</div>
-        ${liveNoStart.length ? `<p class="stage-warning">Live shops without a commission start date: ${liveNoStart.map(s => esc(s.name)).join(', ')}. Set it on the Commissions page.</p>` : ''}
+        ${liveNoStart.length ? `<p class="stage-warning">Live shops without a commission start date: <span dir="auto">${liveNoStart.map(s => esc(s.name)).join(', ')}</span>. Set it on the Commissions page.</p>` : ''}
         ${pipeline(o, 'Orders across Finds')}
         <h2>Orders to watch</h2><p class="dash-note">Reported problems and unanswered cancellation requests. The buyer and the seller settle these; you can follow along.</p>${attention.length ? attention.map(x => orderCard(x, ctx)).join('') : '<p class="dash-empty">Nothing to watch right now.</p>'}`;
     }
