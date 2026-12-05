@@ -82,6 +82,12 @@ if (fields.includes('confirm')) await regForm.locator('[name=confirm]').fill('Pa
 await regForm.locator('button[type=submit], button:not([type])').first().click(); await p.waitForTimeout(2500);
 ok(sql(`select p.role from public.profiles p join auth.users u on u.id=p.id where u.email='${bEmail}'`)==='buyer','buyer registers through the site and becomes a buyer');
 await p.screenshot({path:`${S}/account-after.png`});
+// Email confirmation is on, as in production: open the link from the confirmation email.
+const MAIL=process.env.MAILPIT||'http://127.0.0.1:54324'; let confirmLink='';
+for (let t=0;t<30&&!confirmLink;t++){ const m=((await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:"${bEmail}"`)}`)).json()).messages||[])[0]; if(m){ const full=await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json(); confirmLink=((full.Text||'').match(/https?:\/\/\S+verify\S+/)||[''])[0]; } if(!confirmLink) await p.waitForTimeout(500); }
+ok(!!confirmLink,'registration sends a confirmation email');
+await p.goto(confirmLink); await p.waitForTimeout(3000);
+ok(/email is confirmed/i.test(await p.locator('main').innerText()),'the confirmation link confirms and signs the buyer in');
 // signed-in order
 await go(p,`#/order/${encodeURIComponent(pids[2])}`);
 const f2=p.locator('#order-form'); await f2.locator('[name=name]').fill('New Buyer'); await f2.locator('[name=phone]').fill(PH2);
