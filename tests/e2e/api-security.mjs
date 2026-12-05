@@ -18,7 +18,12 @@ const stamp=String(Date.now()).slice(-6), phone=n=>`010${stamp}${String(n).padSt
 async function user(tag,meta){ const email=`${tag}-${run}@finds.invalid`; const {data,error}=await svc.auth.admin.createUser({email,password:'Passw0rd!x',email_confirm:true,user_metadata:meta}); if(error) throw error;
   const c=createClient(URL,ANON,{auth:{persistSession:false}}); const s=await c.auth.signInWithPassword({email,password:'Passw0rd!x'}); if(s.error) throw s.error; return {id:data.user.id,email,c,token:s.data.session.access_token}; }
 const anon=createClient(URL,ANON,{auth:{persistSession:false}});
-const fn=async(body,token=ANON,headers={})=>{ const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`,...headers},body:JSON.stringify(body)}); return {status:r.status,body:await r.json().catch(()=>null)}; };
+// The local Supabase gateway replaces x-real-ip with the caller's real address, so every call here
+// shares one rate-limit bucket. A new x-real-ip stands for a new visitor: start their per-visitor
+// limits fresh. The per-order tracking limit is kept, because it must hold across visitors.
+let lastIp='';
+const freshVisitor=async ip=>{ if(ip&&ip!==lastIp){ lastIp=ip; await svc.from('order_request_limits').delete().neq('bucket','track-order'); } };
+const fn=async(body,token=ANON,headers={})=>{ await freshVisitor(headers['x-real-ip']); const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`,...headers},body:JSON.stringify(body)}); return {status:r.status,body:await r.json().catch(()=>null)}; };
 
 // ---------- setup ----------
 const admin=await user('admin',{}), s1=await user('seller1',{}), s2=await user('seller2',{}), b1=await user('buyer1',{finds_signup:'buyer',full_name:'Buyer One'}), b2=await user('buyer2',{finds_signup:'buyer'});

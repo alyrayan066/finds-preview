@@ -5,3 +5,5 @@ tests/e2e/node_modules/
 tests/e2e/shots/
 tests/e2e/*_fn.mts
 _site/
+.local-preview/
+supabase/functions/.env

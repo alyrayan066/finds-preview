@@ -49,11 +49,13 @@ type Mailer={send:(id:number,to:string,mail:{subject:string,text:string,html:str
 function mailer():Mailer|null{
  const from=(Deno.env.get('FINDS_EMAIL_FROM')||'').trim();
  const user=(Deno.env.get('FINDS_SMTP_USER')||'').trim(), pass=(Deno.env.get('FINDS_SMTP_PASS')||'').replace(/\s+/g,'');
- if(user&&pass){
+ // A mail server without a login (FINDS_SMTP_HOST only) is the local preview's test inbox.
+ const host=(Deno.env.get('FINDS_SMTP_HOST')||'').trim(), login=Boolean(user&&pass);
+ if(login||host){
   const port=Number(Deno.env.get('FINDS_SMTP_PORT')||465);
-  const transport=nodemailer.createTransport({host:Deno.env.get('FINDS_SMTP_HOST')||'smtp.gmail.com',port,secure:port===465,auth:{user,pass},connectionTimeout:8000,greetingTimeout:8000,socketTimeout:10000});
+  const transport=nodemailer.createTransport({host:host||'smtp.gmail.com',port,secure:port===465,...(login?{auth:{user,pass}}:{}),connectionTimeout:8000,greetingTimeout:8000,socketTimeout:10000});
   // Gmail only sends as the signed-in account, so any other sender address is replaced by it.
-  const sender=from.toLowerCase().includes(user.toLowerCase())?from:`Finds <${user}>`;
+  const sender=!login?(from||'Finds <no-reply@finds.test>'):from.toLowerCase().includes(user.toLowerCase())?from:`Finds <${user}>`;
   return {
    send:async(_id,to,mail)=>{
     try{await transport.sendMail({from:sender,to,subject:mail.subject,text:mail.text,html:mail.html});return {ok:true};}

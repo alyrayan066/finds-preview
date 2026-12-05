@@ -1,0 +1,28 @@
+{
+  "shop": "test-cobalt-club",
+  "source": "Sample file for the LOCAL preview. Drag it onto local-import.bat.",
+  "products": [
+    {
+      "ref": "https://www.instagram.com/p/TESTSAMPLE01/",
+      "caption": "TEST Sample satin midi skirt 🖤 Size S\nLike new · 520 EGP\nDM to order #vintage",
+      "style": "Coquette",
+      "images": ["test-photos/product-fn-005.jpg", "test-photos/product-alt-fn-005.jpg"]
+    },
+    {
+      "ref": "https://www.instagram.com/p/TESTSAMPLE02/",
+      "name": "TEST Sample varsity hoodie",
+      "price": 600,
+      "size": "L",
+      "condition": "Good",
+      "type": "Hoodies",
+      "style": "Streetwear",
+      "description": "Sample piece for trying the importer locally.",
+      "images": ["test-photos/product-fn-011.jpg"]
+    },
+    {
+      "ref": "https://www.instagram.com/p/TESTSAMPLE03/",
+      "caption": "TEST Sample denim jacket SOLD, thank you!",
+      "images": ["test-photos/product-fn-004.jpg"]
+    }
+  ]
+}
