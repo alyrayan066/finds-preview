@@ -6,7 +6,7 @@
   const cleanError = err => String(err?.message || err || 'Something went wrong. Please try again.').replace(/^FINDS:/, '');
   const cities = ['Alexandria','Cairo','Giza','Dakahlia','Red Sea','Beheira','Fayoum','Gharbia','Ismailia','Menofia','Minya','Qalyubia','New Valley','Suez','Aswan','Assiut','Beni Suef','Port Said','Damietta','Sharkia','South Sinai','Kafr El Sheikh','Matrouh','Luxor','Qena','North Sinai','Sohag'];
   const siteUrl = () => location.origin + location.pathname;
-  let notice = '', noticeError = false, renderSeq = 0;
+  let notice = '', noticeError = false, renderSeq = 0, prefillEmail = '';
   const noticeHtml = () => notice ? `<p class="form-feedback ${noticeError ? 'is-error' : 'is-success'}" role="${noticeError ? 'alert' : 'status'}">${esc(notice)}</p>` : '';
 
   function signedOut(root, page) {
@@ -16,7 +16,7 @@
       : '<h1>Sign in</h1><p>Welcome back. Sign in to see your orders and saved details.</p>';
     const form = signup
       ? `<form id="register" class="finds-form">${field('Name', '<input name="name" required minlength="2" maxlength="120" autocomplete="name">')}${field('Email', '<input name="email" type="email" required autocomplete="email">')}${field('Password', '<input name="password" type="password" required minlength="8" autocomplete="new-password">')}<p class="field-hint">At least 8 characters.</p><button class="order-button">Create account</button><p class="form-feedback" role="status"></p></form>`
-      : `<form id="signin" class="finds-form">${field('Email', '<input name="email" type="email" required autocomplete="email">')}${field('Password', '<input name="password" type="password" required autocomplete="current-password">')}<button class="order-button">Sign in</button><button type="button" class="text-button" id="forgot">Forgot your password?</button><p class="form-feedback" role="status"></p></form>`;
+      : `<form id="signin" class="finds-form">${field('Email', `<input name="email" type="email" required autocomplete="email" value="${esc(prefillEmail)}">`)}${field('Password', '<input name="password" type="password" required autocomplete="current-password">')}<button class="order-button">Sign in</button><button type="button" class="text-button" id="forgot">Forgot your password?</button><p class="form-feedback" role="status"></p></form>`;
     const foot = signup
       ? '<p class="account-switch">Already signed up? <a href="#/account">Sign in</a></p>'
       : '<p class="account-switch">New to Finds? <a href="#/account/signup">Create an account</a></p><p class="field-hint account-seller-note">Selling on Finds? Sellers are invited by the Finds team and sign in from the <a href="#/dashboard">seller dashboard</a>.</p>';
@@ -25,6 +25,8 @@
       ${form}${foot}</section>`;
     notice = ''; noticeError = false;
     const signin = root.querySelector('#signin'), register = root.querySelector('#register');
+    if (signin && prefillEmail) signin.elements.password.focus();
+    prefillEmail = '';
     if (signin) signin.onsubmit = async e => {
       e.preventDefault();
       const out = signin.querySelector('.form-feedback'), b = signin.querySelector('.order-button');
@@ -46,8 +48,15 @@
       b.disabled = true; setFeedback(out, 'Creating your account…', 'pending');
       const {data, error} = await c.auth.signUp({email: register.elements.email.value.trim(), password: register.elements.password.value,
         options: {data: {finds_signup: 'buyer', full_name: register.elements.name.value.trim()}, emailRedirectTo: siteUrl() + '?finds_buyer=confirm'}});
-      if (error) { setFeedback(out, cleanError(error), 'error'); b.disabled = false; return; }
-      if (data.session) { notice = 'Welcome to Finds! Your account is ready.'; go(''); return; }
+      const taken = error ? /already (been )?registered|already exists/i.test(error.message || '') : !!data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0;
+      if (error && !taken) { setFeedback(out, cleanError(error), 'error'); b.disabled = false; return; }
+      if (!taken && data.session) { notice = 'Welcome to Finds! Your account is ready.'; go(''); return; }
+      if (taken) {
+        prefillEmail = register.elements.email.value.trim();
+        notice = 'This email already has a Finds account. Sign in with your password, or use Forgot your password.';
+        go('');
+        return;
+      }
       setFeedback(out, 'Check your email to confirm your account, then sign in here.', 'success');
       b.disabled = false;
     };
