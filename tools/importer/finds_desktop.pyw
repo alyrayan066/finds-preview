@@ -28,6 +28,16 @@ CITIES = ['Cairo', 'Giza', 'Alexandria', 'Dakahlia', 'Red Sea', 'Beheira', 'Fayo
           'Damietta', 'Sharkia', 'South Sinai', 'Kafr El Sheikh', 'Matrouh', 'Luxor', 'Qena', 'North Sinai', 'Sohag']
 EMAIL = re.compile(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
 DAYS = re.compile(r'^\d+(?:\s*-\s*\d+)?$')
+HANDLE = re.compile(r'^[A-Za-z0-9._]{1,30}$')
+
+
+def instagram_handle(text: str) -> str | None:
+    text = text.strip()
+    m = re.search(r'instagram\.com/([^/?#\s]+)', text, re.IGNORECASE)
+    handle = (m.group(1) if m else text).lstrip('@').strip()
+    if not handle:
+        return ''
+    return handle if HANDLE.match(handle) else None
 
 
 def settings_file() -> Path:
@@ -225,22 +235,23 @@ class App(tk.Tk):
         ttk.Label(c, text='Creates their seller login and a hidden draft shop, then gives you a link to send them. '
                           'The link opens Finds, where they choose a password and land in their seller dashboard.',
                   style='Hint.TLabel', wraplength=640, justify='left').grid(row=1, column=0, columnspan=3, sticky='w', pady=(2, 14))
-        self.inv_email, self.inv_shop, self.inv_other = tk.StringVar(), tk.StringVar(), tk.StringVar()
+        self.inv_email, self.inv_shop, self.inv_ig, self.inv_other = tk.StringVar(), tk.StringVar(), tk.StringVar(), tk.StringVar()
         for r, (label, var, hint) in enumerate([('Seller’s email', self.inv_email, ''), ('Shop name', self.inv_shop, ''),
+                                                ('Instagram', self.inv_ig, '@handle or profile link'),
                                                 ('Other cities: days', self.inv_other, 'for example 3-5')], start=2):
             ttk.Label(c, text=label, style='Card.TLabel').grid(row=r, column=0, sticky='w', pady=5, padx=(0, 14))
             ttk.Entry(c, textvariable=var).grid(row=r, column=1, sticky='ew')
             if hint:
                 ttk.Label(c, text=hint, style='Hint.TLabel').grid(row=r, column=2, sticky='w', padx=(10, 0))
-        ttk.Label(c, text='Delivery times', style='Card.TLabel').grid(row=5, column=0, sticky='nw', pady=(9, 0), padx=(0, 14))
+        ttk.Label(c, text='Delivery times', style='Card.TLabel').grid(row=6, column=0, sticky='nw', pady=(9, 0), padx=(0, 14))
         self.rows_frame = ttk.Frame(c, style='Card.TFrame')
-        self.rows_frame.grid(row=5, column=1, columnspan=2, sticky='ew', pady=(5, 0))
+        self.rows_frame.grid(row=6, column=1, columnspan=2, sticky='ew', pady=(5, 0))
         self.delivery_rows: list[tuple[ttk.Frame, tk.StringVar, tk.StringVar]] = []
         self.add_row('Alexandria', '')
-        ttk.Button(c, text='Add a city', command=lambda: self.add_row('Cairo', '')).grid(row=6, column=1, sticky='w', pady=(4, 0))
+        ttk.Button(c, text='Add a city', command=lambda: self.add_row('Cairo', '')).grid(row=7, column=1, sticky='w', pady=(4, 0))
         self.invite_btn = ttk.Button(c, text='Create invite link', style='Primary.TButton', command=self.do_invite)
-        self.invite_btn.grid(row=7, column=1, sticky='w', pady=(16, 0))
-        self.inv_box = self.link_box(c, 8)
+        self.invite_btn.grid(row=8, column=1, sticky='w', pady=(16, 0))
+        self.inv_box = self.link_box(c, 9)
 
     def link_tab(self, nb):
         outer = ttk.Frame(nb, style='Card.TFrame')
@@ -309,6 +320,9 @@ class App(tk.Tk):
             problems.append('Enter the seller’s email address.')
         if not name or len(name) > 120:
             problems.append('Enter a shop name (up to 120 characters).')
+        handle = instagram_handle(self.inv_ig.get())
+        if handle is None:
+            problems.append('Instagram handle can only use letters, numbers, dots and underscores (up to 30).')
         if not DAYS.match(other):
             problems.append('Other cities: days needs a number or a range such as 3-5.')
         for _, cv, dv in self.delivery_rows:
@@ -326,18 +340,34 @@ class App(tk.Tk):
         self.invite_btn.state(['disabled'])
         self.say(self.inv_box, 'Creating the invite…', 'Hint.TLabel')
 
+        before = {s['id'] for s in self.shops}
+
         def work():
             data = self.finds.invite({'email': email, 'shopName': name, 'deliveryTimes': deliveries, 'otherCitiesDays': other, 'sendEmail': False})
-            return data, self.finds.shops()
+            shops = self.finds.shops()
+            note = ''
+            if handle:
+                new = [s for s in shops if s['id'] not in before and s['name'] == name]
+                try:
+                    if len(new) != 1:
+                        raise RuntimeError('the new shop wasn’t found')
+                    self.finds.rpc('seller_save_shop', {'p_shop': new[0]['id'], 'p': {
+                        'name': name, 'description': '', 'instagram': handle, 'payment_note': '',
+                        'delivery_times': deliveries, 'other_cities_days': other}})
+                    note = f' Instagram @{handle} is on their shop page.'
+                except (RuntimeError, OSError) as e:
+                    note = f'\nThe Instagram handle wasn’t saved ({e}). Add it in Admin → Sellers on the website.'
+            return data, shops, note
 
         def done(result):
-            data, self.shops = result
+            data, self.shops, note = result
             self.invite_btn.state(['!disabled'])
             self.refresh_shop_lists()
             self.inv_email.set('')
             self.inv_shop.set('')
+            self.inv_ig.set('')
             self.show_link(self.inv_box, data.get('inviteLink', ''), f'Invite ready for {email}. Copy the link and send it to them yourself '
-                           '(Instagram or WhatsApp). It works once, and expires if it isn’t used soon. Their shop stays a hidden draft until you set it live.')
+                           '(Instagram or WhatsApp). It works once, and expires if it isn’t used soon. Their shop stays a hidden draft until you set it live.' + note)
 
         def failed(msg):
             self.invite_btn.state(['!disabled'])

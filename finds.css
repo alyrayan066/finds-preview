@@ -402,6 +402,10 @@ img.is-loaded.product-image-primary,img.is-loaded.shop-cover,img.is-loaded.store
 .store-products-head h2 span{color:var(--ink-3);font-weight:400}
 .store-filter{display:flex;flex-wrap:wrap;gap:6px}
 @media (max-width:980px){.store-body{grid-template-columns:1fr}.store-side{position:static;order:2}}
+.store-footer{margin-top:clamp(40px,6vw,72px);padding:20px 0 4px;border-top:1px solid var(--line);color:var(--ink-2)}
+.store-footer p{margin:0}
+.store-footer a{color:var(--blue-ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.store-footer a:hover{color:var(--blue-deep)}
 @media (max-width:620px){.store-cover-wrap{aspect-ratio:16/9;border-radius:var(--r-photo)}.store-heading{grid-template-columns:1fr;padding:0 4px}.store-logo{margin-top:-48px}.store-identity{padding-top:0}}
 
 /* Info blocks */
