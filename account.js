@@ -8,50 +8,62 @@
   const siteUrl = () => location.origin + location.pathname;
   let notice = '';
 
-  function signedOut(root) {
-    root.innerHTML = `<section class="checkout account-page"><div class="checkout-head"><h1>Your account</h1><p>Save your details and addresses, and see every order in one place. You can still order as a guest without an account.</p></div>
+  function signedOut(root, page) {
+    const signup = page === 'signup';
+    const head = signup
+      ? '<h1>Create your account</h1><p>Save your details and addresses, and see every order in one place. You can still order as a guest without an account.</p>'
+      : '<h1>Sign in</h1><p>Welcome back. Sign in to see your orders and saved details.</p>';
+    const form = signup
+      ? `<form id="register" class="finds-form">${field('Name', '<input name="name" required minlength="2" maxlength="120" autocomplete="name">')}${field('Email', '<input name="email" type="email" required autocomplete="email">')}${field('Password', '<input name="password" type="password" required minlength="8" autocomplete="new-password">')}<p class="field-hint">At least 8 characters.</p><button class="order-button">Create account</button><p class="form-feedback" role="status"></p></form>`
+      : `<form id="signin" class="finds-form">${field('Email', '<input name="email" type="email" required autocomplete="email">')}${field('Password', '<input name="password" type="password" required autocomplete="current-password">')}<button class="order-button">Sign in</button><button type="button" class="text-button" id="forgot">Forgot your password?</button><p class="form-feedback" role="status"></p></form>`;
+    const foot = signup
+      ? '<p class="account-switch">Already signed up? <a href="#/account">Sign in</a></p>'
+      : '<p class="account-switch">New to Finds? <a href="#/account/signup">Create an account</a></p><p class="field-hint account-seller-note">Selling on Finds? Sellers are invited by the Finds team and sign in from the <a href="#/dashboard">seller dashboard</a>.</p>';
+    root.innerHTML = `<section class="checkout account-page account-auth-page"><div class="checkout-head">${head}</div>
       ${notice ? `<p class="form-feedback is-success" role="status">${esc(notice)}</p>` : ''}
-      <div class="account-auth">
-        <form id="signin" class="finds-form"><h2>Sign in</h2>${field('Email', '<input name="email" type="email" required autocomplete="email">')}${field('Password', '<input name="password" type="password" required autocomplete="current-password">')}<button class="order-button">Sign in</button><button type="button" class="text-button" id="forgot">Forgot your password?</button><p class="form-feedback" role="status"></p></form>
-        <form id="register" class="finds-form"><h2>Create an account</h2>${field('Name', '<input name="name" required minlength="2" maxlength="120" autocomplete="name">')}${field('Email', '<input name="email" type="email" required autocomplete="email">')}${field('Password', '<input name="password" type="password" required minlength="8" autocomplete="new-password">', '')}<p class="field-hint">At least 8 characters.</p><button class="order-button">Create account</button><p class="form-feedback" role="status"></p></form>
-      </div>
-      <p class="field-hint account-seller-note">Selling on Finds? Sellers are invited by the Finds team and sign in from the <a href="#/dashboard">seller dashboard</a>.</p></section>`;
+      ${form}${foot}</section>`;
     notice = '';
     const signin = root.querySelector('#signin'), register = root.querySelector('#register');
-    signin.onsubmit = async e => {
+    if (signin) signin.onsubmit = async e => {
       e.preventDefault();
       const out = signin.querySelector('.form-feedback'), b = signin.querySelector('.order-button');
       b.disabled = true; setFeedback(out, 'Signing in…', 'pending');
       const {error} = await c.auth.signInWithPassword({email: signin.elements.email.value.trim(), password: signin.elements.password.value});
       if (error) { setFeedback(out, error.message === 'Invalid login credentials' ? 'Email or password is incorrect.' : error.message, 'error'); b.disabled = false; return; }
-      render(root, '');
+      go('');
     };
-    root.querySelector('#forgot').onclick = async () => {
+    if (signin) root.querySelector('#forgot').onclick = async () => {
       const out = signin.querySelector('.form-feedback'), email = signin.elements.email;
       if (!email.value || !email.validity.valid) { setFeedback(out, 'Enter your email above first.', 'error'); email.focus(); return; }
       setFeedback(out, 'Sending…', 'pending');
       const {error} = await c.auth.resetPasswordForEmail(email.value.trim(), {redirectTo: siteUrl()});
       setFeedback(out, error ? cleanError(error) : 'If an account exists for this email, a reset link is on its way.', error ? 'error' : 'success');
     };
-    register.onsubmit = async e => {
+    if (register) register.onsubmit = async e => {
       e.preventDefault();
       const out = register.querySelector('.form-feedback'), b = register.querySelector('.order-button');
       b.disabled = true; setFeedback(out, 'Creating your account…', 'pending');
       const {data, error} = await c.auth.signUp({email: register.elements.email.value.trim(), password: register.elements.password.value,
         options: {data: {finds_signup: 'buyer', full_name: register.elements.name.value.trim()}, emailRedirectTo: siteUrl() + '#/account'}});
       if (error) { setFeedback(out, cleanError(error), 'error'); b.disabled = false; return; }
-      if (data.session) { notice = 'Welcome to Finds! Your account is ready.'; render(root, ''); return; }
+      if (data.session) { notice = 'Welcome to Finds! Your account is ready.'; go(''); return; }
       setFeedback(out, 'Check your email to confirm your account, then sign in here.', 'success');
       b.disabled = false;
     };
   }
 
-  const tabs = [['', 'Orders'], ['details', 'Details'], ['addresses', 'Addresses']];
+  const tabs = [['', 'Your details'], ['orders', 'Orders'], ['addresses', 'Addresses']];
+  let currentRoot = null;
+  const go = page => {
+    const hash = '#/account' + (page ? '/' + page : '');
+    if (location.hash === hash) render(currentRoot, page); else location.hash = hash;
+  };
 
   async function render(root, page = '') {
+    currentRoot = root;
     root.innerHTML = '<section class="checkout account-page"><p class="loading-line">Loading your account…</p></section>';
     const {data: {session}} = await c.auth.getSession();
-    if (!session) { signedOut(root); return; }
+    if (!session) { signedOut(root, page); return; }
     const {data: role, error: roleError} = await c.rpc('ensure_buyer_profile');
     if (roleError) { root.innerHTML = `<section class="checkout account-page"><div class="state-panel" role="alert"><h1>Account unavailable</h1><p>${esc(cleanError(roleError))}</p><button type="button" class="order-button inline-button" data-retry>Try again</button></div></section>`; root.querySelector('[data-retry]').onclick = () => render(root, page); return; }
     if (role !== 'buyer') {
@@ -60,16 +72,17 @@
     }
     const {data: profile} = await c.from('profiles').select('full_name,phone').eq('id', session.user.id).maybeSingle();
     const current = tabs.some(t => t[0] === page) ? page : '';
+    if (page === 'signup' || page === 'details') { history.replaceState(null, '', '#/account'); }
     root.innerHTML = `<section class="checkout account-page"><div class="checkout-head account-head"><div><h1>Hi${profile?.full_name ? `, ${esc(profile.full_name.split(' ')[0])}` : ' there'}</h1><p>${esc(session.user.email)}</p></div><button type="button" class="button-secondary" id="signout">Sign out</button></div>
       <nav class="account-tabs" aria-label="Account sections">${tabs.map(([k, v]) => `<a href="#/account${k ? '/' + k : ''}"${k === current ? ' aria-current="page"' : ''}>${v}</a>`).join('')}</nav>
       ${notice ? `<p class="form-feedback is-success" role="status">${esc(notice)}</p>` : ''}
       <div id="account-body"><p class="loading-line">Loading…</p></div></section>`;
     notice = '';
-    root.querySelector('#signout').onclick = async () => { await c.auth.signOut(); notice = 'Signed out.'; render(root, ''); };
+    root.querySelector('#signout').onclick = async () => { await c.auth.signOut(); notice = 'Signed out.'; go(''); };
     const body = root.querySelector('#account-body');
-    if (current === 'details') details(body, profile, session);
+    if (current === 'orders') await orders(body);
     else if (current === 'addresses') await addresses(body);
-    else await orders(body);
+    else details(body, profile, session);
   }
 
   async function orders(body) {
@@ -83,14 +96,26 @@
   }
 
   function details(body, profile, session) {
-    body.innerHTML = `<form id="details" class="finds-form form-narrow">${field('Name', `<input name="name" maxlength="120" autocomplete="name" value="${esc(profile?.full_name || '')}">`)}${field('Phone', `<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01X XXXX XXXX" value="${esc((profile?.phone || '').replace(/^\+2/, ''))}">`)}<p class="field-hint">Used to fill in your orders. Your phone is only shared with the seller of an order you place.</p><button class="order-button">Save details</button><p class="form-feedback" role="status"></p></form>
-      <form id="password" class="finds-form form-narrow"><h2>Change password</h2>${field('New password', '<input name="password" type="password" minlength="8" required autocomplete="new-password">')}<button class="order-button">Change password</button><p class="form-feedback" role="status"></p></form>`;
-    const f = body.querySelector('#details'), pw = body.querySelector('#password');
+    const pendingEmail = session.user.new_email;
+    body.innerHTML = `<form id="details" class="finds-form form-narrow"><h2>Your details</h2>${field('Name', `<input name="name" maxlength="120" autocomplete="name" value="${esc(profile?.full_name || '')}">`)}${field('Phone', `<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01X XXXX XXXX" value="${esc((profile?.phone || '').replace(/^\+2/, ''))}">`)}<p class="field-hint">Used to fill in your orders. Your phone is only shared with the seller of an order you place.</p><button class="order-button">Save details</button><p class="form-feedback" role="status"></p></form>
+      <form id="email" class="finds-form form-narrow"><h2>Email</h2>${field('Email address', `<input name="email" type="email" required autocomplete="email" value="${esc(session.user.email)}">`)}<p class="field-hint">${pendingEmail ? `Waiting for you to confirm ${esc(pendingEmail)}. Check that inbox for the link.` : 'We send order updates and sign-in links here.'}</p><button class="order-button">Change email</button><p class="form-feedback" role="status"></p></form>
+      <form id="password" class="finds-form form-narrow"><h2>Password</h2>${field('New password', '<input name="password" type="password" minlength="8" required autocomplete="new-password">')}<p class="field-hint">At least 8 characters.</p><button class="order-button">Change password</button><p class="form-feedback" role="status"></p></form>`;
+    const f = body.querySelector('#details'), em = body.querySelector('#email'), pw = body.querySelector('#password');
     f.onsubmit = async e => {
       e.preventDefault(); const out = f.querySelector('.form-feedback');
       setFeedback(out, 'Saving…', 'pending');
       const {error} = await c.rpc('buyer_save_profile', {p_name: f.elements.name.value, p_phone: f.elements.phone.value});
       setFeedback(out, error ? cleanError(error) : 'Details saved.', error ? 'error' : 'success');
+      if (!error) { const h = document.querySelector('.account-head h1'), first = f.elements.name.value.trim().split(' ')[0]; if (h) h.textContent = first ? `Hi, ${first}` : 'Hi there'; }
+    };
+    em.onsubmit = async e => {
+      e.preventDefault(); const out = em.querySelector('.form-feedback'), value = em.elements.email.value.trim();
+      if (value.toLowerCase() === session.user.email.toLowerCase()) { setFeedback(out, 'That’s already your email.', 'error'); return; }
+      setFeedback(out, 'Saving…', 'pending');
+      const {data, error} = await c.auth.updateUser({email: value}, {emailRedirectTo: siteUrl() + '#/account'});
+      if (error) { setFeedback(out, cleanError(error), 'error'); return; }
+      if (data?.user?.email?.toLowerCase() === value.toLowerCase()) { setFeedback(out, 'Email changed.', 'success'); const p = document.querySelector('.account-head p'); if (p) p.textContent = value; return; }
+      setFeedback(out, `We sent a confirmation link to ${value}. Your email changes once you open it.`, 'success');
     };
     pw.onsubmit = async e => {
       e.preventDefault(); const out = pw.querySelector('.form-feedback');

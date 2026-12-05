@@ -97,11 +97,28 @@ await p.context().close();
 
 // Buyer account
 p = await page();
-await go(p, '#/account');
-await p.locator('form').first().locator('[name=email]').fill('buyer@finds.test');
-await p.locator('form').first().locator('[name=password]').fill(PASSWORD);
-await p.locator('form').first().locator('button:not([type=button])').first().click(); await p.waitForTimeout(2500);
-ok(/FN-00001/.test(await p.locator('main').innerText()), 'the test buyer signs in and sees their orders');
+await go(p, '#/home');
+const signupNav = p.locator('.nav-aside .nav-signup');
+ok(await signupNav.isVisible() && (await signupNav.innerText()).trim() === 'Sign up', 'signed out: the header shows Sign up next to For sellers');
+await signupNav.click(); await p.waitForTimeout(1500);
+ok(p.url().endsWith('#/account/signup') && await p.locator('#register').count() === 1 && await p.locator('#signin').count() === 0, 'Sign up opens the sign-up form on its own');
+const lastText = await p.locator('main .account-auth-page > *').last().innerText();
+ok(/^Already signed up\? Sign in$/.test(lastText.trim()), 'the sign-up form ends with "Already signed up? Sign in": ' + lastText);
+await p.locator('.account-switch a').click(); await p.waitForTimeout(1500);
+ok(p.url().endsWith('#/account') && await p.locator('#signin').count() === 1 && await p.locator('#register').count() === 0, '"Sign in" opens the sign-in form');
+await p.fill('#signin [name=email]', 'buyer@finds.test'); await p.fill('#signin [name=password]', PASSWORD);
+await p.click('#signin .order-button'); await p.waitForTimeout(2500);
+ok(await p.locator('#details [name=name]').count() === 1 && await p.locator('#email [name=email]').inputValue() === 'buyer@finds.test' && await p.locator('#password').count() === 1, 'after sign-in the buyer lands on their editable details');
+ok(await signupNav.isHidden(), 'signed in: the header hides Sign up');
+await p.fill('#details [name=phone]', '01055556666'); await p.click('#details .order-button'); await p.waitForTimeout(1500);
+ok(/Details saved/.test(await p.locator('#details .form-feedback').innerText()), 'the buyer can edit their details');
+await shot(p, '06-account-details-local');
+await go(p, '#/account/orders');
+ok(/FN-00001/.test(await p.locator('main').innerText()), 'the test buyer sees their orders');
+await p.context().close();
+p = await page();
+await go(p, '#/dashboard');
+ok(!/Shopping on Finds/.test(await p.locator('main').innerText()), 'the seller sign-in has no buyer-account line');
 await p.context().close();
 
 // Phone layout

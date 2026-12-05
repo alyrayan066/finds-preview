@@ -70,7 +70,7 @@ await go(p,'#/track'); await p.locator('[name=number]').fill(num); await p.locat
 ok(/not found/i.test(await p.locator('main').innerText()),'tracking with wrong phone refused');
 ok((await xss(p)).length===0,'no injected script ran on public/buyer pages: '+JSON.stringify(await xss(p)));
 // ---------- Register buyer ----------
-await go(p,'#/account'); 
+await go(p,'#/account/signup'); 
 const reg=p.getByRole('button',{name:/create|register|sign up/i}).first(); if(await reg.count()) await reg.click().catch(()=>{});
 await p.waitForTimeout(500); await p.screenshot({path:`${S}/account.png`});
 const regForm=p.locator('form').filter({has:p.locator('[name=password]')}).last();
@@ -90,7 +90,7 @@ await f2.locator('[name=city]').selectOption({index:1}).catch(()=>{}); for (cons
 if(await f2.locator('[name=save]').count()) await f2.locator('[name=save]').check();
 await f2.locator('[name=consent]').check(); await f2.locator('button:not([type])').click(); await p.waitForTimeout(2500);
 ok(p.url().includes('order-confirmation'),'signed-in checkout works');
-await go(p,'#/account'); await p.waitForTimeout(1000); ok(/Piece 2/.test(await p.locator('main').innerText()),'order history shows the order');
+await go(p,'#/account/orders'); await p.waitForTimeout(1000); ok(/Piece 2/.test(await p.locator('main').innerText()),'order history shows the order');
 ok(sql(`select count(*) from public.buyer_addresses a join auth.users u on u.id=a.user_id where u.email='${bEmail}'`)==='1','address saved at checkout');
 await p.context().close();
 

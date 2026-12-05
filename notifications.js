@@ -12,11 +12,12 @@
   }
 
   async function refresh() {
-    const nav = document.querySelector('[data-nav="notifications"]');
+    const nav = document.querySelector('[data-nav="notifications"]'), signup = document.querySelector('.nav-signup');
     if (!nav) return;
     const user = await signedInUser();
     userId = user?.id || null;
     nav.hidden = !user;
+    if (signup) signup.hidden = !!user;
     nav.querySelector('.waiting-count')?.remove();
     if (!user) return;
     const {count, error} = await c.from('finds_notifications').select('id', {count: 'exact', head: true}).is('read_at', null);
