@@ -411,6 +411,35 @@
       <div class="policy-grid">${sections.map(([title, body]) => `<article class="policy-card"><h2>${escapeHTML(title)}</h2><p>${escapeHTML(body)}</p></article>`).join('')}</div></div>`;
   }
 
+  const FINDS_INSTAGRAM = 'https://www.instagram.com/finds.egypt/';
+  function forSellersPage() {
+    const reasons = [
+      ['A shop that looks the part', 'Your own storefront on Finds, with your photos, delivery times and Instagram, shown next to other hand-picked shops.'],
+      ['Buyers who came looking', 'People open Finds to discover pieces they can’t find anywhere else. Orders reach you with the buyer’s details, and tracking and delivery confirmation are built in.'],
+      ['You stay in charge of the money', 'Buyers pay you directly. No monthly fee: Finds takes 10% only on completed orders, and your first 14 days are commission-free.']
+    ];
+    const steps = [
+      ['Send us a DM', 'Tell us about your shop on Instagram and show us a few pieces.'],
+      ['We get to know your shop', 'Every shop on Finds is chosen by us, so we look at your pieces and talk you through how it works.'],
+      ['You get your invitation', 'A private link to set your password and open your seller dashboard. New pieces are reviewed before they go live.']
+    ];
+    return `<div class="sell-page">
+      <section class="page-intro sell-intro"><p class="eyebrow">For sellers</p><h1>Your pieces deserve a better shop window.</h1>
+        <p>Finds is a curated marketplace for independent Egyptian fashion sellers, starting in Alexandria. We invite a small number of shops with pieces worth finding, and give them one beautiful place to sell.</p>
+        <a class="order-button inline-button" href="${FINDS_INSTAGRAM}" target="_blank" rel="noopener noreferrer" data-sell-instagram>Become a seller<span class="visually-hidden"> (opens Instagram in a new tab)</span></a></section>
+      <section class="sell-reasons" aria-labelledby="sell-why"><h2 id="sell-why" class="visually-hidden">Why sell on Finds</h2>
+        ${reasons.map(([title, body]) => `<article class="sell-reason"><h3>${escapeHTML(title)}</h3><p>${escapeHTML(body)}</p></article>`).join('')}</section>
+      <section class="sell-join" aria-labelledby="sell-how">
+        <div class="sell-steps"><h2 id="sell-how">How to join</h2><p>Sellers can’t sign up on their own. Finds is invite-only: you reach out, and we send the invitation.</p>
+          <ol>${steps.map(([title, body]) => `<li><b>${escapeHTML(title)}</b><span>${escapeHTML(body)}</span></li>`).join('')}</ol></div>
+        <div class="sell-tag"><span class="tag-hole" aria-hidden="true"></span><p class="sell-tag-kicker">By invitation</p><p class="sell-tag-title">Want your shop on Finds?</p><p>Message us and tell us what you sell. We reply to every shop.</p>
+          <a class="order-button sell-cta" href="${FINDS_INSTAGRAM}" target="_blank" rel="noopener noreferrer" data-sell-instagram>DM us on Instagram<span class="visually-hidden"> (opens Instagram in a new tab)</span></a>
+          <small>@finds.egypt</small></div>
+      </section>
+      <p class="sell-already">Already selling on Finds? <a href="#/dashboard">Sign in to your seller dashboard</a></p>
+    </div>`;
+  }
+
   function settingsPage() {
     return '<section class="page-intro settings-intro"><h1>Settings</h1><p>Nothing to adjust yet. Your account details are under <a href="#/account/details">Account</a>.</p></section>';
   }
@@ -515,6 +544,15 @@
       document.body.classList.remove('home-view');
       setActiveNav('dashboard');
       await window.FINDS_DASH.render(root, route, id);
+      return;
+    }
+    if (route === 'for-sellers') {
+      ++renderCount; lastRoute = route;
+      document.body.classList.remove('home-view');
+      root.removeAttribute('aria-busy');
+      await UI.transition(() => { swap(forSellersPage()); window.scrollTo(0, 0); });
+      setActiveNav(route);
+      document.title = 'For sellers — finds';
       return;
     }
     if (route === 'notifications' || route === 'account') {
@@ -657,7 +695,7 @@
     track.style.animationDuration = `${Math.max(20, first.getBoundingClientRect().width / TICKER_SPEED).toFixed(1)}s`;
   }
 
-  document.getElementById('seller-contact').innerHTML = `To add your store to Finds, contact us: <a href="https://www.instagram.com/finds.egypt/" target="_blank" rel="noopener noreferrer">@finds.egypt</a>`;
+  document.getElementById('seller-contact').innerHTML = `To add your store to Finds, contact us: <a href="${FINDS_INSTAGRAM}" target="_blank" rel="noopener noreferrer">@finds.egypt</a>`;
   fillTicker();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fillTicker(); moveIndicator(); });
   let resizeFrame = 0;
