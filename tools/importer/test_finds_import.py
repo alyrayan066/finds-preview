@@ -158,5 +158,40 @@ class Uploads(unittest.TestCase):
         self.assertEqual(len(sent), 1)
         self.assertEqual(sent[0][1], 'image/jpeg')
 
+class SignedInSession(unittest.TestCase):
+    def test_main_uses_given_session_without_asking_for_a_password(self):
+        class Fake:
+            def sign_in(self, *a):
+                raise AssertionError('should not sign in again')
+
+            def shop(self, shop_id):
+                return {'id': shop_id, 'name': 'Test', 'status': 'draft'}
+
+            def products(self, shop_id):
+                return []
+
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'a.jpg').write_bytes(JPEG)
+            f = Path(d) / 'shop.json'
+            f.write_text(json.dumps({'shop': 's1', 'products': [{'ref': 'x1', 'name': 'Skirt', 'price': 300, 'images': ['a.jpg']}]}))
+            code = fi.main([str(f), '--dry-run', '--report-dir', str(Path(d) / 'r')], finds=Fake())
+            self.assertEqual(code, 0)
+            report = json.loads(next((Path(d) / 'r').glob('*.json')).read_text())
+            self.assertEqual(report['items'][0]['status'], 'would import')
+
+    def test_expired_session_is_renewed(self):
+        finds = fi.Finds('https://example.invalid', 'anon')
+        calls = []
+        finds.refresh_token, finds.expires_at = 'r1', 0
+        finds.renew = lambda: calls.append('renew') or setattr(finds, 'expires_at', 10 ** 12)
+        fi.urllib.request.urlopen, original = (lambda *a, **k: (_ for _ in ()).throw(fi.urllib.error.URLError('offline'))), fi.urllib.request.urlopen
+        try:
+            with self.assertRaises(fi.urllib.error.URLError):
+                finds.request('GET', '/rest/v1/shops')
+        finally:
+            fi.urllib.request.urlopen = original
+        self.assertEqual(calls, ['renew'])
+
+
 if __name__ == '__main__':
     unittest.main()
