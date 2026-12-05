@@ -1,7 +1,13 @@
 (() => {
   const config = window.FINDS_CONFIG;
-  // Auth may remove the URL fragment before the router runs; preserve invite intent.
-  window.FINDS_INVITE_RETURN = /(?:^#|&)type=(?:invite|recovery)(?:&|$)/.test(location.hash);
+  // Auth may remove the URL fragment before the router runs; remember why the visitor came back.
+  // Buyer links carry ?finds_buyer=confirm or ?finds_buyer=reset; seller invites and seller resets don't.
+  const authHash = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const buyerReturn = new URLSearchParams(location.search).get('finds_buyer');
+  const authType = authHash.get('type') || '';
+  window.FINDS_AUTH_ERROR = authHash.get('error_description') || (authHash.get('error') ? 'That link is no longer valid.' : '');
+  window.FINDS_BUYER_RETURN = buyerReturn === 'reset' ? 'reset' : buyerReturn === 'confirm' || ['signup','email_change'].includes(authType) ? 'confirm' : '';
+  window.FINDS_INVITE_RETURN = !window.FINDS_BUYER_RETURN && (['invite','recovery'].includes(authType) || !!window.FINDS_AUTH_ERROR);
   // Photos uploaded as name_m.webp have a small preview at name_t.webp for grids and lists.
   window.FINDS_PREVIEW = src => /\/product-photos\/[^?#]+_m\.webp$/.test(String(src || '')) ? String(src).replace(/_m\.webp$/, '_t.webp') : src;
   window.FINDS_DATA = {brand:'finds',logoImage:'images/finds-logo-blue.svg',tagline:'Your style. All in one place.',policyEmail:config.contactDetails,styles:[],productTypes:[],shops:[],products:[]};

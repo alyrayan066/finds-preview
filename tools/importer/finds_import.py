@@ -16,6 +16,7 @@ import json
 import os
 import re
 import sys
+import time
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -363,8 +364,11 @@ def prepare(index: int, raw, base: Path, options: dict, max_age_days: int | None
 class Finds:
     def __init__(self, url: str, anon_key: str):
         self.url, self.anon, self.token = url.rstrip('/'), anon_key, None
+        self.refresh_token, self.expires_at = None, 0.0
 
     def request(self, method: str, path: str, body=None, headers=None, raw: bytes | None = None):
+        if self.refresh_token and time.time() > self.expires_at - 120 and not path.startswith('/auth/v1/token'):
+            self.renew()
         h = {'apikey': self.anon, 'Authorization': f'Bearer {self.token or self.anon}'}
         h.update(headers or {})
         data = raw
@@ -397,10 +401,32 @@ class Finds:
         status, data = self.request('POST', '/auth/v1/token?grant_type=password', {'email': email, 'password': password})
         if status != 200:
             raise SystemExit(f'Sign-in failed: {self.message(data)}')
-        self.token = data['access_token']
+        self.keep(data)
         status, rows = self.request('GET', f'/rest/v1/profiles?id=eq.{data["user"]["id"]}&select=role')
         if status != 200 or not rows or rows[0].get('role') != 'admin':
             raise SystemExit('This account is not a Finds admin. Imports need an admin account.')
+
+    def keep(self, data: dict):
+        self.token, self.refresh_token = data['access_token'], data.get('refresh_token')
+        self.expires_at = time.time() + float(data.get('expires_in') or 3600)
+
+    def renew(self):
+        status, data = self.request('POST', '/auth/v1/token?grant_type=refresh_token', {'refresh_token': self.refresh_token})
+        if status != 200:
+            raise SystemExit('Your sign-in expired. Sign in again.')
+        self.keep(data)
+
+    def shops(self) -> list[dict]:
+        status, rows = self.request('GET', '/rest/v1/shops?select=id,name,status&order=name')
+        if status != 200:
+            raise SystemExit(f'Could not read shops: {self.message(rows)}')
+        return rows
+
+    def invite(self, body: dict) -> dict:
+        status, data = self.request('POST', '/functions/v1/invite-seller', body)
+        if status != 200 or not isinstance(data, dict) or data.get('error'):
+            raise RuntimeError(self.message(data) if data else f'invite failed ({status})')
+        return data
 
     def shop(self, shop_id: str) -> dict:
         status, rows = self.request('GET', '/rest/v1/shops?select=id,name,status&id=eq.' + urllib.parse.quote(shop_id))
@@ -478,7 +504,7 @@ def write_report(items: list[Item], shop: str, source: Path, out_dir: Path, dry_
     return base.with_suffix('.md'), base.with_suffix('.json')
 
 
-def main(argv=None) -> int:
+def main(argv=None, finds: 'Finds | None' = None) -> int:
     cfg = public_config()
     ap = argparse.ArgumentParser(description='Import a seller’s pieces into the Finds review queue.')
     ap.add_argument('file', type=Path, help='JSON file (see tools/importer/README.md)')
@@ -518,15 +544,17 @@ def main(argv=None) -> int:
             continue
         seen_refs[it.ref] = seen_hashes[it.first_hash] = it.index
 
-    finds = None
-    if not args.offline:
-        if not args.url or not args.anon_key:
-            print('Supabase URL and public key not found. Pass --url and --anon-key.', file=sys.stderr)
-            return 2
-        finds = Finds(args.url, args.anon_key)
-        email = args.email or input('Admin email: ').strip()
-        password = os.environ.get('FINDS_ADMIN_PASSWORD') or getpass.getpass('Admin password: ')
-        finds.sign_in(email, password)
+    if args.offline:
+        finds = None
+    else:
+        if finds is None:
+            if not args.url or not args.anon_key:
+                print('Supabase URL and public key not found. Pass --url and --anon-key.', file=sys.stderr)
+                return 2
+            finds = Finds(args.url, args.anon_key)
+            email = args.email or input('Admin email: ').strip()
+            password = os.environ.get('FINDS_ADMIN_PASSWORD') or getpass.getpass('Admin password: ')
+            finds.sign_in(email, password)
         shop = finds.shop(shop_id)
         print(f'Importing into {shop["name"]} ({shop_id}, {shop["status"]})')
         existing = finds.products(shop_id)
