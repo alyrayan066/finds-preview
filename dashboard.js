@@ -109,14 +109,14 @@
     const badge = k => { const n = ctx.badges?.[k]; return n ? `<span class="dash-count" aria-label="${n} need attention">${n}</span>` : ''; };
     const showShop = ctx.shops.length > 1 && ['', 'orders', 'products', 'shop'].includes(page) && !(ctx.admin && ['', 'orders', 'shop'].includes(page));
     const adminShop = ctx.admin && page === 'shop';
-    const title = adminShop ? ctx.shop?.name || 'Shop' : tabs.find(t => t[0] === page)?.[1] || 'Overview';
+    const title = adminShop ? ctx.shop?.name || 'Shop' : page === 'account' ? 'Your account' : tabs.find(t => t[0] === page)?.[1] || 'Overview';
     const kicker = ctx.admin ? 'Finds admin' : ctx.shop ? ctx.shop.name : 'Seller dashboard';
-    const intro = adminShop ? 'Listing, shop details and the seller’s login.' : pageIntro[ctx.admin ? 'admin' : 'seller'][page] || '';
+    const intro = adminShop ? 'Listing, shop details and the seller’s login.' : page === 'account' ? 'Your login, your password, and deleting your account.' : pageIntro[ctx.admin ? 'admin' : 'seller'][page] || '';
     const current = adminShop ? 'sellers' : page;
     const viewShop = ctx.shop?.status === 'live' && (!ctx.admin || adminShop) ? `<a class="finds-btn is-quiet" href="#/shop/${encodeURIComponent(ctx.shop.id)}">View ${ctx.admin ? 'shop' : 'your shop'}</a>` : '';
     const nav = (ctx.admin ? adminNav : sellerNav).map(([label, items]) => `<div class="dash-nav-group">${label ? `<p class="dash-nav-label">${esc(label)}</p>` : ''}${items.map(([k, v]) => `<a href="#/dashboard${k ? '/' + k : ''}"${k === current ? ' aria-current="page"' : ''}><span>${v}</span>${badge(k)}</a>`).join('')}</div>`).join('');
     return `<section class="stage-dashboard">
-      <div class="dash-head"><div><p class="dash-kicker">${adminShop ? '<a href="#/dashboard/sellers">← All sellers</a>' : esc(kicker)}</p><h1>${esc(title)}</h1>${intro ? `<p class="dash-sub">${esc(intro)}</p>` : ''}</div><div class="dash-head-tools">${viewShop}<span class="dash-who" title="Signed in">${esc(ctx.session.user.email)}</span><button id="signout" class="danger" type="button">Sign out</button></div></div>
+      <div class="dash-head"><div><p class="dash-kicker">${adminShop ? '<a href="#/dashboard/sellers">← All sellers</a>' : esc(kicker)}</p><h1>${esc(title)}</h1>${intro ? `<p class="dash-sub">${esc(intro)}</p>` : ''}</div><div class="dash-head-tools">${viewShop}<a class="dash-who" href="#/dashboard/account" title="Your account"${page === 'account' ? ' aria-current="page"' : ''}>${esc(ctx.session.user.email)}</a><button id="signout" class="danger" type="button">Sign out</button></div></div>
       <nav class="dash-tabs" aria-label="Dashboard sections">${nav}</nav>
       <div class="dash-main">${showShop ? `<label class="dash-shop-select">Shop<select id="shop-select">${ctx.shops.map(s => `<option value="${esc(s.id)}" ${s.id === selectedShop ? 'selected' : ''}>${esc(s.name)}${ctx.admin ? ` (${esc(s.status)})` : ''}</option>`).join('')}</select></label>` : ''}
       ${msg()}${body}</div></section>`;
@@ -503,6 +503,32 @@
       <h2>To do</h2>${todo.length ? todo.map(x => orderCard(x, ctx)).join('') : '<p class="dash-empty">You’re all caught up.</p>'}`;
   }
 
+  // ---------- Your account ----------
+  function accountPage(ctx) {
+    const who = `<article class="stage-panel"><h2>Login</h2><p>Signed in as <strong>${esc(ctx.session.user.email)}</strong>, ${ctx.isOwner ? 'the Finds owner' : ctx.admin ? 'a Finds admin' : 'a seller'}.</p><p><a href="#/set-password">Change your password</a></p></article>`;
+    if (ctx.isOwner) return who + '<article class="stage-panel"><h2>Delete account</h2><p>The owner account can’t be deleted. It is the only account that can add and remove admins.</p></article>';
+    const open = ctx.admin ? [] : ctx.orders.filter(o => !['completed', 'returned', 'cancelled'].includes(o.status));
+    const owed = ctx.admin ? 0 : ctx.balances.filter(b => ctx.shops.some(s => s.id === b.shop_id)).reduce((t, b) => t + Number(b.balance || 0), 0);
+    const blockers = [open.length ? `You have ${open.length} open order${open.length === 1 ? '' : 's'}. <a href="#/dashboard/orders">Finish or cancel ${open.length === 1 ? 'it' : 'them'}</a> first.` : '', owed > 0 ? `You owe Finds ${money(owed)} in commission. <a href="#/dashboard/balance">Pay it</a> and wait for Finds to confirm it.` : ''].filter(Boolean);
+    const what = ctx.admin
+      ? 'This deletes your admin login straight away. Records you made, like payments you confirmed, are kept and show as made by a deleted account.'
+      : 'This deletes your login straight away. Your shop is hidden from buyers and suspended. Its orders and commission history are kept for Finds’ records, and Finds admins are told.';
+    return who + `<article class="stage-panel account-delete"><h2>Delete account</h2><p>${what} You can’t undo this.</p>${blockers.length ? `<ul class="dash-callout is-danger">${blockers.map(b => `<li>${b}</li>`).join('')}</ul>` : ''}
+      <form id="delete-account"><label>Your password<input name="password" type="password" required autocomplete="current-password"></label><button class="is-danger" type="submit">Delete my account</button></form></article>`;
+  }
+  function bindAccount(root) {
+    const f = root.querySelector('#delete-account');
+    if (!f) return;
+    f.onsubmit = async e => {
+      e.preventDefault();
+      if (!await ask('Delete your account?', 'You can’t undo this. You’ll be signed out and your login stops working straight away.', 'Delete account', true)) return;
+      const b = f.querySelector('button'); b.disabled = true;
+      const {data, error} = await c.rpc('delete_my_account', {p_password: f.elements.password.value});
+      if (error || data?.error) { b.disabled = false; say(error ? cleanError(error) : data.error, true); flush(); return; }
+      await c.auth.signOut({scope: 'local'}); selectedShop = ''; say('Your account has been deleted.'); location.hash = '#/dashboard';
+    };
+  }
+
   // ---------- Data and routing ----------
   async function render(root, route = 'dashboard', page = '', focus = '') {
     if (page === 'status-log') page = 'activity';
@@ -510,7 +536,7 @@
     const {data: {session}, error: sessionError} = await c.auth.getSession();
     if (route === 'set-password') return passwordPage(root, session);
     if (sessionError || !session) return loginPage(root);
-    const {data: profile, error: profileError} = await c.from('profiles').select('role').eq('id', session.user.id).maybeSingle();
+    const {data: profile, error: profileError} = await c.from('profiles').select('role,is_owner').eq('id', session.user.id).maybeSingle();
     if (!profileError && (!profile || profile.role === 'buyer')) { location.hash = '#/account'; return; }
     if (profileError) { root.innerHTML = `<section class="stage-dashboard"><h1>Dashboard unavailable</h1><p>${esc(cleanError(profileError))}</p></section>`; return; }
     const admin = profile.role === 'admin';
@@ -531,10 +557,10 @@
       const productsQ = allRows(admin ? c.from('products').select('*').order('updated_at', {ascending: false}) : c.from('products').select('*').order('updated_at', {ascending: false}));
       const eventsQ = allRows(c.from('finds_order_events').select('*').order('occurred_at'));
       const notesQ = c.from('finds_notifications').select('*').order('id', {ascending: false}).limit(page === 'notifications' ? 100 : 30);
-      const balancesQ = page === '' ? c.rpc('finds_commission_balances') : Promise.resolve({data: []});
+      const balancesQ = page === '' || page === 'account' ? c.rpc('finds_commission_balances') : Promise.resolve({data: []});
       const sentQ = admin && page === '' ? c.from('finds_commission_payments').select('id', {count: 'exact', head: true}).eq('status', 'Sent') : Promise.resolve({count: 0});
       const [settingsR, orders, allProducts, events, notesR, balancesR, sentR] = await Promise.all([settingsQ, ordersQ, productsQ, eventsQ, notesQ, balancesQ, sentQ]);
-      const ctx = {session, admin, shops, allShops, shop, settings: settingsR.data, orders: admin ? orders : orders.filter(o => shops.some(s => s.id === o.shop_id)), allProducts, events, notes: notesR.data || [], balances: balancesR.data || [], paymentsToConfirm: sentR.count || 0};
+      const ctx = {session, admin, shops, allShops, shop, settings: settingsR.data, orders: admin ? orders : orders.filter(o => shops.some(s => s.id === o.shop_id)), allProducts, events, notes: notesR.data || [], balances: balancesR.data || [], paymentsToConfirm: sentR.count || 0, isOwner: !!profile.is_owner};
       ctx.products = shop ? allProducts.filter(p => p.shop_id === shop.id) : [];
       if (admin) {
         const [accounts, activity, logs, emails] = await Promise.all([allRows(c.rpc('admin_accounts')), allRows(c.from('finds_activity').select('*').order('occurred_at', {ascending: false})), allRows(c.rpc('admin_status_log')), allRows(c.from('finds_emails').select('*').order('id', {ascending: false}))]);
@@ -546,7 +572,7 @@
         : {orders: ctx.orders.filter(o => o.status === 'confirmed' || o.cancel_request_status === 'open').length, notifications: unread};
       const nav = document.querySelector('[data-nav="dashboard"]');
       if (nav) { nav.querySelector('.waiting-count')?.remove(); const n = admin ? 0 : ctx.badges.orders; if (n) { const b = document.createElement('span'); b.className = 'waiting-count'; b.textContent = String(n); b.setAttribute('aria-label', `${n} orders need action`); nav.appendChild(b); } }
-      const tabs = [...navTabs(admin).map(t => t[0]), ...(admin ? ['shop'] : [])];
+      const tabs = [...navTabs(admin).map(t => t[0]), 'account', ...(admin ? ['shop'] : [])];
       if (!tabs.includes(page)) page = '';
       let body;
       const target = page === 'orders' && focus ? ctx.orders.find(o => o.order_number === focus) : null;
@@ -560,6 +586,7 @@
       else if (page === 'settings') body = settingsPage(ctx);
       else if (page === 'system-check') body = await systemPage(ctx);
       else if (page === 'notifications') body = notificationsPage(ctx);
+      else if (page === 'account') body = accountPage(ctx);
       else body = overviewPage(ctx);
       root.innerHTML = shell(ctx, page, body);
       bindShell(root, ctx, page);
@@ -574,6 +601,7 @@
       if (page === 'admins') bindAdmins(root, ctx, page);
       if (page === 'system-check') bindSystem(root);
       if (page === 'notifications') bindNotifications(root, page);
+      if (page === 'account') bindAccount(root);
     } catch (err) {
       root.innerHTML = `<section class="stage-dashboard"><h1>Dashboard unavailable</h1><p class="message is-error">${esc(cleanError(err))}</p><button type="button" id="retry">Try again</button><button type="button" class="danger" id="signout">Sign out</button></section>`;
       root.querySelector('#retry').onclick = () => render(root, route, page);

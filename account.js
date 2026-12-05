@@ -136,8 +136,18 @@
     const pendingEmail = session.user.new_email;
     body.innerHTML = `<form id="details" class="finds-form form-narrow"><h2>Your details</h2>${field('Name', `<input name="name" maxlength="120" autocomplete="name" value="${esc(profile?.full_name || '')}">`)}${field('Phone', `<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01X XXXX XXXX" value="${esc((profile?.phone || '').replace(/^\+2/, ''))}">`)}<p class="field-hint">Used to fill in your orders. Your phone is only shared with the seller of an order you place.</p><button class="order-button">Save details</button><p class="form-feedback" role="status"></p></form>
       <form id="email" class="finds-form form-narrow"><h2>Email</h2>${field('Email address', `<input name="email" type="email" required autocomplete="email" value="${esc(session.user.email)}">`)}<p class="field-hint">${pendingEmail ? `Waiting for you to confirm ${esc(pendingEmail)}. Check that inbox for the link.` : 'We send order updates and sign-in links here.'}</p><button class="order-button">Change email</button><p class="form-feedback" role="status"></p></form>
-      <form id="password" class="finds-form form-narrow"><h2>Password</h2>${field('New password', '<input name="password" type="password" minlength="8" required autocomplete="new-password">')}<p class="field-hint">At least 8 characters.</p><button class="order-button">Change password</button><p class="form-feedback" role="status"></p></form>`;
-    const f = body.querySelector('#details'), em = body.querySelector('#email'), pw = body.querySelector('#password');
+      <form id="password" class="finds-form form-narrow"><h2>Password</h2>${field('New password', '<input name="password" type="password" minlength="8" required autocomplete="new-password">')}<p class="field-hint">At least 8 characters.</p><button class="order-button">Change password</button><p class="form-feedback" role="status"></p></form>
+      <form id="delete-account" class="finds-form form-narrow account-delete"><h2>Delete account</h2><p class="field-hint">This deletes your login, saved details and addresses. Orders you’ve placed stay with their sellers so they can deliver them and handle returns, and you can still track them with the order number and your phone.</p>${field('Your password', '<input name="password" type="password" required autocomplete="current-password">')}<button class="finds-btn is-danger">Delete my account</button><p class="form-feedback" role="status"></p></form>`;
+    const f = body.querySelector('#details'), em = body.querySelector('#email'), pw = body.querySelector('#password'), del = body.querySelector('#delete-account');
+    del.onsubmit = async e => {
+      e.preventDefault(); const out = del.querySelector('.form-feedback'), b = del.querySelector('button');
+      const sure = window.FINDS_UI ? await window.FINDS_UI.confirm({title: 'Delete your account?', body: 'You can’t undo this. Your saved details and addresses are deleted straight away.', confirm: 'Delete account', cancel: 'Keep my account', danger: true}) : window.confirm('Delete your account? You can’t undo this.');
+      if (!sure) return;
+      b.disabled = true; setFeedback(out, 'Deleting…', 'pending');
+      const {data, error} = await c.rpc('delete_my_account', {p_password: del.elements.password.value});
+      if (error || data?.error) { setFeedback(out, error ? cleanError(error) : data.error, 'error'); b.disabled = false; return; }
+      await c.auth.signOut({scope: 'local'}); notice = 'Your account has been deleted.'; go('');
+    };
     f.onsubmit = async e => {
       e.preventDefault(); const out = f.querySelector('.form-feedback');
       setFeedback(out, 'Saving…', 'pending');
