@@ -31,6 +31,25 @@ Deno.serve(async (req) => {
       return reply({senderStatus:'unknown',reason:'config_indeterminate'});
     } catch {return reply({senderStatus:'unknown',reason:'management_unreachable'});}
   }
+  if (body.action === 'invite-admin') {
+    // Only the owner can create admins. The role is read from the database, never from the request.
+    const {data:me} = await caller.from('profiles').select('role,is_owner').eq('id',who.user.id).maybeSingle();
+    if (me?.role !== 'admin' || me?.is_owner !== true) return reply({error:'Only the Finds owner can invite admins'},403);
+    const email=String(body.email||'').trim().toLowerCase(), fullName=String(body.fullName||'').trim().slice(0,120);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({error:'Valid email required'},400);
+    const {data:generated,error:linkError}=await service.auth.admin.generateLink({type:'invite',email,options:{redirectTo}});
+    if(linkError || !generated.user || !generated.properties?.action_link) {
+      const exists=/already|registered|exists/i.test(linkError?.message||'');
+      return reply({error:exists?'This email already has a Finds account. Use a different email for the admin account.':(linkError?.message||'Could not create invite')},exists?409:400);
+    }
+    const id=generated.user.id;
+    const {data:existingProfile}=await service.from('profiles').select('role').eq('id',id).maybeSingle();
+    if(existingProfile) return reply({error:'This email already has a Finds account. Use a different email for the admin account.'},409);
+    const {error:profileError}=await service.from('profiles').insert({id,role:'admin',full_name:fullName});
+    if(profileError) return reply({error:profileError.message},400);
+    await service.from('finds_activity').insert({actor_id:who.user.id,kind:'account',entity_id:id,message:`Admin invited: ${email}`});
+    return reply({inviteLink:generated.properties.action_link});
+  }
   if (body.action === 'attach-orphan') {
     const shopId=String(body.shopId||''), email=String(body.email||'').trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({error:'Valid seller email required'},400);

@@ -72,7 +72,7 @@
     };
   }
   function passwordPage(root, session) {
-    root.innerHTML = `<section class="stage-dashboard is-solo"><p class="dash-kicker">For sellers</p><h1>Set your password</h1>${msg(true)}${session ? '<form id="password-form"><label>New password<input name="password" type="password" minlength="8" required autocomplete="new-password"></label><button>Save password</button></form>' : '<p>This link has expired or is invalid. Ask for a new one.</p>'}</section>`;
+    root.innerHTML = `<section class="stage-dashboard is-solo"><p class="dash-kicker">Your Finds account</p><h1>Set your password</h1>${msg(true)}${session ? '<form id="password-form"><label>New password<input name="password" type="password" minlength="8" required autocomplete="new-password"></label><button>Save password</button></form>' : '<p>This link has expired or is invalid. Ask for a new one.</p>'}</section>`;
     notice = '';
     const form = root.querySelector('#password-form');
     if (form) form.onsubmit = async e => {
@@ -85,7 +85,7 @@
 
   // ---------- Layout ----------
   const sellerTabs = [['', 'Overview'], ['orders', 'Orders'], ['products', 'Products'], ['shop', 'Shop'], ['balance', 'Balance']];
-  const adminTabs = [['', 'Overview'], ['review', 'Review'], ['orders', 'Orders'], ['products', 'Products'], ['sellers', 'Sellers'], ['commissions', 'Commissions'], ['activity', 'Activity'], ['settings', 'Settings'], ['system-check', 'System']];
+  const adminTabs = [['', 'Overview'], ['review', 'Review'], ['orders', 'Orders'], ['products', 'Products'], ['sellers', 'Sellers'], ['commissions', 'Commissions'], ['activity', 'Activity'], ['admins', 'Admins'], ['settings', 'Settings'], ['system-check', 'System']];
   function shell(ctx, page, body) {
     const tabs = ctx.admin ? adminTabs : sellerTabs;
     const badge = k => { const n = ctx.badges?.[k]; return n ? `<span class="dash-count" aria-label="${n} need attention">${n}</span>` : ''; };
@@ -380,6 +380,38 @@
     const count = k => week.filter(e => e.status === k).length, failed = week.filter(e => e.status === 'failed');
     return `<p>Order emails, last 7 days: ${count('sent')} sent · ${count('pending') + count('sending')} queued · ${failed.length} failed · ${count('skipped')} not sent</p>${failed.length ? `<p class="stage-warning">Latest failure: ${esc(failed[0].last_error)}</p>` : ''}`;
   }
+  async function adminsPage(ctx) {
+    const [{data: list, error}, {data: me}] = await Promise.all([c.rpc('admin_list_admins'), c.from('profiles').select('is_owner').eq('id', ctx.session.user.id).maybeSingle()]);
+    if (error) return `<p class="message is-error">${esc(cleanError(error))}</p>`;
+    ctx.isOwner = !!me?.is_owner;
+    return `<div class="stage-panel"><h2>Admins</h2><p class="dash-note">The same login works here and in the Finds Importer app. ${ctx.isOwner ? 'You’re the owner: you can invite and remove admins.' : 'Only the Finds owner can invite or remove admins.'}</p>
+      <ul class="admin-list">${list.map(a => `<li><strong>${esc(a.full_name || a.email)}</strong> ${esc(a.email)} · ${a.is_owner ? 'Owner' : 'Admin'} · ${a.last_sign_in_at ? 'last sign-in ' + esc(when(a.last_sign_in_at)) : 'invited, not signed in yet'} ${ctx.isOwner && !a.is_owner ? `<button type="button" class="danger" data-revoke="${esc(a.id)}" data-email="${esc(a.email)}">Remove access</button>` : ''}</li>`).join('')}</ul></div>
+      ${ctx.isOwner ? `<div class="stage-panel"><h2>Invite an admin</h2><p class="dash-note">They get a link to choose a password. Admins can see all orders, buyers’ details and money. The email must not already have a Finds account.</p><form id="invite-admin"><label>Email<input name="email" type="email" required></label><label>Name (optional)<input name="name" maxlength="120"></label><button>Create admin invite</button></form><div id="admin-invite-result" role="status"></div></div>` : ''}`;
+  }
+  function bindAdmins(root, ctx, page) {
+    root.querySelectorAll('[data-revoke]').forEach(b => b.onclick = async () => {
+      if (!await ask('Remove admin access?', `${b.dataset.email} loses admin access straight away, here and in the Finds Importer. Their account becomes an ordinary buyer account.`, 'Remove access', true)) return;
+      b.disabled = true;
+      const {error} = await c.rpc('owner_revoke_admin', {p_user: b.dataset.revoke});
+      if (error) fail(error); else say('Admin access removed.');
+      render(root, 'dashboard', page);
+    });
+    const f = root.querySelector('#invite-admin');
+    if (f) f.onsubmit = async e => {
+      e.preventDefault();
+      const email = f.email.value.trim().toLowerCase(), out = root.querySelector('#admin-invite-result');
+      if (!await ask('Invite this admin?', `${email} will be able to manage everything on Finds once they set a password.`, 'Create invite')) return;
+      const b = f.querySelector('button'); b.disabled = true;
+      const {data, error} = await c.functions.invoke('invite-seller', {body: {action: 'invite-admin', email, fullName: f.name.value.trim()}});
+      b.disabled = false;
+      let problem = data?.error;
+      if (error && !problem) { try { problem = (await error.context.json()).error; } catch { problem = cleanError(error); } }
+      if (problem) { out.innerHTML = `<p class="message is-error">${esc(problem)}</p>`; return; }
+      out.innerHTML = `<p class="message">Admin invite ready for ${esc(email)}. Send them this link; it lets them choose a password.</p><label>Invite link<input readonly value="${esc(data.inviteLink)}" id="admin-invite-link"></label><button type="button" id="copy-admin-link">Copy link</button>`;
+      root.querySelector('#copy-admin-link').onclick = async () => { const i = root.querySelector('#admin-invite-link'); try { await navigator.clipboard.writeText(i.value); } catch { i.select(); document.execCommand('copy'); } root.querySelector('#copy-admin-link').textContent = 'Copied'; };
+      f.reset();
+    };
+  }
   async function systemPage(ctx) {
     let system = null, sender = 'unknown';
     try { const r = await c.rpc('finds_system_check'); if (r.error) throw r.error; system = r.data; } catch (err) { fail(err); }
@@ -468,6 +500,7 @@
       else if (page === 'sellers') body = sellersPage(ctx);
       else if (page === 'review') body = reviewPage(ctx);
       else if (page === 'activity') body = activityPage(ctx);
+      else if (page === 'admins') body = await adminsPage(ctx);
       else if (page === 'settings') body = settingsPage(ctx);
       else if (page === 'system-check') body = await systemPage(ctx);
       else body = overviewPage(ctx);
@@ -480,6 +513,7 @@
       if (page === 'sellers') bindSellers(root, ctx, page);
       if (page === 'review') bindReview(root, page, ctx);
       if (page === 'settings') bindSettings(root, page);
+      if (page === 'admins') bindAdmins(root, ctx, page);
       if (page === 'system-check') bindSystem(root);
     } catch (err) {
       root.innerHTML = `<section class="stage-dashboard"><h1>Dashboard unavailable</h1><p class="message is-error">${esc(cleanError(err))}</p><button type="button" id="retry">Try again</button><button type="button" class="danger" id="signout">Sign out</button></section>`;
