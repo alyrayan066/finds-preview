@@ -15,6 +15,15 @@ Deno.serve(async (req) => {
   const service = createClient(url,secret,{auth:{autoRefreshToken:false,persistSession:false}});
   // Never derive a redirect from a caller-supplied URL.
   const redirectTo = Deno.env.get('FINDS_INVITE_REDIRECT') || 'https://alyrayan066.github.io/finds-preview/';
+  // Link previews (WhatsApp, Instagram, email scanners) open links before the person does. A link
+  // straight to /auth/v1/verify would be used up by that preview, so hand out a page on the site
+  // that redeems the token only when the person submits their new password.
+  const safeLink = (generated: any, type: 'invite'|'recovery') => {
+    const hashed = generated?.properties?.hashed_token;
+    if (!hashed) return '';
+    const u = new URL(redirectTo); u.searchParams.set('finds_link', hashed); u.searchParams.set('finds_type', type);
+    return u.toString();
+  };
   if (body.action === 'sender-status') {
     // Read-only, narrowly scoped management token lives only in function secrets.
     // Never expose the raw config: it can contain SMTP credentials and other secrets.
@@ -51,7 +60,22 @@ Deno.serve(async (req) => {
     const {error:profileError}=await service.from('profiles').insert({id,role:'admin',full_name:fullName});
     if(profileError) return reply({error:profileError.message},400);
     await service.from('finds_activity').insert({actor_id:who.user.id,kind:'account',entity_id:id,message:`Admin invited: ${email}`});
-    return reply({inviteLink:generated.properties.action_link});
+    return reply({inviteLink:safeLink(generated,'invite')});
+  }
+  if (body.action === 'admin-link') {
+    // A fresh password link for another admin, for when their first link was lost or used up.
+    const {data:me} = await caller.from('profiles').select('role,is_owner').eq('id',who.user.id).maybeSingle();
+    if (me?.role !== 'admin' || me?.is_owner !== true) return reply({error:'Only the Finds owner can do this'},403);
+    const userId=String(body.userId||'');
+    const {data:target,error:targetError}=await service.from('profiles').select('role,is_owner').eq('id',userId).maybeSingle();
+    if(targetError || target?.role!=='admin' || target?.is_owner) return reply({error:'That account isn’t another admin'},409);
+    const {data:account,error:accountError}=await service.auth.admin.getUserById(userId);
+    if(accountError || !account.user?.email) return reply({error:'Admin account not found'},404);
+    const {data:generated,error:linkError}=await service.auth.admin.generateLink({type:'recovery',email:account.user.email,options:{redirectTo}});
+    const link=safeLink(generated,'recovery');
+    if(linkError || !link) return reply({error:'Could not create a new link'},400);
+    await service.from('finds_activity').insert({actor_id:who.user.id,kind:'account',entity_id:userId,message:`New admin password link: ${account.user.email}`});
+    return reply({inviteLink:link});
   }
   if (body.action === 'attach-orphan') {
     const shopId=String(body.shopId||''), email=String(body.email||'').trim().toLowerCase();
@@ -68,7 +92,7 @@ Deno.serve(async (req) => {
     if(profileError) return reply({error:profileError.message},400);
     const {data:updated,error:updateError}=await service.from('shops').update({owner_id:id}).eq('id',shopId).is('owner_id',null).select('id').maybeSingle();
     if(updateError || !updated) return reply({error:'Could not attach seller; shop may have changed'},409);
-    return reply({inviteLink:generated.properties.action_link});
+    return reply({inviteLink:safeLink(generated,'invite')});
   }
   if (body.action === 'test-reset') {
     const {data:shop}=await service.from('shops').select('owner_id').eq('id',String(body.shopId||'')).maybeSingle();
@@ -89,8 +113,8 @@ Deno.serve(async (req) => {
     const {data:account,error:accountError}=await service.auth.admin.getUserById(shop.owner_id);
     if(accountError || !account.user?.email) return reply({error:'Seller account not found'},404);
     const {data:generated,error:linkError}=await service.auth.admin.generateLink({type:'recovery',email:account.user.email,options:{redirectTo}});
-    if(linkError || !generated.properties?.action_link) return reply({error:'Could not create seller link'},400);
-    return reply({inviteLink:generated.properties.action_link});
+    if(linkError || !generated.properties?.hashed_token) return reply({error:'Could not create seller link'},400);
+    return reply({inviteLink:safeLink(generated,'recovery')});
   }
   const email = String(body.email || '').trim().toLowerCase(), shopName = String(body.shopName || '').trim();
   const otherCitiesDays=String(body.otherCitiesDays || '').trim();
@@ -108,7 +132,7 @@ Deno.serve(async (req) => {
   if (!emailSent) {
     const {data:generated,error:linkError} = await service.auth.admin.generateLink({type:'invite',email,options:{redirectTo}});
     if (linkError || !generated.user || !generated.properties?.action_link) return reply({error:linkError?.message || 'Could not create invite',emailSent,emailError},400);
-    sellerId = generated.user.id; inviteLink = generated.properties.action_link;
+    sellerId = generated.user.id; inviteLink = safeLink(generated,'invite');
   }
   const {error:profileError} = await service.from('profiles').upsert({id:sellerId,role:'seller'},{onConflict:'id',ignoreDuplicates:true});
   if (profileError) return reply({error:profileError.message},400);

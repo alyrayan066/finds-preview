@@ -72,13 +72,25 @@
     };
   }
   function passwordPage(root, session) {
-    root.innerHTML = `<section class="stage-dashboard is-solo"><p class="dash-kicker">Your Finds account</p><h1>Set your password</h1>${msg(true)}${session ? '<form id="password-form"><label>New password<input name="password" type="password" minlength="8" required autocomplete="new-password"></label><button>Save password</button></form>' : '<p>This link has expired or is invalid. Ask for a new one.</p>'}</section>`;
+    const link = window.FINDS_LINK;
+    const canSet = !!link || !!session;
+    root.innerHTML = `<section class="stage-dashboard is-solo"><p class="dash-kicker">Your Finds account</p><h1>Set your password</h1>${msg(true)}${canSet ? `${link ? '<p>Choose a password for your Finds account. You’ll use it to sign in on this website and in the Finds Importer app.</p>' : ''}<form id="password-form"><label>New password<input name="password" type="password" minlength="8" required autocomplete="new-password"></label><button>Save password</button></form>` : '<p>This link has expired or is invalid. Ask for a new one.</p>'}</section>`;
     notice = '';
     const form = root.querySelector('#password-form');
     if (form) form.onsubmit = async e => {
       e.preventDefault();
+      const button = form.querySelector('button'); button.disabled = true;
+      if (link) {
+        const {error: linkError} = await c.auth.verifyOtp({token_hash: link.token, type: link.type});
+        if (linkError) {
+          window.FINDS_LINK = null; history.replaceState(null, '', location.pathname + '#/set-password');
+          say('This link has expired or was already used. Ask for a new one.', true);
+          return passwordPage(root, null);
+        }
+        window.FINDS_LINK = null; history.replaceState(null, '', location.pathname + location.hash);
+      }
       const {error} = await c.auth.updateUser({password: form.password.value});
-      if (error) { fail(error); return passwordPage(root, session); }
+      if (error) { fail(error); const {data: {session: now}} = await c.auth.getSession(); return passwordPage(root, now); }
       say('Password saved.'); window.FINDS_INVITE_RETURN = false; location.hash = '#/dashboard';
     };
   }
@@ -385,7 +397,7 @@
     if (error) return `<p class="message is-error">${esc(cleanError(error))}</p>`;
     ctx.isOwner = !!me?.is_owner;
     return `<div class="stage-panel"><h2>Admins</h2><p class="dash-note">The same login works here and in the Finds Importer app. ${ctx.isOwner ? 'You’re the owner: you can invite and remove admins.' : 'Only the Finds owner can invite or remove admins.'}</p>
-      <ul class="admin-list">${list.map(a => `<li><strong>${esc(a.full_name || a.email)}</strong> ${esc(a.email)} · ${a.is_owner ? 'Owner' : 'Admin'} · ${a.last_sign_in_at ? 'last sign-in ' + esc(when(a.last_sign_in_at)) : 'invited, not signed in yet'} ${ctx.isOwner && !a.is_owner ? `<button type="button" class="danger" data-revoke="${esc(a.id)}" data-email="${esc(a.email)}">Remove access</button>` : ''}</li>`).join('')}</ul></div>
+      <ul class="admin-list">${list.map(a => `<li><strong>${esc(a.full_name || a.email)}</strong> ${esc(a.email)} · ${a.is_owner ? 'Owner' : 'Admin'} · ${a.last_sign_in_at ? 'last sign-in ' + esc(when(a.last_sign_in_at)) : 'invited, not signed in yet'} ${ctx.isOwner && !a.is_owner ? `<button type="button" data-admin-link="${esc(a.id)}" data-email="${esc(a.email)}">New password link</button> <button type="button" class="danger" data-revoke="${esc(a.id)}" data-email="${esc(a.email)}">Remove access</button>` : ''}</li>`).join('')}</ul><div id="admin-link-result" role="status"></div></div>
       ${ctx.isOwner ? `<div class="stage-panel"><h2>Invite an admin</h2><p class="dash-note">They get a link to choose a password. Admins can see all orders, buyers’ details and money. The email must not already have a Finds account.</p><form id="invite-admin"><label>Email<input name="email" type="email" required></label><label>Name (optional)<input name="name" maxlength="120"></label><button>Create admin invite</button></form><div id="admin-invite-result" role="status"></div></div>` : ''}`;
   }
   function bindAdmins(root, ctx, page) {
@@ -396,6 +408,21 @@
       if (error) fail(error); else say('Admin access removed.');
       render(root, 'dashboard', page);
     });
+    const showLink = (out, text, link, id) => {
+      out.innerHTML = `<p class="message">${esc(text)}</p><label>Link<input readonly value="${esc(link)}" id="${id}"></label><button type="button" id="${id}-copy">Copy link</button>`;
+      root.querySelector(`#${id}-copy`).onclick = async () => { const i = root.querySelector(`#${id}`); try { await navigator.clipboard.writeText(i.value); } catch { i.select(); document.execCommand('copy'); } root.querySelector(`#${id}-copy`).textContent = 'Copied'; };
+    };
+    const fnProblem = async (data, error) => { let problem = data?.error; if (error && !problem) { try { problem = (await error.context.json()).error; } catch { problem = cleanError(error); } } return problem; };
+    root.querySelectorAll('[data-admin-link]').forEach(b => b.onclick = async () => {
+      if (!await ask('Make a new password link?', `Use this when ${b.dataset.email} lost their link or it says it has expired. The new link lets them choose a password.`, 'Make link')) return;
+      b.disabled = true;
+      const out = root.querySelector('#admin-link-result');
+      const {data, error} = await c.functions.invoke('invite-seller', {body: {action: 'admin-link', userId: b.dataset.adminLink}});
+      b.disabled = false;
+      const problem = await fnProblem(data, error);
+      if (problem) { out.innerHTML = `<p class="message is-error">${esc(problem)}</p>`; return; }
+      showLink(out, `New password link for ${b.dataset.email}. Send it to them; it opens the Finds website, where they choose a password.`, data.inviteLink, 'admin-new-link');
+    });
     const f = root.querySelector('#invite-admin');
     if (f) f.onsubmit = async e => {
       e.preventDefault();
@@ -404,11 +431,9 @@
       const b = f.querySelector('button'); b.disabled = true;
       const {data, error} = await c.functions.invoke('invite-seller', {body: {action: 'invite-admin', email, fullName: f.name.value.trim()}});
       b.disabled = false;
-      let problem = data?.error;
-      if (error && !problem) { try { problem = (await error.context.json()).error; } catch { problem = cleanError(error); } }
+      const problem = await fnProblem(data, error);
       if (problem) { out.innerHTML = `<p class="message is-error">${esc(problem)}</p>`; return; }
-      out.innerHTML = `<p class="message">Admin invite ready for ${esc(email)}. Send them this link; it lets them choose a password.</p><label>Invite link<input readonly value="${esc(data.inviteLink)}" id="admin-invite-link"></label><button type="button" id="copy-admin-link">Copy link</button>`;
-      root.querySelector('#copy-admin-link').onclick = async () => { const i = root.querySelector('#admin-invite-link'); try { await navigator.clipboard.writeText(i.value); } catch { i.select(); document.execCommand('copy'); } root.querySelector('#copy-admin-link').textContent = 'Copied'; };
+      showLink(out, `Admin invite ready for ${email}. Send them this link; it lets them choose a password.`, data.inviteLink, 'admin-invite-link');
       f.reset();
     };
   }
