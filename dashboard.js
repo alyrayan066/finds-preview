@@ -6,7 +6,7 @@
   const sampleDelivery = s => s.delivery_is_sample === true || (s.delivery_is_sample == null && ['velvet-loop','cobalt-club','sunday-elsewhere'].includes(s.id) && s.other_cities_days === '3-5' && Array.isArray(s.delivery_times) && s.delivery_times.length === 2 && s.delivery_times.some(d => d.city === 'Alexandria' && d.days === '1-2') && s.delivery_times.some(d => d.city === 'Cairo' && d.days === '2-3'));
   const cityOptions = value => cities.map(s => `<option ${s === value ? 'selected' : ''}>${esc(s)}</option>`).join('');
   const listOptions = (items, value, allowEmpty = false) => `${allowEmpty ? '<option value="">Choose one</option>' : ''}${items.map(v => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(v)}</option>`).join('')}`;
-  const siteUrl = () => location.origin + location.pathname;
+  const siteUrl = () => window.FINDS_SITE.href;
   const orderDetails = (o, shopName) => `${o.order_number}\nShop: ${shopName}\nPiece: ${o.product_name}\nPrice: EGP ${o.price}\nBuyer: ${o.buyer_name}\nPhone: ${o.phone}${o.buyer_email ? '\nEmail: ' + o.buyer_email : ''}\nCity: ${o.city}\nAddress: ${o.address}${o.map_link ? '\nMap: ' + o.map_link : ''}`;
   const money = n => `EGP ${Number(n || 0).toLocaleString('en-US', {maximumFractionDigits: 2})}`;
   const when = d => d ? new Date(d).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}) : '—';
@@ -83,11 +83,11 @@
       if (link) {
         const {error: linkError} = await c.auth.verifyOtp({token_hash: link.token, type: link.type});
         if (linkError) {
-          window.FINDS_LINK = null; history.replaceState(null, '', location.pathname + '#/set-password');
+          window.FINDS_LINK = null; history.replaceState(null, '', window.FINDS_SITE.pathname + '#/set-password');
           say('This link has expired or was already used. Ask for a new one.', true);
           return passwordPage(root, null);
         }
-        window.FINDS_LINK = null; history.replaceState(null, '', location.pathname + location.hash);
+        window.FINDS_LINK = null; history.replaceState(null, '', window.FINDS_SITE.pathname + location.hash);
       }
       const {error} = await c.auth.updateUser({password: form.password.value});
       if (error) { fail(error); const {data: {session: now}} = await c.auth.getSession(); return passwordPage(root, now); }

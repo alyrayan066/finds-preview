@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Hourly rebuild so new pieces get their own page, share preview and sitemap entry.
+  schedule:
+    - cron: '17 * * * *'
 permissions:
   contents: read
   pages: write
@@ -17,6 +20,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
       - name: Configure Pages
+        id: pages
         uses: actions/configure-pages@v5
       - name: Extract the site bundle
         run: |
@@ -52,6 +56,20 @@ jobs:
           page.write_text(html, encoding='utf-8')
           print(f'Stamped {stamped} links with build {build}')
           PY
+      - name: Set up Python for page building
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install image tools
+        run: pip install --disable-pip-version-check pillow==13.0.0 cairosvg==2.9.1
+      - name: Restore preview cards
+        uses: actions/cache@v4
+        with:
+          path: .og-cache
+          key: og-cards-${{ github.run_id }}
+          restore-keys: og-cards-
+      - name: Write product and shop pages, previews and sitemap
+        run: python tools/site/prerender.py _site --site-url "${{ steps.pages.outputs.base_url }}/" --card-cache .og-cache
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

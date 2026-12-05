@@ -5,7 +5,7 @@
   const setFeedback = (el, text, state = '') => { el.textContent = text; el.className = `form-feedback${state ? ` is-${state}` : ''}`; };
   const cleanError = err => String(err?.message || err || 'Something went wrong. Please try again.').replace(/^FINDS:/, '');
   const cities = ['Alexandria','Cairo','Giza','Dakahlia','Red Sea','Beheira','Fayoum','Gharbia','Ismailia','Menofia','Minya','Qalyubia','New Valley','Suez','Aswan','Assiut','Beni Suef','Port Said','Damietta','Sharkia','South Sinai','Kafr El Sheikh','Matrouh','Luxor','Qena','North Sinai','Sohag'];
-  const siteUrl = () => location.origin + location.pathname;
+  const siteUrl = () => window.FINDS_SITE.href;
   let notice = '', noticeError = false, renderSeq = 0, prefillEmail = '';
   const noticeHtml = () => notice ? `<p class="form-feedback ${noticeError ? 'is-error' : 'is-success'}" role="${noticeError ? 'alert' : 'status'}">${esc(notice)}</p>` : '';
 
@@ -78,7 +78,7 @@
     if (seq !== renderSeq) return;
     if (returning) {
       window.FINDS_BUYER_RETURN = ''; window.FINDS_AUTH_ERROR = '';
-      history.replaceState(null, '', location.pathname + '#/account');
+      history.replaceState(null, '', window.FINDS_SITE.pathname + '#/account');
       page = '';
       if (linkError) { notice = 'That link has expired or was already used. Sign in, or ask for a new link.'; noticeError = true; }
       else if (returning === 'reset' && session) { newPassword(root); return; }
