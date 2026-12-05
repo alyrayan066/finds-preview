@@ -111,7 +111,7 @@ for (const [name, url] of [['account details', '#/account'], ['account orders', 
   const left = await leftover(d);
   ok(left.length === 0, `buyer ${name} has no English interface text left` + (left.length ? ': ' + left.slice(0, 6).join(' | ') : ''));
 }
-for (const [who, user, pages] of [['seller', seller, ['', 'orders', 'products', 'notifications', 'shop', 'reviews', 'balance', 'account']], ['admin', admin, ['', 'orders', 'commissions', 'sellers', 'products', 'reviews', 'admins', 'activity', 'settings', 'notifications']]]) {
+for (const [who, user, pages] of [['seller', seller, ['', 'orders', 'products', 'notifications', 'shop', 'reviews', 'stats', 'balance', 'account']], ['admin', admin, ['', 'stats', 'orders', 'commissions', 'sellers', 'products', 'reviews', 'admins', 'activity', 'settings', 'notifications']]]) {
   const p = await page({width: 1366, height: 900});
   await go(p, '#/dashboard');
   await p.fill('#login-form input[name=email]', user.email); await p.fill('#login-form input[name=password]', PW); await p.click('#login-form button'); await p.waitForTimeout(3000);

@@ -25,7 +25,7 @@
 <h3>To stop abuse</h3>
 <p>When you place or track an order, a one-way scrambled form of your internet (IP) address is kept for up to a day to limit repeated attempts. It can't be turned back into your address.</p>
 <h3>Visit counts</h3>
-<p>Finds counts page views per day, and the website a visitor came from (only its domain, such as instagram.com). These counts don't use cookies and don't store your IP address or anything that identifies you.</p>
+<p>Finds counts page views per day, and the website a visitor came from (only its domain, such as instagram.com). These counts don't use cookies and don't store your IP address or anything that identifies you. If your browser sends a Do Not Track or Global Privacy Control signal, nothing is counted.</p>
 <h3>On your device</h3>
 <p>Your browser keeps your language choice, the pieces you saved before signing in, and your sign-in session. Finds uses no advertising cookies or third-party trackers.</p>
 

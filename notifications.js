@@ -21,6 +21,7 @@
     nav.querySelector('.waiting-count')?.remove();
     if (!user) return;
     const {count, error} = await c.from('finds_notifications').select('id', {count: 'exact', head: true}).is('read_at', null);
+    nav.querySelectorAll('.waiting-count').forEach(b => b.remove());
     if (error || !count) return;
     const badge = document.createElement('span');
     badge.className = 'waiting-count'; badge.textContent = String(count);

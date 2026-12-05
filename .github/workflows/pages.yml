@@ -41,7 +41,7 @@ jobs:
                       shutil.copyfileobj(source, dest)
           # Overlay the verified Stage 2 frontend on the preserved original bundle.
           for name in ('index.html','app.js','account.js','bootstrap.js','config.js','finds.css',
-                       'dashboard.js','stage4.js','data.js','orders.js','notifications.js','saved.js','reviews.js','legal.js','i18n.js','i18n-ar.js','supabase-client.js'):
+                       'dashboard.js','stage4.js','data.js','orders.js','notifications.js','saved.js','reviews.js','legal.js','stats.js','i18n.js','i18n-ar.js','supabase-client.js'):
               shutil.copy2(Path(name), Path('_site') / name)
           for name in ('images','fonts','vendor'):
               shutil.copytree(Path(name), Path('_site') / name, dirs_exist_ok=True)

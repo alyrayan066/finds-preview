@@ -97,12 +97,12 @@
 
   // ---------- Layout ----------
   // Sections, grouped the way people think about the work. Admins also reach a shop's own page from Sellers.
-  const sellerNav = [['', [['', 'Overview'], ['orders', 'Orders'], ['products', 'Products'], ['notifications', 'Notifications']]], ['Your shop', [['shop', 'Shop details'], ['reviews', 'Reviews'], ['balance', 'Balance']]]];
-  const adminNav = [['', [['', 'Overview'], ['notifications', 'Notifications']]], ['Orders and money', [['orders', 'Orders'], ['commissions', 'Commissions']]], ['Sellers', [['sellers', 'Sellers'], ['products', 'Products'], ['reviews', 'Reviews']]], ['Team and setup', [['admins', 'Admins'], ['activity', 'Activity'], ['settings', 'Settings'], ['system-check', 'System']]]];
+  const sellerNav = [['', [['', 'Overview'], ['orders', 'Orders'], ['products', 'Products'], ['notifications', 'Notifications']]], ['Your shop', [['shop', 'Shop details'], ['reviews', 'Reviews'], ['stats', 'Stats'], ['balance', 'Balance']]]];
+  const adminNav = [['', [['', 'Overview'], ['stats', 'Stats'], ['notifications', 'Notifications']]], ['Orders and money', [['orders', 'Orders'], ['commissions', 'Commissions']]], ['Sellers', [['sellers', 'Sellers'], ['products', 'Products'], ['reviews', 'Reviews']]], ['Team and setup', [['admins', 'Admins'], ['activity', 'Activity'], ['settings', 'Settings'], ['system-check', 'System']]]];
   const navTabs = admin => (admin ? adminNav : sellerNav).flatMap(([, items]) => items);
   const pageIntro = {
-    seller: {reviews: 'What buyers said after their orders were completed.', '': 'What needs you today, at a glance.', orders: 'Every order for your shop, with the next step on each one.', products: 'Add pieces, edit them and change their status. Changes show on Finds straight away.', notifications: 'New orders and updates about your shop.', shop: 'What buyers see about your shop, how they pay you, and delivery times.', balance: 'Commission you owe Finds and the payments you’ve sent.'},
-    admin: {reviews: 'Every shop review. Hide anything that breaks the rules, with a reason.', '': 'The state of Finds at a glance. Details live on each page.', notifications: 'New orders, reported problems and payments.', orders: 'Follow every order. Sellers and buyers run them; you can watch, not change them.', commissions: 'What each shop owes, payments to confirm, and every sale.', sellers: 'Every shop and its seller. Open a shop to change its listing, details or seller login.', products: 'Pieces in one shop at a time.', admins: 'Who can sign in as a Finds admin.', activity: 'Everything that happened, newest first.', settings: 'Order timers and email switches.', 'system-check': 'Scheduled jobs and email health.'}
+    seller: {stats: 'How many people saw your shop and pieces, and how many ordered.', reviews: 'What buyers said after their orders were completed.', '': 'What needs you today, at a glance.', orders: 'Every order for your shop, with the next step on each one.', products: 'Add pieces, edit them and change their status. Changes show on Finds straight away.', notifications: 'New orders and updates about your shop.', shop: 'What buyers see about your shop, how they pay you, and delivery times.', balance: 'Commission you owe Finds and the payments you’ve sent.'},
+    admin: {stats: 'Visits, popular pieces and shops, where visitors came from, and orders.', reviews: 'Every shop review. Hide anything that breaks the rules, with a reason.', '': 'The state of Finds at a glance. Details live on each page.', notifications: 'New orders, reported problems and payments.', orders: 'Follow every order. Sellers and buyers run them; you can watch, not change them.', commissions: 'What each shop owes, payments to confirm, and every sale.', sellers: 'Every shop and its seller. Open a shop to change its listing, details or seller login.', products: 'Pieces in one shop at a time.', admins: 'Who can sign in as a Finds admin.', activity: 'Everything that happened, newest first.', settings: 'Order timers and email switches.', 'system-check': 'Scheduled jobs and email health.'}
   };
   function shell(ctx, page, body) {
     const tabs = navTabs(ctx.admin);
@@ -585,6 +585,7 @@
       else if (page === 'activity') body = activityPage(ctx);
       else if (page === 'admins') body = await adminsPage(ctx);
       else if (page === 'reviews') body = await window.FINDS_REVIEWS.dashboardPage(ctx);
+      else if (page === 'stats') body = await window.FINDS_STATS.dashboardPage(ctx);
       else if (page === 'settings') body = settingsPage(ctx);
       else if (page === 'system-check') body = await systemPage(ctx);
       else if (page === 'notifications') body = notificationsPage(ctx);
@@ -598,6 +599,7 @@
       if (page === 'orders') bindOrderFilters(root, page);
       if (page === 'products') bindProducts(root, ctx, page);
       if (page === 'shop') { bindShop(root, ctx, page); if (admin && shop) window.FINDS_REVIEWS.bindVerify(root, shop, (m, e) => { say(m, e); render(root, route, page); }); }
+      if (page === 'stats') window.FINDS_STATS.bindDashboard(root, () => render(root, route, page));
       if (page === 'reviews') window.FINDS_REVIEWS.bindDashboard(root, (m, e) => { say(m, e); render(root, route, page); });
       if (page === 'sellers') bindSellers(root, ctx, page);
       if (page === 'settings') bindSettings(root, page);

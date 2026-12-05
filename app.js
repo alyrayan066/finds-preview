@@ -571,6 +571,7 @@
     });
     const route = window.FINDS_BUYER_RETURN ? 'account' : window.FINDS_INVITE_RETURN || location.hash.startsWith('#access_token=') ? 'set-password' : (parts[0] || 'home');
     const id = parts[1] || '';
+    window.FINDS_STATS?.track(route, id);
     syncAddress(route, id);
     closeMenu();
     if (route === 'dashboard' || route === 'set-password') {
