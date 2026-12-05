@@ -412,7 +412,8 @@
       ['Your data and complaints', `We share your name, phone and address with the seller only to deliver your order. The Finds admin can see order history. For complaints or questions about your data, contact ${data.policyEmail || '[YOUR CONTACT DETAILS]'}.`]
     ];
     return `<div class="policy-layout"><section class="page-intro"><h1>How Finds works</h1><p>Clear and simple rules for ordering from an independent seller.</p></section>
-      <div class="policy-grid">${sections.map(([title, body]) => `<article class="policy-card"><h2>${escapeHTML(title)}</h2><p>${escapeHTML(body)}</p></article>`).join('')}</div></div>`;
+      <div class="policy-grid">${sections.map(([title, body]) => `<article class="policy-card"><h2>${escapeHTML(title)}</h2><p>${escapeHTML(body)}</p></article>`).join('')}</div>
+      <p class="policy-more"><a class="text-link" href="#/legal/buyers">Buyer policies</a> · <a class="text-link" href="#/legal/privacy">Privacy policy</a> · <a class="text-link" href="#/legal/terms">Terms of use</a> <span class="legal-draft-tag">Drafts</span></p></div>`;
   }
 
   const FINDS_INSTAGRAM = 'https://www.instagram.com/finds.egypt/';
@@ -635,6 +636,7 @@
       : route === 'browse' ? combinedPage(id, parts[2] || '')
       : route === 'product' ? productPage(id)
       : route === 'policy' ? policyPage()
+      : route === 'legal' && window.FINDS_LEGAL ? window.FINDS_LEGAL.page(id)
       : route === 'settings' ? settingsPage()
       : notFound();
     root.removeAttribute('data-prerendered');
@@ -655,6 +657,7 @@
     if (window.FINDS_SAVED) window.FINDS_SAVED.ready().then(() => window.FINDS_SAVED.paint(root));
     const titled = route === 'product' ? data.products.find(item => item.id === id)?.name
       : route === 'shop' ? shopFor(id)?.name
+      : route === 'legal' && window.FINDS_LEGAL ? window.FINDS_LEGAL.title(id)
       : route === 'home' ? '' : { items: 'All pieces', search: 'Search', shops: 'Shops', policy: 'How Finds works' }[route] || route.charAt(0).toUpperCase() + route.slice(1);
     const shown = route === 'product' ? data.products.find(item => item.id === id) : null;
     setMeta(titled ? `${titled} — finds` : 'finds — Your style. All in one place.',

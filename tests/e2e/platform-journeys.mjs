@@ -470,7 +470,7 @@ ok(((await anon.from('buyer_products').select('id').eq('id', draftPiece || 'none
 r = await fn('invite-seller', {email: `x3${stamp}@finds.test`, shopName: 'X'}); ok(r.status >= 400, 'anonymous visitors cannot invite sellers');
 r = await fn('orders', {action: 'test-alert'}); ok(r.status === 401, 'anonymous visitors cannot send admin alerts');
 // Secrets in the website
-const files = ['index.html', 'app.js', 'account.js', 'bootstrap.js', 'config.js', 'dashboard.js', 'stage4.js', 'data.js', 'orders.js', 'notifications.js', 'saved.js', 'reviews.js', 'i18n.js', 'i18n-ar.js', 'supabase-client.js'];
+const files = ['index.html', 'app.js', 'account.js', 'bootstrap.js', 'config.js', 'dashboard.js', 'stage4.js', 'data.js', 'orders.js', 'notifications.js', 'saved.js', 'legal.js', 'reviews.js', 'i18n.js', 'i18n-ar.js', 'supabase-client.js'];
 const leaked = [];
 for (const f of files) { const t = await (await fetch(SITE + f)).text(); if (/service_role|sb_secret_|SERVICE_ROLE_KEY|FINDS_SMTP_PASS|RESEND_API_KEY|re_[A-Za-z0-9]{20,}/.test(t)) leaked.push(f); for (const m of t.match(/eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g) || []) if (/service_role/.test(Buffer.from(m.split('.')[1], 'base64').toString())) leaked.push(f + ' (JWT)'); }
 ok(leaked.length === 0, 'no service keys or private secrets in the website files' + (leaked.length ? ': ' + leaked.join(', ') : ''));

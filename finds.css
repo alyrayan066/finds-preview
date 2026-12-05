@@ -490,6 +490,28 @@ img.is-loaded.product-image-primary,img.is-loaded.shop-cover,img.is-loaded.store
 .policy-card p{margin:0;color:var(--ink-2)}
 @media (max-width:860px){.policy-layout{grid-template-columns:1fr}.policy-layout .page-intro{position:static}.policy-card{grid-template-columns:1fr}}
 
+/* ---------- Legal drafts ---------- */
+.policy-more{grid-column:2;margin:0;color:var(--ink-2);font-size:var(--fs-s)}
+.legal-draft-tag{display:inline-block;margin-inline-start:6px;padding:2px 8px;border-radius:999px;background:var(--warn-wash);color:var(--warn);font-size:var(--fs-xs);font-weight:700}
+.legal-layout{display:grid;gap:20px;max-width:760px}
+.legal-layout .page-intro{margin-bottom:0}
+.legal-nav{display:flex;flex-wrap:wrap;gap:8px}
+.legal-nav a{padding:7px 14px;border:1px solid var(--line-2);border-radius:999px;font-size:var(--fs-s);font-weight:600;text-decoration:none;color:var(--ink)}
+.legal-nav a[aria-current=page]{background:var(--ink);border-color:var(--ink);color:var(--paper,#fff)}
+.legal-draft{margin:0;padding:12px 14px;border-radius:var(--r-field);background:var(--warn-wash);color:var(--warn);font-size:var(--fs-s)}
+.legal-lang-note{margin:0;color:var(--ink-2);font-size:var(--fs-s)}
+.legal-body{border-top:1.5px solid var(--ink);padding-top:8px;line-height:1.65}
+.legal-body h2{margin:32px 0 8px;font-size:var(--fs-xl)}
+.legal-body h3{margin:20px 0 4px;font-size:var(--fs-m,1rem)}
+.legal-body p,.legal-body li{color:var(--ink-2);max-width:68ch}
+.legal-body ul{padding-inline-start:20px;display:grid;gap:6px}
+.legal-version{font-size:var(--fs-xs);color:var(--ink-2)}
+.legal-tbc{display:inline;padding:1px 6px;border-radius:6px;background:var(--warn-wash);color:var(--warn);font-weight:600}
+.legal-index{display:grid;border-top:1.5px solid var(--ink)}
+.legal-index .policy-card{text-decoration:none;color:inherit}
+.legal-index .policy-card:hover h2{text-decoration:underline}
+@media (max-width:860px){.policy-more{grid-column:auto}}
+
 /* ---------- For sellers ---------- */
 .sell-page{display:grid;gap:clamp(40px,6vw,72px)}
 .sell-intro{margin-bottom:0}

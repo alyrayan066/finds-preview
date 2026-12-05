@@ -57,7 +57,7 @@ ok(await m.evaluate(() => document.documentElement.dir) === 'rtl' && await m.eva
 ok(/أسلوبك/.test(await m.locator('main').innerText()), 'the home page is in Arabic');
 ok(await m.evaluate(() => getComputedStyle(document.body).fontFamily.startsWith('Cairo') || getComputedStyle(document.body).fontFamily.startsWith('"Cairo"')), 'Arabic text uses the Cairo font');
 ok(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scrolling on a phone in Arabic');
-for (const [name, url] of [['all pieces', '#/items'], ['shops', '#/shops'], ['a piece', `p/${pid}/`], ['a shop', `s/${shop}/`], ['checkout', `#/order/${pid}`], ['tracking', '#/track'], ['sign in', '#/account'], ['sign up', '#/account/signup'], ['saved', '#/saved'], ['how Finds works', '#/policy'], ['for sellers', '#/for-sellers'], ['seller sign in', '#/dashboard'], ['a missing page', '#/nope']]) {
+for (const [name, url] of [['all pieces', '#/items'], ['shops', '#/shops'], ['a piece', `p/${pid}/`], ['a shop', `s/${shop}/`], ['checkout', `#/order/${pid}`], ['tracking', '#/track'], ['sign in', '#/account'], ['sign up', '#/account/signup'], ['saved', '#/saved'], ['how Finds works', '#/policy'], ['legal pages', '#/legal'], ['the privacy draft', '#/legal/privacy'], ['the seller agreement draft', '#/legal/sellers'], ['for sellers', '#/for-sellers'], ['seller sign in', '#/dashboard'], ['a missing page', '#/nope']]) {
   await go(m, url);
   const left = await leftover(m);
   ok(left.length === 0, `${name} has no English interface text left` + (left.length ? ': ' + left.slice(0, 6).join(' | ') : ''));

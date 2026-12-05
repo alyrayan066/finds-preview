@@ -1,5 +1,7 @@
 # Finds seller agreement: DRAFT v1 for review
 
+> **Superseded (December 2026):** the current draft is on the site at `#/legal/sellers` (source `legal.js`), and the open decisions are in `docs/LEGAL-DRAFTS.md`. This version still describes the piece review queue and Finds deciding disputes, both of which the site no longer does.
+
 > **Status: draft for Aly's review. Not shown to sellers yet.** It's built into the seller onboarding in Stage 8.1 only after you approve the wording. When it's live, each seller's acceptance is stored with the version number and date.
 >
 > The text below follows the rules the site already enforces. Points marked **[TO CONFIRM]** need your decision; they're also listed at the end.
