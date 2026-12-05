@@ -51,6 +51,7 @@ class Console:
     def __init__(self, url: str, anon: str, site: str):
         self.url, self.anon, self.site = url, anon, site
         self.token = secrets.token_urlsafe(32)
+        self.nonce = secrets.token_urlsafe(18)
         self.origin = f'http://127.0.0.1:{PORT}'
         self.last_seen = time.time()
         self.dialogs: queue.Queue = queue.Queue()
@@ -61,7 +62,7 @@ class Console:
         html = (HERE / 'console' / 'index.html').read_text(encoding='utf-8')
         cfg = {'url': self.url, 'anon': self.anon, 'token': self.token, 'site': self.site,
                'local': not self.url.startswith('https://'), 'reports': str(reports_dir())}
-        tag = '<script>window.FINDS_CONSOLE = ' + json.dumps(cfg).replace('</', '<\\/') + ';</script>'
+        tag = f'<script nonce="{self.nonce}">window.FINDS_CONSOLE = ' + json.dumps(cfg).replace('</', '<\\/') + ';</script>'
         return html.replace('<!--CONFIG-->', tag).encode('utf-8')
 
     def pick_file(self) -> str:
@@ -131,7 +132,7 @@ def make_handler(app: Console):
             if path == '/api/hello':
                 return self.json(200, {'app': 'finds-console'})
             if path in ('/', '/index.html'):
-                csp = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                csp = (f"default-src 'self'; script-src 'self' 'nonce-{app.nonce}'; style-src 'self' 'unsafe-inline'; "
                        f"img-src 'self' data: blob: {app.url} https:; font-src 'self'; connect-src 'self' {app.url} "
                        f"{app.url.replace('http', 'ws', 1)}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
                 return self.send(200, app.page(), 'text/html; charset=utf-8', {'Content-Security-Policy': csp, 'X-Frame-Options': 'DENY'})

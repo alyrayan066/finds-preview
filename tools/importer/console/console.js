@@ -155,7 +155,7 @@
   const delta = (x, invert = false) => x == null ? '' : `<span class="delta ${(x > 0) !== invert ? 'up' : x < 0 || invert ? 'down' : ''}">${F.pct(x)}</span>`;
   const phaseBadge = s => ({free: `<span class="badge free">Free period</span>`, active: `<span class="badge active">Commission active</span>`, missing: `<span class="badge missing">No start date</span>`, not_live: `<span class="badge not_live">Not live yet</span>`})[s.phase];
   function countdown(s) {
-    if (s.phase === 'missing') return '<small style="color:var(--stamp)">Live, but no commission start date is set</small>';
+    if (s.phase === 'missing') return '<small style="color:var(--stamp)">Not charged: no start date set. Set it in the shop’s profile.</small>';
     if (!s.liveAt) return '<small>Starts when the shop goes live</small>';
     const cls = s.phase === 'active' ? 'done' : s.daysLeft <= 3 ? 'ending' : '';
     return `<div class="countdown ${cls}"><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${s.freeDays}" aria-valuenow="${Math.round(s.freeProgress * s.freeDays)}" aria-label="Free period used"><i style="width:${(s.freeProgress * 100).toFixed(1)}%"></i></div><small>${s.phase === 'free' ? `${s.daysLeft} day${s.daysLeft === 1 ? '' : 's'} left, ends ${esc(F.label(s.freeEndDay))}` : `Ended ${esc(F.label(s.freeEndDay))}`}</small><small>${esc(F.label(s.liveDay))} to ${esc(F.label(s.freeEndDay))}</small></div>`;
@@ -285,7 +285,7 @@
         <td class="num"><b>${esc(fmt(s.balance))}</b>${s.overdue ? '<div><span class="badge overdue">Overdue</span></div>' : s.balance > 0 ? '' : s.earned > 0 ? '<div><span class="badge paid">Paid up</span></div>' : ''}</td>
         <td class="num">${s.unpaidCount}</td><td class="date">${esc(s.lastPayment ? F.label(s.lastPayment) : '—')}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td colspan="4">${list.length} shop${list.length === 1 ? '' : 's'}</td><td class="num">${esc(fmt(tot(s => s.gmv)))}</td><td class="num">${esc(fmt(tot(s => s.earned)))}</td><td class="num">${esc(fmt(tot(s => s.collected)))}</td><td class="num">${esc(fmt(tot(s => Math.max(0, s.balance))))}</td><td class="num">${tot(s => s.unpaidCount)}</td><td></td></tr></tfoot></table></div>` : '<p class="empty"><b>No shops match</b>Try a different search or filter.</p>'}
-      <p style="margin-top:12px;color:var(--ink-3);font-size:13px">Commission comes from the server’s records: it’s created when an order completes and removed if the order is later returned. Outstanding is the server’s balance: commission plus adjustments, minus payments received. ${m.shops.some(s => s.phase === 'missing') ? '<b style="color:var(--stamp)">Shops marked “No start date” are live but aren’t charged anything until you set their commission start in their profile.</b>' : ''}</p>`);
+      <p style="margin-top:12px;color:var(--ink-3);font-size:13px">Commission comes from the server’s records: it’s created when an order completes and removed if the order is later returned. Outstanding is the server’s balance: commission plus adjustments, minus payments received. ${m.shops.some(s => s.phase === 'missing') ? '<b style="color:var(--stamp)">Shops marked “No start date” are live but aren’t charged anything: Finds never guesses when a shop went live. Open the shop and use Set commission start with the real date. Orders that completed before you set it stay uncharged.</b>' : ''}</p>`);
     const main = document.getElementById('main'); bindCommon(main);
     const q = main.querySelector('#q');
     q.oninput = () => { state.q = q.value; const pos = q.selectionStart; commissions(); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); };
@@ -388,7 +388,7 @@
   }
   function termsDialog(s) {
     const local = s.liveAt ? new Date(s.liveAt - new Date(s.liveAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
-    formDialog(`Commission start for ${s.name}`, `<p style="color:var(--ink-2)">Use the date the shop actually went live. Orders placed in the first ${s.freeDays} days after it are charged 0%. Changing it doesn’t rewrite commissions already recorded.</p>
+    formDialog(`Commission start for ${s.name}`, `<p style="color:var(--ink-2)">Use the date the shop actually went live. Orders placed in the first ${s.freeDays} days after it are charged 0%. This only affects orders that complete from now on: commissions already recorded aren’t rewritten, and orders that completed while no date was set stay uncharged.</p>
       <label class="field">Went live on<input name="live" type="datetime-local" required value="${esc(local)}"></label>
       <label class="field">Free days<input name="days" type="number" min="0" max="3650" required value="${s.freeDays}"></label>`, async f => {
       const when = new Date(f.live.value);

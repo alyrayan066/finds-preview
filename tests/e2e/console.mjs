@@ -63,7 +63,7 @@ ok(await p.locator('dialog .msg.error:has-text("at most 2 decimals")').count() =
 await p.click('dialog [data-cancel]');
 
 const ref = 'IP-SENT-' + Date.now();
-await admin.from('finds_commission_payments').insert({shop_id: 'demo-kiosk-91', amount: 120, reference: ref, status: 'Sent'});
+await admin.from('finds_commission_payments').insert({shop_id: 'demo-atelier-noor', amount: 120, reference: ref, status: 'Sent'});
 await p.goto(C + '#/reports'); await p.locator('[data-refresh]').click(); await p.waitForTimeout(1200);
 await p.goto(C + '#/collections'); await p.waitForTimeout(800);
 ok(await p.locator(`tr:has-text("${ref}") [data-receive]`).count() === 1, 'seller-reported payment waits in Collections');

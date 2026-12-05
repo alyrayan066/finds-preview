@@ -37,6 +37,9 @@ Deno.serve(async (req) => {
     if (me?.role !== 'admin' || me?.is_owner !== true) return reply({error:'Only the Finds owner can invite admins'},403);
     const email=String(body.email||'').trim().toLowerCase(), fullName=String(body.fullName||'').trim().slice(0,120);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({error:'Valid email required'},400);
+    const {data:taken,error:takenError}=await service.rpc('finds_email_has_account',{p_email:email});
+    if(takenError) return reply({error:'Could not check that email. Try again.'},500);
+    if(taken) return reply({error:'This email already has a Finds account. Use a different email for the admin account.'},409);
     const {data:generated,error:linkError}=await service.auth.admin.generateLink({type:'invite',email,options:{redirectTo}});
     if(linkError || !generated.user || !generated.properties?.action_link) {
       const exists=/already|registered|exists/i.test(linkError?.message||'');

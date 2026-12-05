@@ -260,7 +260,7 @@
     m.shops.forEach(s => {
       const shopRef = {shopId: s.id};
       if (s.status === 'live' && s.phase === 'missing')
-        add('high', 'setup', `${s.name} has no commission start date`, `The shop is live but completed orders aren’t charged.${s.uncharged.length ? ` ${s.uncharged.length} completed order${s.uncharged.length > 1 ? 's were' : ' was'} not charged.` : ''} Set the start date in Commissions.`, shopRef);
+        add('high', 'setup', `${s.name} has no commission start date`, `Finds never guesses a start date, so this live shop isn’t charged commission until you set the date it actually went live.${s.uncharged.length ? ` ${s.uncharged.length} completed order${s.uncharged.length > 1 ? 's were' : ' was'} not charged.` : ''} Open the shop and use Set commission start.`, shopRef);
       if (s.phase === 'free' && s.daysLeft <= 3)
         add('medium', 'free-ending', `${s.name}: free period ends ${s.daysLeft <= 1 ? 'within a day' : `in ${s.daysLeft} days`}`, `Orders placed from ${label(s.freeEndDay)} carry 10% commission.`, shopRef);
       if (s.phase === 'active' && s.freeEndDay && diffDays(s.freeEndDay, m.today) <= 7)

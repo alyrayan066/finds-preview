@@ -151,5 +151,29 @@ reset role;
 do $$ begin update public.profiles set is_owner = true where id = (select id from auth.users where email = 'second.admin@finds.test'); raise exception 'FAIL second owner allowed';
 exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok   only one owner, and only an admin can be owner'; end $$;
 
+-- Commission start dates are never invented for shops marked manual.
+insert into public.shops(id, name, status, commission_live_at, commission_free_days, other_cities_days, commission_start_manual)
+values ('fin-manual', 'Manual Start', 'live', null, 14, '3', true), ('fin-fresh', 'Fresh Shop', 'draft', null, 14, '3', false);
+select pg_temp.as_user('admin@finds.test');
+select public.admin_save_shop('fin-manual', 'suspended', 'new', 0);
+select public.admin_save_shop('fin-manual', 'live', 'new', 0);
+select public.admin_save_shop('fin-manual', 'draft', 'new', 0);
+select public.admin_save_shop('fin-manual', 'live', 'new', 0);
+reset role;
+select pg_temp.ok((select commission_live_at from public.shops where id = 'fin-manual') is null, 'a manual-start shop gets no date when it goes live again');
+select pg_temp.as_user('admin@finds.test');
+select public.admin_save_shop('fin-fresh', 'live', 'new', 0);
+select public.finds_set_commission_terms('fin-manual', now() - interval '3 days', 14);
+reset role;
+select pg_temp.ok((select commission_live_at from public.shops where id = 'fin-fresh') is not null, 'a new shop still starts its clock on first launch');
+select pg_temp.ok((select commission_live_at::date from public.shops where id = 'fin-manual') = (now() - interval '3 days')::date, 'an admin can set the manual shop''s date explicitly');
+select pg_temp.as_user('admin@finds.test');
+do $$ begin perform public.finds_email_has_account('admin@finds.test'); raise exception 'FAIL email lookup open to users';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok   email lookup is not callable by signed-in users'; end $$;
+reset role;
+set local role service_role;
+select pg_temp.ok(public.finds_email_has_account(' Admin@Finds.test ') and not public.finds_email_has_account('nobody@finds.test'), 'email lookup works for the invite function only');
+reset role;
+
 rollback;
 \echo finance.sql finished: all checks passed

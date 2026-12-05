@@ -241,4 +241,39 @@ end $$;
 revoke all on function public.admin_finance_snapshot() from public, anon, authenticated;
 grant execute on function public.admin_finance_snapshot() to authenticated;
 
+-- ---------------------------------------------------------------------------
+-- Commission start dates are never invented. Shops that are already live (or
+-- suspended) without a start date are marked so that going live again never
+-- starts their clock automatically; only an admin setting the date explicitly
+-- (finds_set_commission_terms) does. New shops still start on their first launch.
+-- ---------------------------------------------------------------------------
+alter table public.shops add column commission_start_manual boolean not null default false;
+update public.shops set commission_start_manual = true where status <> 'draft' and commission_live_at is null;
+
+create or replace function public.admin_save_shop(p_shop text, p_status text, p_trust text, p_sort integer) returns void
+language plpgsql security definer set search_path = '' as $$
+declare sh public.shops%rowtype;
+begin
+  if not public.is_finds_admin() then raise exception 'Admin access required'; end if;
+  if p_status not in ('draft','live','suspended') or p_trust not in ('new','trusted') or p_sort is null then raise exception 'Invalid shop settings'; end if;
+  select * into sh from public.shops where id = p_shop for update;
+  if not found then raise exception 'Shop not found'; end if;
+  update public.shops set status = p_status, trust_level = p_trust, sort_order = p_sort,
+    -- Going live starts the commission clock if it was never set, except for
+    -- shops whose start date must be set by hand.
+    commission_live_at = case when p_status = 'live' and sh.status <> 'live' and commission_live_at is null and not commission_start_manual then now() else commission_live_at end
+  where id = sh.id;
+  if sh.status <> p_status then perform public.finds_log('shop', sh.id, sh.id, 'Shop status: ' || sh.status || ' → ' || p_status); end if;
+  if sh.trust_level <> p_trust then perform public.finds_log('shop', sh.id, sh.id, 'Trust level: ' || sh.trust_level || ' → ' || p_trust); end if;
+end $$;
+
+-- Lets the invite function refuse an email that already has an account before
+-- it generates any link (generating one would replace a pending seller's link).
+create function public.finds_email_has_account(p_email text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from auth.users where lower(email) = lower(trim(p_email)))
+$$;
+revoke all on function public.finds_email_has_account(text) from public, anon, authenticated;
+grant execute on function public.finds_email_has_account(text) to service_role;
+
 commit;
