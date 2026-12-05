@@ -30,7 +30,7 @@ for (const s of ['condition','style','item_type']) await p.selectOption(`#produc
 await p.click('[data-save=submit]'); await p.waitForTimeout(2000);
 const pid=sql(`select id from public.products where shop_id='${SH}' and name='Photo test piece'`); ok(!!pid,'piece submitted with uploaded photo');
 const ac=createClient(URL,process.env.ANON_KEY,{auth:{persistSession:false}}); await ac.auth.signInWithPassword({email:admin.email,password:'Passw0rd!x'});
-const rv=await ac.rpc('admin_review_product',{p_id:pid,p_decision:'approve',p_note:''}); ok(!rv.error,'admin approves');
+ok(sql(`select listing_status from public.products where id='${pid}'`)==='published','the piece is live straight away, no approval step');
 // cancel an upload: both files removed
 await p.goto(SITE+'#/dashboard/products'); await p.waitForTimeout(1000); await p.click('#add-product'); await p.waitForTimeout(400);
 await p.setInputFiles('#photo-input',photo); await p.waitForTimeout(4000);

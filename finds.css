@@ -796,6 +796,7 @@ input:user-invalid,select:user-invalid,textarea:user-invalid{border-color:var(--
 /* Order cards */
 .dash-order,.dash-review,.stage-panel,.stage-dashboard>.dash-main>form,.stage4 .stage-panel,.dash-editor{display:grid;gap:14px;padding:clamp(16px,2.4vw,24px);border-radius:var(--r-card);background:var(--paper);border:1px solid var(--line)}
 .dash-order{border-left:4px solid var(--c,var(--line-2))}
+.dash-order.is-focused{outline:2px solid var(--blue);outline-offset:3px}
 .dash-order[data-status=confirmed],.dash-order[data-status=preparing]{--c:var(--blue)}
 .dash-order[data-status=shipped]{--c:#8C7BD1}
 .dash-order[data-status=delivered]{--c:#D9A441}

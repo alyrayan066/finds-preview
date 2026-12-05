@@ -69,37 +69,54 @@ if (confirm) {
   const body = await (await fetch(`${MAIL}/api/v1/message/${confirm.ID}`)).json();
   ok(body.Text.includes('http://localhost:5174/') && !body.Text.includes('github.io'), 'email links point to the local preview, not the live site');
 }
-ok(inbox.some(m => m.Subject.includes(`New order ${number}`) && m.To[0].Address === 'seller.loop@finds.test'), 'the seller is emailed about the new order');
+ok(!inbox.some(m => m.Subject.includes(`New order ${number}`)), 'nobody is emailed about the new order except the buyer');
+ok(inbox.filter(m => m.Subject.includes(number)).length === 1, 'exactly one email for the order: the buyer confirmation');
+ok(/your order confirmation is on its way/i.test(await p.locator('main').innerText()), 'the success page says the confirmation email is on its way');
 await p.context().close();
 
 // Seller ships it
 p = await page({deviceScaleFactor: 2});
 await signIn(p, 'seller.loop@finds.test');
 ok(await p.locator('.stage-dashboard, .dash-main').count() > 0, 'seller signs in to the dashboard');
-await go(p, '#/dashboard/orders');
-const card = p.locator('article', {hasText: number}).first();
-ok(await card.count() === 1, 'the seller sees the new order');
+await go(p, '#/notifications');
+const sellerNote = p.locator('.notification', {hasText: `New order ${number}`});
+ok(await sellerNote.count() === 1 && /Local Guest/.test(await sellerNote.innerText()), 'the seller gets an in-site notification with the buyer details');
+await sellerNote.click(); await p.waitForTimeout(2500);
+const card = p.locator(`.dash-order[data-number="${number}"]`);
+ok(p.url().endsWith(`#/dashboard/orders/${number}`) && await card.count() === 1 && await card.evaluate(e => e.classList.contains('is-focused')), 'the notification opens that order in the dashboard');
 ok((await card.innerText()).includes('01011112222') || (await card.innerText()).includes('1011112222'), 'the seller sees the buyer phone number');
 await shot(p, '03-seller-orders-local');
 await card.locator('[data-toggle^="ship-"]').click(); await p.waitForTimeout(300);
 await card.locator('[data-order-form="ship"] button:not([type=button])').first().click(); await p.waitForTimeout(2500);
 await p.context().close();
 
-// Admin sees the same order and reviews a piece
+// Admin follows the order from the notification but cannot change it
 p = await page({deviceScaleFactor: 2});
 await signIn(p, 'admin@finds.test');
-await go(p, '#/dashboard/orders');
-const adminCard = p.locator('article', {hasText: number}).first();
-ok(await adminCard.count() === 1 && /in transit/i.test(await adminCard.innerText()), 'the admin sees the order as in transit');
-await go(p, '#/dashboard/review');
-const queue = await p.locator('[data-review]').count();
-ok(queue === 3, `the review queue holds the 3 TEST pieces waiting (${queue})`);
-await shot(p, '04-admin-review-local');
-const blazer = p.locator('[data-review]', {hasText: 'TEST Pinstripe blazer'});
-await blazer.locator('[data-decision="approve"]').click(); await p.waitForTimeout(2500);
+ok(!/\bReview\b/.test(await p.locator('.dash-tabs, nav').first().innerText().catch(() => '')) && await p.locator('a[href="#/dashboard/review"]').count() === 0, 'the admin dashboard has no Review tab');
+await go(p, '#/notifications');
+const adminNote = p.locator('.notification', {hasText: `New order ${number}`});
+ok(await adminNote.count() === 1, 'the admin gets an in-site new-order notification');
+await adminNote.click(); await p.waitForTimeout(2500);
+const adminCard = p.locator(`.dash-order[data-number="${number}"]`);
+ok(await adminCard.count() === 1 && /in transit/i.test(await adminCard.innerText()), 'the notification opens the order, shown as in transit');
+ok(await adminCard.locator('[data-order-act], [data-toggle], [data-order-form], [data-admin-order], [data-delete-order]').count() === 0, 'the admin has no buttons that change the order');
+ok(await adminCard.locator('[data-view-only]').count() === 1, 'the order says it is view only for the admin');
+ok(/Local Guest/.test(await adminCard.innerText()), 'the admin sees the buyer details');
+await shot(p, '04-admin-order-view-only');
+await p.context().close();
+
+// The seller publishes a draft and it is live at once
+p = await page({deviceScaleFactor: 2});
+await signIn(p, 'seller.loop@finds.test');
+await go(p, '#/dashboard/products');
+ok(!/review/i.test(await p.locator('main').innerText()), 'the seller products page never mentions review');
+await p.locator('tr', {hasText: 'TEST Pinstripe blazer'}).locator('[data-edit]').click(); await p.waitForTimeout(800);
+ok((await p.locator('[data-save=submit]').innerText()).trim() === 'Publish', 'the editor offers Publish, not Submit for review');
+await p.locator('[data-save=submit]').click(); await p.waitForTimeout(2500);
 await go(p, '#/items');
 await p.fill('#explore-q', 'Pinstripe'); await p.waitForTimeout(800);
-ok(await p.locator('#explore-results .product-card', {hasText: 'TEST Pinstripe blazer'}).count() === 1, 'an approved piece appears on the public site');
+ok(await p.locator('#explore-results .product-card', {hasText: 'TEST Pinstripe blazer'}).count() === 1, 'a piece the seller publishes appears on the public site straight away');
 await p.context().close();
 
 // Buyer account

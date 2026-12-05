@@ -56,16 +56,14 @@ await denied(s1.c.rpc('seller_save_product',{p:{shop_id:SH1,name:'huge',price:1e
 await denied(s1.c.rpc('seller_save_product',{p:{shop_id:SH1,name:'x'.repeat(5000),price:10,condition:'Good'}}),'5000-char name');
 await denied(s1.c.rpc('seller_save_product',{p:{shop_id:SH1,name:'other host',price:10,condition:'Good',photos:[`https://attacker-proj.supabase.co/storage/v1/object/public/product-photos/${SH1}/a1.png`]}}),'photo URL on a foreign supabase project');
 await denied(s1.c.rpc('seller_save_product',{p:{shop_id:SH1,name:'js url',price:10,condition:'Good',photos:['javascript:alert(1)']}}),'javascript: photo URL');
-ok(sql(`select listing_status from public.products where id='${P1}'`)==='pending_review','new-shop product goes to review');
-await denied(s1.c.rpc('admin_review_product',{p_id:P1,p_decision:'approve',p_note:''}),'seller self-approves');
+ok(sql(`select listing_status from public.products where id='${P1}'`)==='published','new-shop product publishes straight away');
+await denied(s1.c.rpc('admin_review_product',{p_id:P1,p_decision:'approve',p_note:''}),'the review function no longer exists');
 await denied(s1.c.from('products').insert({shop_id:SH1,name:'direct',price:1}).select(),'seller direct product insert');
 await denied(s1.c.from('products').update({listing_status:'published'}).eq('id',P1).select(),'seller direct publish');
 await denied(s1.c.from('shops').update({trust_level:'trusted',status:'live'}).eq('id',SH1).select(),'seller direct shop trust/status change');
 await denied(s1.c.rpc('admin_save_shop',{p_shop:SH1,p_status:'live',p_trust:'trusted',p_sort:1}),'seller calls admin_save_shop');
 await denied(s1.c.rpc('finds_set_commission_terms',{p_shop:SH1,p_live_at:new Date().toISOString(),p_free_days:3650}),'seller extends own free period');
-r=await admin.c.rpc('admin_review_product',{p_id:P1,p_decision:'approve',p_note:''}); ok(!r.error,'admin approves '+(r.error?.message||''));
-r=await admin.c.rpc('admin_review_product',{p_id:P2,p_decision:'approve',p_note:''});
-ok(sql(`select listing_status from public.products where id='${P1}'`)==='published','approved product published');
+ok(sql(`select listing_status from public.products where id='${P1}'`)==='published','product stays published');
 // An approved photo can't be swapped: no overwrite, and no delete while a piece uses it.
 const objOf=n=>sql(`select coalesce(max(metadata->>'size'),'gone') from storage.objects where name='${n}'`);
 const sizeBefore=objOf(`${SH1}/a1.png`);
@@ -106,7 +104,6 @@ ok(sql(`select status from public.products where id='${P2}'`)==='ordered','conte
 // repeat submission with same key
 const key=crypto.randomUUID();
 const P3=(await s1.c.storage.from('product-photos').upload(`${SH1}/a3.png`,png,{contentType:'image/png'}), (await s1.c.rpc('seller_save_product',{p:{shop_id:SH1,name:'Third',price:200,size:'S',condition:'Good',style:'Y2K',item_type:'Tops',photos:[pub(`${SH1}/a3.png`)],submit:true}})).data);
-await admin.c.rpc('admin_review_product',{p_id:P3,p_decision:'approve',p_note:''});
 const rep=await Promise.all([1,2,3,4].map(()=>fn(order(P3,{requestKey:key,phone:phone(20)}),ANON,{'x-real-ip':'10.3.0.1'})));
 const nums=new Set(rep.map(x=>x.body?.orderNumber));
 ok(rep.every(x=>x.status===200)&&nums.size===1,`4 repeated submissions (same key) -> one order number (${[...nums]})`);
@@ -136,8 +133,24 @@ await denied(s2.c.rpc('finds_payment_sent',{p_shop:SH1,p_reference:'x'}),'seller
 r=await s2.c.rpc('finds_commission_balances'); ok(!r.error && r.data.every(x=>x.shop_id!==SH1),'seller2 balances exclude shop1');
 await denied(s2.c.from('profiles').select('*').neq('id',s2.id),'seller2 reads other profiles');
 await denied(s2.c.rpc('admin_accounts'),'seller rpc admin_accounts');
-await denied(s2.c.rpc('admin_order_action',{p_order:oid,p_to:'cancelled',p_note:'x',p_relist:true}),'seller rpc admin_order_action');
-await denied(s2.c.rpc('admin_delete_test_order',{num:on}),'seller deletes order');
+await denied(s2.c.rpc('admin_order_action',{p_order:oid,p_to:'cancelled',p_note:'x',p_relist:true}),'seller rpc admin_order_action (removed)');
+await denied(s2.c.rpc('admin_delete_test_order',{num:on}),'seller deletes order (removed)');
+await denied(s2.c.rpc('seller_product_action',{p_id:P1,p_action:'archive'}),'seller2 archives seller1 piece');
+await denied(s2.c.rpc('seller_save_product',{p:{id:P1,name:'Hijack',price:1,condition:'Good'}}),'seller2 edits seller1 piece');
+// Admins can see the order but cannot change it by any API route.
+r=await admin.c.from('orders').select('id,status,buyer_name,phone,address,shop_id').eq('id',oid).maybeSingle(); ok(!r.error&&r.data?.phone&&r.data?.address,'admin reads the order with buyer details');
+r=await admin.c.from('finds_order_events').select('id').eq('order_id',oid); ok(!r.error&&r.data.length>=1,'admin reads the order timeline');
+await denied(admin.c.rpc('admin_order_action',{p_order:oid,p_to:'cancelled',p_note:'admin cancels',p_relist:true}),'admin_order_action is gone');
+await denied(admin.c.rpc('admin_delete_test_order',{num:on}),'admin_delete_test_order is gone');
+for (const act of ['prepare','ship','deliver','cancel','accept_return']) await denied(admin.c.rpc('seller_order_action',{p_order:oid,p_action:act,p_note:'admin',p_reason:'other',p_relist:null,p_courier:null,p_tracking:null}),`admin seller_order_action ${act}`);
+await denied(admin.c.rpc('finds_set_order_status',{p_order:oid,p_to:'cancelled',p_actor:'Admin'}),'admin calls the internal status function');
+await denied(admin.c.rpc('finds_buyer_action',{p_order:oid,p_action:'cancel',p_reason:null,p_message:null}),'admin calls the internal buyer action');
+await denied(admin.c.rpc('buyer_order_action',{num:on,p_action:'cancel',p_reason:null,p_message:null}),'admin uses the signed-in buyer action on someone else\'s order');
+await denied(admin.c.from('orders').update({status:'cancelled'}).eq('id',oid).select(),'admin updates the order row');
+await denied(admin.c.from('orders').delete().eq('id',oid).select(),'admin deletes the order row');
+await denied(admin.c.from('finds_order_events').insert({order_id:oid,actor:'Admin',message:'x'}).select(),'admin writes the timeline');
+await denied(admin.c.from('finds_emails').insert({order_id:oid,recipient:'buyer',kind:'placed',to_email:'x@finds.invalid'}).select(),'admin queues an email');
+ok(sql(`select status from public.orders where id=${oid}`)==='confirmed','order untouched after every admin attempt');
 await denied(b1.c.rpc('admin_import_product',{p_shop:SH1,p:{name:'x',price:1}}),'buyer runs importer rpc');
 // Seller fulfilment flow on own order
 r=await s1.c.rpc('seller_order_action',{p_order:oid,p_action:'ship',p_note:null,p_reason:null,p_relist:null,p_courier:'Bosta',p_tracking:'T1'}); ok(!r.error,'seller1 ships own order '+(r.error?.message||''));
@@ -161,7 +174,7 @@ r=await b1.c.from('buyer_addresses').insert({label:'Home',city:'Alexandria',area
 await denied(b1.c.from('buyer_addresses').insert({user_id:b2.id,label:'Hack',city:'Alexandria',area:'Smouha',street:'12 Test Street',building:'4'}).select(),'buyer writes address for another user');
 await denied(b2.c.from('buyer_addresses').select('*'),'buyer2 reads buyer1 addresses');
 await s1.c.storage.from('product-photos').upload(`${SH1}/a4.png`,png,{contentType:'image/png'});
-const P4=(await s1.c.rpc('seller_save_product',{p:{shop_id:SH1,name:'Fourth',price:100,size:'S',condition:'Good',style:'Y2K',item_type:'Tops',photos:[pub(`${SH1}/a4.png`)],submit:true}})).data; await admin.c.rpc('admin_review_product',{p_id:P4,p_decision:'approve',p_note:''});
+const P4=(await s1.c.rpc('seller_save_product',{p:{shop_id:SH1,name:'Fourth',price:100,size:'S',condition:'Good',style:'Y2K',item_type:'Tops',photos:[pub(`${SH1}/a4.png`)],submit:true}})).data;
 r=await fn(order(P4,{phone:phone(22),email:''}),b1.token,{'x-real-ip':'10.8.0.2'}); ok(r.status===200&&r.body.email===b1.email,'signed-in buyer order uses account email '+JSON.stringify(r.body).slice(0,90));
 r=await b1.c.rpc('buyer_orders'); ok(!r.error&&r.data.some(o=>o.productId===P4),'buyer sees own order history');
 r=await b2.c.rpc('buyer_orders'); ok(!r.error&&r.data.length===0,'other buyer sees none of it');

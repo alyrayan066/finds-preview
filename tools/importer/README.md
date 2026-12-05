@@ -1,6 +1,6 @@
 # Finds product importer
 
-Adds a seller's existing pieces to Finds from a JSON file, so new sellers don't have to type everything in. Every imported piece goes to **Admin → Review**: nothing is public until you approve it. After onboarding, sellers manage their pieces themselves in the seller dashboard.
+Adds a seller's existing pieces to Finds from a JSON file, so new sellers don't have to type everything in. Imported pieces go live in the shop straight away (a shop that is still a draft stays hidden until you set it live). After onboarding, sellers manage their pieces themselves in the seller dashboard: they can edit, archive or delete them.
 
 ## Desktop app (Windows)
 
@@ -126,8 +126,8 @@ The Supabase URL and public key are read from `config.js`; use `--url` and `--an
 - **Duplicates:**
   - The same post or the same first photo twice in one file.
   - A piece that was already imported. The tool checks this before uploading anything, and the database checks it again.
-  - A piece with a very similar name at the same price already in the shop. This is imported, but flagged for you to check in review.
-- **Guesses** (a price, name, size, condition or type read from the caption) are listed as notes. They're shown on the piece in Admin → Review, so you can correct them with **Edit first** before approving.
+  - A piece with a very similar name at the same price already in the shop. This is imported, and listed in the report for you to check.
+- **Guesses** (a price, name, size, condition or type read from the caption) are listed as notes. They're listed in the report, so you or the seller can correct the piece in the dashboard.
 
 ## Reports
 

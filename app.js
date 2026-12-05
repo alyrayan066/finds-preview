@@ -404,7 +404,7 @@
       ['Shipping', 'The seller ships your order. Delivery times are estimates and start after payment; confirm the delivery area and any fee with the seller.'],
       ['Payment', 'Payment is collected directly by the seller. Finds does not process payments or provide checkout.'],
       ['Cancelling', 'Orders are confirmed as soon as you place them. You can cancel from the tracking page until the order is in transit. Once it has shipped it can’t be cancelled, but you can report a problem.'],
-      ['Buyer protection', 'When the seller marks your order delivered you have 3 days to confirm you received it or report a problem. If you report a problem, Finds steps in and talks to you and the seller. If you do nothing, the order completes automatically.'],
+      ['Buyer protection', 'When the seller marks your order delivered you have 3 days to confirm you received it or report a problem. If you report a problem, the seller is told straight away and you sort it out together: the seller can take the piece back, or you can withdraw the report once it’s resolved. If you do nothing, the order completes automatically.'],
       ['Your data and complaints', `We share your name, phone and address with the seller only to deliver your order. The Finds admin can see order history. For complaints or questions about your data, contact ${data.policyEmail || '[YOUR CONTACT DETAILS]'}.`]
     ];
     return `<div class="policy-layout"><section class="page-intro"><h1>How Finds works</h1><p>Clear and simple rules for ordering from an independent seller.</p></section>
@@ -421,7 +421,7 @@
     const steps = [
       ['Send us a DM', 'Tell us about your shop on Instagram and show us a few pieces.'],
       ['We get to know your shop', 'Every shop on Finds is chosen by us, so we look at your pieces and talk you through how it works.'],
-      ['You get your invitation', 'A private link to set your password and open your seller dashboard. New pieces are reviewed before they go live.']
+      ['You get your invitation', 'A private link to set your password and open your seller dashboard. Pieces you publish go live straight away.']
     ];
     return `<div class="sell-page">
       <section class="page-intro sell-intro"><p class="eyebrow">For sellers</p><h1>Your pieces deserve a better shop window.</h1>
@@ -543,7 +543,7 @@
       if (window.FINDS_INVALIDATE) window.FINDS_INVALIDATE();
       document.body.classList.remove('home-view');
       setActiveNav('dashboard');
-      await window.FINDS_DASH.render(root, route, id);
+      await window.FINDS_DASH.render(root, route, id, parts[2] || '');
       return;
     }
     if (route === 'for-sellers') {

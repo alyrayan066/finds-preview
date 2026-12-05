@@ -27,7 +27,7 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42
 const pids=[];
 for (let i=0;i<3;i++){ await sc.storage.from('product-photos').upload(`${SH}/p${i}.png`,png,{contentType:'image/png'});
   const r=await sc.rpc('seller_save_product',{p:{shop_id:SH,name:i?`Piece ${i}`:X('pname'),description:X('pdesc'),price:100+i,size:'M',condition:'Good',style:'Y2K',item_type:'Tops',photos:[`${URL}/storage/v1/object/public/product-photos/${SH}/p${i}.png`],submit:true}});
-  if(r.error) throw r.error; pids.push(r.data); await ac.rpc('admin_review_product',{p_id:r.data,p_decision:'approve',p_note:''}); }
+  if(r.error) throw r.error; pids.push(r.data); }
 const browser=await chromium.launch();
 const errors=[];
 async function ctx(opts={}){ const c=await browser.newContext({viewport:{width:1366,height:900},deviceScaleFactor:1,...opts});
@@ -110,7 +110,7 @@ await p.context().close();
 // ---------- Admin ----------
 p=await ctx();
 await go(p,'#/dashboard'); await p.locator('#login-form [name=email]').fill(admin.email); await p.locator('#login-form [name=password]').fill('Passw0rd!x'); await p.locator('#login-form button:not([type=button])').click(); await p.waitForTimeout(2500);
-for (const t of ['','review','orders','products','sellers','commissions','activity','settings']) { await go(p,'#/dashboard/'+t); await p.waitForTimeout(900); const txt=await p.locator('main').innerText(); ok(txt.length>50 && !/something went wrong|error loading/i.test(txt),`admin tab ${t||'overview'} renders`); await p.screenshot({path:`${S}/admin-${t||'overview'}.png`,fullPage:true}); }
+for (const t of ['','orders','products','sellers','commissions','activity','settings']) { await go(p,'#/dashboard/'+t); await p.waitForTimeout(900); const txt=await p.locator('main').innerText(); ok(txt.length>50 && !/something went wrong|error loading/i.test(txt),`admin tab ${t||'overview'} renders`); await p.screenshot({path:`${S}/admin-${t||'overview'}.png`,fullPage:true}); }
 ok((await xss(p)).length===0,'no injected script ran in admin dashboard: '+JSON.stringify(await xss(p)));
 await p.context().close();
 

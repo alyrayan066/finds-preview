@@ -6,9 +6,10 @@ non-local URL).
 
 | Script | What it checks |
 |---|---|
-| `api-security.mjs` | 126 API checks as anonymous visitors, buyers, two sellers and an admin: who can read and change what, storage upload/delete rules (approved photos can't be replaced), photo URL rules, 12 simultaneous orders for one piece, repeated submissions, invalid input, tracking privacy and rate limits, fulfilment, commission, payments, imports, seller invitations. |
+| `api-security.mjs` | 144 API checks as anonymous visitors, buyers, two sellers and an admin: who can read and change what, storage upload/delete rules (approved photos can't be replaced), photo URL rules, 12 simultaneous orders for one piece, repeated submissions, invalid input, tracking privacy and rate limits, fulfilment, commission, payments, imports, seller invitations. |
 | `auth-links.mjs` | Email links against the local preview: buyer sign-up confirmation lands signed in on the account page, password reset asks for and saves a new password, expired links explain themselves, seller invites still open Set your password. Needs the local `SERVICE_ROLE_KEY` and refuses any non-local API. |
 | `browser-flows.mjs` | The site in Chromium: browsing, guest and registered checkout (3 simultaneous submits), unavailable pieces, tracking, order history, seller and admin dashboards, markup injected into every text field (must never run), no sideways scrolling on phone/tablet/desktop, no JavaScript errors. |
+| `seller-independence.mjs` | 82 checks against the local preview: sellers publish, edit, archive and mark pieces sold with no review step and other sellers can't touch them; a new order emails only the buyer and notifies the seller and every admin in the dashboard with a link to the order; the owner and admins can read orders, buyer details and finance but every route that changes an order is refused; the buyer withdraws a report from the tracking page and the seller accepts a return from the dashboard. |
 | `browser-photos.mjs` | Seller photo upload stores a full photo and a small preview, grids use the preview, cancelling removes both, nobody can list the bucket. |
 | `function-server.mjs` | Runs an Edge Function under Node, for machines where the local Edge Runtime can't download npm packages. Not needed when `supabase start` serves functions. |
 

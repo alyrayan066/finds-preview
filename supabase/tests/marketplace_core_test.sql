@@ -54,31 +54,36 @@ select pg_temp.ok(not exists (select 1 from storage.objects where bucket_id = 'p
 select pg_temp.fails($$select public.seller_save_product('{"shop_id":"t-one","name":"No photo","price":10,"condition":"Good","size":"M","item_type":"Tops","submit":true}')$$, 'submit without photo');
 insert into t_ids select 'p1', public.seller_save_product('{"shop_id":"t-one","name":"Linen shirt","description":"Soft linen","price":500,"size":"M","condition":"Like new","style":"Old Money","item_type":"Shirts","photos":["http://127.0.0.1:54321/storage/v1/object/public/product-photos/t-one/a1.webp","http://127.0.0.1:54321/storage/v1/object/public/product-photos/t-one/a2.webp"],"submit":true}');
 insert into t_ids select 'draft', public.seller_save_product('{"shop_id":"t-one","name":"Draft piece","price":100,"condition":"Good"}');
-select pg_temp.ok((select listing_status from public.products where id = (select v from t_ids where k = 'p1')) = 'pending_review', 'new shop product waits for review');
+select pg_temp.ok((select listing_status from public.products where id = (select v from t_ids where k = 'p1')) = 'published', 'a new shop''s piece publishes straight away');
 select pg_temp.ok((select image from public.products where id = (select v from t_ids where k = 'p1')) like '%/t-one/a1.webp', 'image follows first photo');
-select pg_temp.ok(not exists (select 1 from public.buyer_products where id = (select v from t_ids where k = 'p1')), 'pending product hidden from public');
-select pg_temp.fails($$select public.admin_review_product((select v from t_ids where k = 'p1'), 'approve')$$, 'seller approving own product');
+select pg_temp.ok(exists (select 1 from public.buyer_products where id = (select v from t_ids where k = 'p1') and description = 'Soft linen'), 'published piece is public at once');
+select pg_temp.ok(not exists (select 1 from pg_proc where proname in ('admin_review_product','finds_notify_product')), 'the review queue is gone');
+select pg_temp.ok(not exists (select 1 from public.finds_notifications where kind like 'product_%' and created_at > now() - interval '1 minute'), 'publishing sends no review notifications');
 select pg_temp.act('70000000-0000-4000-8000-000000000002');
 select pg_temp.ok(not exists (select 1 from public.products where shop_id = 't-one'), 'seller two cannot read seller one products');
 select pg_temp.fails($$select public.seller_product_action((select v from t_ids where k = 'draft'), 'delete')$$, 'seller two deleting seller one draft');
+select pg_temp.fails($$select public.seller_product_action((select v from t_ids where k = 'p1'), 'archive')$$, 'seller two archiving seller one piece');
+select pg_temp.fails($$select public.seller_product_action((select v from t_ids where k = 'p1'), 'mark_sold')$$, 'seller two marking seller one piece sold');
+select pg_temp.fails($$select public.seller_save_product(jsonb_build_object('id', (select v from t_ids where k = 'p1'), 'name', 'Hijacked', 'price', 1, 'condition', 'Good'))$$, 'seller two editing seller one piece');
 select pg_temp.act('70000000-0000-4000-8000-000000000001');
 select public.seller_product_action((select v from t_ids where k = 'draft'), 'delete');
 select pg_temp.ok(not exists (select 1 from public.products where id = (select v from t_ids where k = 'draft')), 'draft deleted');
 
--- Admin approves; then a live edit waits for review except for a price drop.
-select pg_temp.act('70000000-0000-4000-8000-000000000003');
-select pg_temp.fails($$select public.admin_review_product((select v from t_ids where k = 'p1'), 'reject', '')$$, 'reject needs a note');
-select public.admin_review_product((select v from t_ids where k = 'p1'), 'approve');
-select pg_temp.ok(exists (select 1 from public.buyer_products where id = (select v from t_ids where k = 'p1') and description = 'Soft linen'), 'approved product public');
+-- Edits to a live piece apply immediately, price rises included.
 select pg_temp.act('70000000-0000-4000-8000-000000000001');
 select public.seller_save_product(jsonb_build_object('id', (select v from t_ids where k = 'p1'), 'name', 'Renamed shirt', 'description', 'Soft linen', 'price', 450, 'size', 'M', 'condition', 'Like new', 'style', 'Old Money', 'item_type', 'Shirts',
   'photos', jsonb_build_array('http://127.0.0.1:54321/storage/v1/object/public/product-photos/t-one/a1.webp')));
-select pg_temp.ok((select name from public.buyer_products where id = (select v from t_ids where k = 'p1')) = 'Linen shirt', 'live name unchanged until review');
-select pg_temp.ok((select price from public.buyer_products where id = (select v from t_ids where k = 'p1')) = 450, 'price drop applies immediately');
-select pg_temp.ok((select pending_changes->>'name' from public.products where id = (select v from t_ids where k = 'p1')) = 'Renamed shirt', 'edit stored as pending');
-select pg_temp.act('70000000-0000-4000-8000-000000000003');
-select public.admin_review_product((select v from t_ids where k = 'p1'), 'approve');
-select pg_temp.ok((select name || cardinality(photos) from public.products where id = (select v from t_ids where k = 'p1')) = 'Renamed shirt1', 'approved edit applied');
+select pg_temp.ok((select name = 'Renamed shirt' and price = 450 from public.buyer_products where id = (select v from t_ids where k = 'p1')), 'live edit and price drop apply immediately');
+select public.seller_save_product(jsonb_build_object('id', (select v from t_ids where k = 'p1'), 'name', 'Renamed shirt', 'description', 'Soft linen', 'price', 500, 'size', 'M', 'condition', 'Like new', 'style', 'Old Money', 'item_type', 'Shirts',
+  'photos', jsonb_build_array('http://127.0.0.1:54321/storage/v1/object/public/product-photos/t-one/a1.webp')));
+select pg_temp.ok((select price from public.buyer_products where id = (select v from t_ids where k = 'p1')) = 500, 'a price rise applies immediately too');
+select public.seller_save_product(jsonb_build_object('id', (select v from t_ids where k = 'p1'), 'name', 'Renamed shirt', 'description', 'Soft linen', 'price', 450, 'size', 'M', 'condition', 'Like new', 'style', 'Old Money', 'item_type', 'Shirts',
+  'photos', jsonb_build_array('http://127.0.0.1:54321/storage/v1/object/public/product-photos/t-one/a1.webp')));
+select pg_temp.ok((select name || cardinality(photos) || coalesce(pending_changes::text, 'none') from public.products where id = (select v from t_ids where k = 'p1')) = 'Renamed shirt1none', 'nothing is held back as pending');
+select public.seller_product_action((select v from t_ids where k = 'p1'), 'archive');
+select pg_temp.ok(not exists (select 1 from public.buyer_products where id = (select v from t_ids where k = 'p1')), 'archiving takes the piece down at once');
+select public.seller_product_action((select v from t_ids where k = 'p1'), 'unarchive');
+select pg_temp.ok(exists (select 1 from public.buyer_products where id = (select v from t_ids where k = 'p1')), 'restoring puts it back at once');
 
 -- A product for the free shop and a few more for lifecycle paths.
 select pg_temp.act('70000000-0000-4000-8000-000000000003');
@@ -94,7 +99,11 @@ insert into t_ids select 'o1', public.place_finds_order((select v from t_ids whe
 select pg_temp.ok((select phone from public.orders where order_number = (select v from t_ids where k = 'o1')) = '+201012340001', 'phone normalised');
 select pg_temp.ok((select buyer_email from public.orders where order_number = (select v from t_ids where k = 'o1')) = 't-buyer-one@finds.invalid', 'signed-in buyer email taken from the account');
 select pg_temp.ok((select string_agg(recipient || ':' || kind || ':' || to_email, ',' order by id) from public.finds_emails where order_id = (select id from public.orders where order_number = (select v from t_ids where k = 'o1')))
-  = 'buyer:placed:t-buyer-one@finds.invalid,seller:new_order:t-seller-one@finds.invalid', 'placing queues buyer confirmation and seller alert');
+  = 'buyer:placed:t-buyer-one@finds.invalid', 'placing emails the buyer only');
+select pg_temp.ok((select string_agg(distinct n.kind || ':' || coalesce(p.role, '?'), ',') from public.finds_notifications n left join public.profiles p on p.id = n.user_id
+  where n.link like '%' || (select v from t_ids where k = 'o1')) = 'order_new:admin,order_new:seller', 'placing notifies the seller and admins in the dashboard, not the buyer');
+select pg_temp.ok((select count(*) from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000004' and link like '%' || (select v from t_ids where k = 'o1')) = 0, 'no in-app confirmation for the buyer');
+select pg_temp.ok((select body from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000001' and kind = 'order_new' and link = '#/dashboard/orders/' || (select v from t_ids where k = 'o1')) like '%Buyer One%+201012340001%Alexandria%', 'seller notification carries the buyer details and opens the order');
 select pg_temp.ok((select delivery_days from public.orders where order_number = (select v from t_ids where k = 'o1')) = '1-2', 'city delivery days');
 select pg_temp.ok((select status from public.orders where order_number = (select v from t_ids where k = 'o1')) = 'confirmed', 'orders start confirmed');
 select pg_temp.fails($$select public.place_finds_order((select v from t_ids where k = 'p1'), 'Someone', '01198765432', 'Cairo', 'Street 1, building 2', null, null, 'guest@finds.invalid')$$, 'second order on a reserved piece');
@@ -112,7 +121,7 @@ select public.guest_order_action((select v from t_ids where k = 'o2'), '01012340
 select pg_temp.ok((select status || cancel_reason from public.orders where order_number = (select v from t_ids where k = 'o2')) = 'cancelledbuyer_cancelled', 'buyer instant cancel');
 select pg_temp.ok((select status from public.products where id = (select v from t_ids where k = 'p2')) = 'available', 'cancelled piece relisted');
 select pg_temp.ok((select string_agg(recipient || ':' || kind, ',' order by id) from public.finds_emails where order_id = (select id from public.orders where order_number = (select v from t_ids where k = 'o2')))
-  = 'buyer:placed,seller:new_order,buyer:cancelled,seller:cancelled', 'buyer cancel emails buyer and seller');
+  = 'buyer:placed,buyer:cancelled,seller:cancelled', 'buyer cancel emails buyer and seller');
 
 -- ---------- Visibility between roles ----------
 set local role authenticated;
@@ -162,7 +171,7 @@ reset role;
 select pg_temp.ok((select rate = 0.1 and amount = 45 and order_id is not null from public.finds_commissions where shop_id = 't-one'), '10% commission on order price after free period');
 select pg_temp.ok((select completed_via from public.orders where order_number = (select v from t_ids where k = 'o1')) = 'buyer', 'completed by buyer');
 select pg_temp.ok((select string_agg(recipient || ':' || kind, ',' order by id) from public.finds_emails where order_id = (select id from public.orders where order_number = (select v from t_ids where k = 'o1')))
-  = 'buyer:placed,seller:new_order,buyer:accepted,seller:cancel_request,buyer:cancel_declined,buyer:shipped,buyer:delivered', 'each step emails the right person once');
+  = 'buyer:placed,buyer:accepted,seller:cancel_request,buyer:cancel_declined,buyer:shipped,buyer:delivered', 'each step emails the right person once');
 select pg_temp.ok((select status from public.products where id = (select v from t_ids where k = 'p1')) = 'sold', 'completed piece sold');
 
 -- Free period: order in a shop that went live today.
@@ -184,7 +193,7 @@ update public.orders set protection_ends_at = now() - interval '1 minute' where 
 select pg_temp.ok(public.expire_finds_orders() = 3, 'timers act on three orders');
 select pg_temp.ok((select status = 'confirmed' and overdue_alerted_at is not null from public.orders where order_number = (select v from t_ids where k = 'ot')), 'unshipped order is flagged, not cancelled');
 select pg_temp.ok((select status from public.products where id = (select v from t_ids where k = 'p3')) = 'ordered', 'flagged order keeps the piece reserved');
-select pg_temp.ok((select count(*) from public.finds_notifications where kind = 'order_overdue') = 2, 'seller and admin told once about the unshipped order');
+select pg_temp.ok((select count(*) from public.finds_notifications where kind = 'order_overdue') = 1 + (select count(*) from public.profiles p join auth.users u on u.id = p.id where p.role = 'admin'), 'seller and admin told once about the unshipped order');
 select pg_temp.ok((select status from public.orders where order_number = (select v from t_ids where k = 'op')) = 'delivered', 'presumed delivered (5 days + 3 buffer)');
 select pg_temp.ok((select status || completed_via from public.orders where order_number = (select v from t_ids where k = 'oa')) = 'completedauto', 'protection expiry completes');
 select pg_temp.ok((select count(*) from public.finds_commissions where shop_id = 't-one' and status <> 'Void') = 2, 'auto completion charged once');
@@ -199,13 +208,35 @@ select public.expire_finds_orders();
 select pg_temp.ok((select status from public.orders where order_number = (select v from t_ids where k = 'od')) = 'disputed', 'disputed order never auto-completes');
 set local role authenticated;
 select pg_temp.act('70000000-0000-4000-8000-000000000001');
-select pg_temp.fails($$select public.admin_order_action((select id from public.orders where order_number = (select v from t_ids where k = 'od')), 'completed', 'mine now')$$, 'seller resolving dispute');
+select pg_temp.fails($$select public.seller_order_action((select id from public.orders where order_number = (select v from t_ids where k = 'od')), 'deliver')$$, 'seller moving a disputed order back to delivered');
+-- Admins watch orders but cannot change them, by any route.
 select pg_temp.act('70000000-0000-4000-8000-000000000003');
-select public.admin_order_action((select id from public.orders where order_number = (select v from t_ids where k = 'od')), 'returned', 'Buyer returned the piece', false);
+select pg_temp.ok(not exists (select 1 from pg_proc where proname in ('admin_order_action','admin_delete_test_order')), 'admin order actions no longer exist');
+select pg_temp.ok(exists (select 1 from public.orders where id = (select id from public.orders where order_number = (select v from t_ids where k = 'od')) and phone = '+201212340006'), 'admin still sees the order and the buyer details');
+select pg_temp.ok(exists (select 1 from public.finds_order_events where order_id = (select id from public.orders where order_number = (select v from t_ids where k = 'od'))), 'admin still sees the order timeline');
+select pg_temp.fails($$select public.seller_order_action((select id from public.orders where order_number = (select v from t_ids where k = 'od')), 'accept_return', 'Admin override')$$, 'admin settling a dispute through the seller action');
+select pg_temp.fails($$select public.seller_order_action((select id from public.orders where order_number = (select v from t_ids where k = 'od')), 'cancel', 'x', 'other')$$, 'admin cancelling an order');
+select pg_temp.fails($$select public.finds_set_order_status((select id from public.orders where order_number = (select v from t_ids where k = 'od')), 'completed', 'Admin')$$, 'admin calling the internal status function');
+select pg_temp.fails($$select public.finds_buyer_action((select id from public.orders where order_number = (select v from t_ids where k = 'od')), 'withdraw_report', null, null)$$, 'admin calling the internal buyer action');
+select pg_temp.fails($$update public.orders set status = 'completed' where id = (select id from public.orders where order_number = (select v from t_ids where k = 'od'))$$, 'admin writing an order row');
+select pg_temp.fails($$delete from public.orders where id = (select id from public.orders where order_number = (select v from t_ids where k = 'od'))$$, 'admin deleting an order');
+select pg_temp.fails($$insert into public.finds_order_events(order_id, actor, message) values ((select id from public.orders where order_number = (select v from t_ids where k = 'od')), 'Admin', 'x')$$, 'admin writing the order timeline');
+select pg_temp.fails($$select public.guest_order_action((select v from t_ids where k = 'od'), '01212340006', 'withdraw_report')$$, 'admin using the guest action');
+select pg_temp.ok((select status from public.orders where id = (select id from public.orders where order_number = (select v from t_ids where k = 'od'))) = 'disputed', 'the order is unchanged after every admin attempt');
+select pg_temp.act('70000000-0000-4000-8000-000000000002');
+select pg_temp.fails($$select public.seller_order_action((select id from public.orders where order_number = (select v from t_ids where k = 'od')), 'accept_return')$$, 'another seller accepting the return');
+-- The seller settles it by taking the piece back.
+select pg_temp.act('70000000-0000-4000-8000-000000000001');
+select public.seller_order_action((select id from public.orders where order_number = (select v from t_ids where k = 'od')), 'accept_return', 'Buyer returned the piece');
+select pg_temp.ok((select status from public.orders where id = (select id from public.orders where order_number = (select v from t_ids where k = 'od'))) = 'returned', 'seller accepts the return');
+select pg_temp.ok((select actor from public.finds_order_events where order_id = (select id from public.orders where order_number = (select v from t_ids where k = 'od')) order by id desc limit 1) = 'Seller', 'the timeline shows the seller did it');
+select pg_temp.fails($$select public.seller_order_action((select id from public.orders where order_number = (select v from t_ids where k = 'od')), 'accept_return')$$, 'accepting a return twice');
 select pg_temp.ok((select listing_status from public.products where id = (select v from t_ids where k = 'p6')) = 'archived', 'returned piece kept off sale');
 select pg_temp.ok((select resolution_note from public.orders where order_number = (select v from t_ids where k = 'od')) = 'Buyer returned the piece', 'resolution note stored');
--- Admin reverses a completed order: commission voided.
-select public.admin_order_action((select id from public.orders where order_number = (select v from t_ids where k = 'oa')), 'returned', 'Late return accepted by seller', true);
+-- A completed order reversed later still voids its commission (no website action does this any more).
+reset role;
+select public.finds_set_order_status((select id from public.orders where order_number = (select v from t_ids where k = 'oa')), 'returned', 'Test', 'Late return', true);
+set local role authenticated;
 select pg_temp.ok((select status from public.finds_commissions where order_id = (select id from public.orders where order_number = (select v from t_ids where k = 'oa'))) = 'Void', 'reversal voids commission');
 select pg_temp.ok((select listing_status || status from public.products where id = (select v from t_ids where k = 'p5')) = 'publishedavailable', 'relisted after return');
 
@@ -252,7 +283,10 @@ select pg_temp.act('70000000-0000-4000-8000-000000000003');
 select public.finds_payment_received((select id from public.finds_commission_payments where shop_id = 't-one'));
 select pg_temp.ok((select count(*) from public.finds_commissions where shop_id = 't-one' and status = 'Paid') = 1, 'payment marks commission paid');
 -- A paid sale later returned becomes a credit, not a deleted record.
-select public.admin_order_action((select id from public.orders where order_number = (select v from t_ids where k = 'o1')), 'returned', 'Returned after payment', false);
+reset role;
+select public.finds_set_order_status((select id from public.orders where order_number = (select v from t_ids where k = 'o1')), 'returned', 'Test', 'Returned after payment', false);
+set local role authenticated;
+select pg_temp.act('70000000-0000-4000-8000-000000000003');
 select pg_temp.ok((select balance from public.finds_commission_balances() where shop_id = 't-one') = -45, 'reversal after payment becomes a credit');
 
 -- ---------- Anonymous access ----------
@@ -269,7 +303,7 @@ reset role;
 
 -- ---------- Order emails ----------
 select public.expire_finds_orders();
-select pg_temp.ok((select count(*) from public.finds_notifications where kind = 'order_overdue') = 2, 'overdue alert is not repeated');
+select pg_temp.ok((select count(*) from public.finds_notifications where kind = 'order_overdue') = 1 + (select count(*) from public.profiles p join auth.users u on u.id = p.id where p.role = 'admin'), 'overdue alert is not repeated');
 set local role authenticated;
 select pg_temp.act('70000000-0000-4000-8000-000000000001');
 select pg_temp.ok((select count(*) from public.finds_emails) = 0, 'sellers cannot read the email log');
@@ -317,10 +351,13 @@ select pg_temp.fails($$select public.place_finds_order((select v from t_ids wher
 
 -- ---------- Notifications ----------
 select pg_temp.ok((select count(*) from public.finds_notifications n where n.user_id = '70000000-0000-4000-8000-000000000001' and n.kind = 'order_new') >= 3, 'seller notified of each new order');
-select pg_temp.ok(exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000004' and kind = 'order_confirmed'), 'registered buyer notified on order');
+select pg_temp.ok(not exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000004' and kind = 'order_confirmed'), 'registered buyer gets the order confirmation by email, not in the site');
 select pg_temp.ok(exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000004' and kind = 'order_shipped' and title like '%in transit%'), 'registered buyer notified when in transit');
 select pg_temp.ok(exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000003' and kind = 'order_disputed'), 'admin notified of a dispute');
-select pg_temp.ok(exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000001' and kind in ('review_approved','review_rejected')), 'seller notified of review decisions');
+select pg_temp.ok(not exists (select 1 from public.finds_notifications where user_id in ('70000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000003') and kind in ('review','review_approved','review_rejected')), 'no review notifications for sellers or admins');
+select pg_temp.ok(not exists (select 1 from public.finds_emails where recipient = 'seller' and kind = 'new_order' and order_id in (select id from public.orders where order_number in (select v from t_ids))), 'sellers never get a new-order email');
+select pg_temp.ok(not exists (select 1 from public.finds_emails e join public.profiles p on p.id in (select id from auth.users where email = e.to_email) where p.role = 'admin' and e.order_id in (select id from public.orders where order_number in (select v from t_ids))), 'admins never get order emails');
+select pg_temp.ok(not exists (select order_id from public.finds_emails where kind = 'placed' and order_id in (select id from public.orders where order_number in (select v from t_ids)) group by order_id having count(*) > 1), 'never more than one confirmation email per order');
 select pg_temp.ok(exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000003' and kind = 'payment_sent'), 'admin notified of a reported payment');
 select pg_temp.ok(exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000001' and kind = 'payment_received'), 'seller notified the payment arrived');
 select pg_temp.ok(not exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000002' and title like '%' || (select v from t_ids where k = 'o1') || '%'), 'other sellers get nothing about this shop');
@@ -351,8 +388,7 @@ create temp table t_imp as select public.admin_import_product('t-two', jsonb_bui
   'price', 450, 'size', 'M', 'condition', 'Like new', 'item_type', 'Skirts', 'import_notes', 'Price read from the caption',
   'photos', jsonb_build_array('http://127.0.0.1:54321/storage/v1/object/public/product-photos/t-two/imp-aaa.webp'))) j;
 select pg_temp.ok((select j->>'result' from t_imp) = 'created', 'admin imports a piece');
-select pg_temp.ok((select listing_status || import_ref from public.products where id = (select j->>'id' from t_imp)) = 'pending_reviewig:A1', 'imported piece waits for review');
-select pg_temp.ok(not exists (select 1 from public.buyer_products where id = (select j->>'id' from t_imp)), 'imported piece is not public');
+select pg_temp.ok((select listing_status || import_ref from public.products where id = (select j->>'id' from t_imp)) = 'publishedig:A1', 'imported piece is published straight away');
 select pg_temp.ok(public.admin_import_product('t-two', jsonb_build_object('import_ref', 'ig:A1', 'name', 'Imported skirt', 'price', 450, 'condition', 'Good',
   'photos', jsonb_build_array('http://127.0.0.1:54321/storage/v1/object/public/product-photos/t-two/imp-aaa.webp')))->>'result' = 'exists', 'same reference is not imported twice');
 select pg_temp.ok(public.admin_import_product('t-two', jsonb_build_object('import_ref', 'ig:OTHER', 'import_hash', repeat('a', 64), 'name', 'Same photo', 'price', 300, 'condition', 'Good',
@@ -366,11 +402,20 @@ reset role;
 select pg_temp.ok(exists (select 1 from public.finds_notifications where user_id = '70000000-0000-4000-8000-000000000002' and kind = 'import'), 'seller told about imported pieces');
 select pg_temp.ok(exists (select 1 from public.finds_activity where kind = 'import' and shop_id = 't-two'), 'import logged in activity');
 select pg_temp.ok((select count(*) from public.finds_notifications where kind = 'review' and title like '%Imported skirt%') = 0, 'imported pieces are announced once, not one by one');
-set local role authenticated;
-select pg_temp.act('70000000-0000-4000-8000-000000000003');
-select public.admin_review_product((select j->>'id' from t_imp), 'approve');
-select pg_temp.ok((select listing_status from public.products where id = (select j->>'id' from t_imp)) = 'published', 'admin approves an imported piece');
-reset role;
+
+-- ---------- The buyer withdraws a report: the order completes with normal commission ----------
+insert into t_ids select 'ow', public.place_finds_order((select v from t_ids where k = 'p9'), 'Withdraw', '01212340009', 'Cairo', 'Street 1, building 2', null, null, 'withdraw@finds.invalid')->>'orderNumber';
+select public.finds_set_order_status(id, 'delivered', 'Seller') from public.orders where order_number = (select v from t_ids where k = 'ow');
+select pg_temp.ok(not (public.track_finds_order((select v from t_ids where k = 'ow'), '01212340009')->'actions' ? 'withdraw_report'), 'withdraw is not offered before a report');
+select pg_temp.fails($$select public.guest_order_action((select v from t_ids where k = 'ow'), '01212340009', 'withdraw_report')$$, 'withdrawing without a report');
+select public.guest_order_action((select v from t_ids where k = 'ow'), '01212340009', 'report', 'not_as_described', 'Wrong colour');
+select pg_temp.ok(exists (select 1 from public.finds_notifications n join public.shops s on s.owner_id = n.user_id and s.id = 't-one' where n.kind = 'order_disputed' and n.body like '%Contact the buyer%'), 'the seller is told to sort it out with the buyer');
+select pg_temp.ok(public.track_finds_order((select v from t_ids where k = 'ow'), '01212340009')->'actions' = '["withdraw_report"]', 'only withdraw is offered while a report is open');
+select pg_temp.fails($$select public.guest_order_action((select v from t_ids where k = 'ow'), '01299999999', 'withdraw_report')$$, 'withdrawing with the wrong phone');
+select pg_temp.ok(public.guest_order_action((select v from t_ids where k = 'ow'), '01212340009', 'withdraw_report')->>'status' = 'completed', 'buyer withdraws the report');
+select pg_temp.ok((select completed_via || resolution_note from public.orders where order_number = (select v from t_ids where k = 'ow')) = 'buyerBuyer withdrew the problem report', 'completed by the buyer, with a note');
+select pg_temp.ok((select rate = 0.1 and amount = 90 and status = 'Unpaid' from public.finds_commissions where order_id = (select id from public.orders where order_number = (select v from t_ids where k = 'ow'))), 'normal 10% commission once the report is withdrawn');
+select pg_temp.ok((select status from public.products where id = (select v from t_ids where k = 'p9')) = 'sold', 'the piece is sold');
 
 select 'marketplace core: all checks passed' as result;
 rollback;

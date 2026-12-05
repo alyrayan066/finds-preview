@@ -53,7 +53,7 @@
       case 'shipped': return `Your order is on its way${o.courier ? ` with ${esc(o.courier)}` : ''}.${o.trackingNote ? ` ${esc(o.trackingNote)}` : ''} Once it arrives, confirm you received it.`;
       case 'delivered': return `The seller marked this order delivered. Confirm you received it, or report a problem before <strong>${esc(deadline)}</strong>. If you do nothing, the order completes automatically.`;
       case 'completed': return o.completedVia === 'auto' ? 'This order completed automatically after the protection period.' : o.completedVia === 'admin' ? 'Finds reviewed this order and marked it complete.' : 'You confirmed you received this order. Enjoy your find!';
-      case 'disputed': return `You reported a problem${o.dispute?.reason ? ` (${esc((problemReasons.find(r => r[0] === o.dispute.reason) || [, 'other'])[1].toLowerCase())})` : ''}. Finds will contact you and the seller to sort it out.`;
+      case 'disputed': return `You reported a problem${o.dispute?.reason ? ` (${esc((problemReasons.find(r => r[0] === o.dispute.reason) || [, 'other'])[1].toLowerCase())})` : ''}. The seller has been told. Contact them to sort it out: they can accept the return, or if you’re keeping the piece, withdraw your report to complete the order.`;
       case 'returned': return 'This order was returned. No sale took place.';
       case 'cancelled': return esc(cancelReasons[o.cancelReason] || 'This order was cancelled.');
       default: return '';
@@ -65,13 +65,14 @@
     const request = o.cancelRequest;
     const requestNote = request ? request.status === 'open' ? '<p class="order-note-line">You asked the seller to cancel. Waiting for their answer.</p>'
       : request.status === 'declined' ? `<p class="order-note-line">The seller declined your cancellation request${request.answer ? `: “${esc(request.answer)}”` : '.'}</p>` : '' : '';
-    const resolution = o.dispute?.resolution ? `<p class="order-note-line">Finds: “${esc(o.dispute.resolution)}”</p>` : o.statusNote && ['cancelled','returned'].includes(o.status) && o.cancelReason !== 'seller_timeout' ? `<p class="order-note-line">Note: “${esc(o.statusNote)}”</p>` : '';
+    const resolution = o.dispute?.resolution ? `<p class="order-note-line">Resolution: “${esc(o.dispute.resolution)}”</p>` : o.statusNote && ['cancelled','returned'].includes(o.status) && o.cancelReason !== 'seller_timeout' ? `<p class="order-note-line">Note: “${esc(o.statusNote)}”</p>` : '';
     const a = o.actions || [];
     const actions = a.length ? `<div class="order-actions">
         ${a.includes('confirm') ? '<button type="button" class="order-button" data-act="confirm">I received my order</button>' : ''}
         ${a.includes('cancel') ? '<button type="button" class="button-secondary" data-act="cancel">Cancel order</button>' : ''}
         ${a.includes('request_cancel') ? '<button type="button" class="button-secondary" data-open="cancel-form">Ask the seller to cancel</button>' : ''}
         ${a.includes('report') ? '<button type="button" class="button-secondary" data-open="report-form">Report a problem</button>' : ''}
+        ${a.includes('withdraw_report') ? '<button type="button" class="button-secondary" data-act="withdraw_report">Problem solved, withdraw report</button>' : ''}
       </div>
       ${a.includes('request_cancel') ? `<form class="finds-form order-subform" id="cancel-form" hidden>${field('Why do you want to cancel? <small>Optional</small>', '<textarea name="message" maxlength="500" rows="3"></textarea>')}<button class="order-button" data-act="request_cancel">Send request</button></form>` : ''}
       ${a.includes('report') ? `<form class="finds-form order-subform" id="report-form" hidden>${field('What went wrong?', `<select name="reason" required><option value="">Choose one</option>${problemReasons.map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`)}${field('Tell us more', '<textarea name="message" maxlength="1000" rows="3" required minlength="5"></textarea>')}<button class="order-button" data-act="report">Report problem</button></form>` : ''}` : '';
@@ -107,6 +108,7 @@
       const kind = b.dataset.act, form = b.closest('form');
       if (form && !form.reportValidity()) return;
       if (kind === 'cancel' && !await ask('Cancel this order?', 'The piece goes back on sale and the seller is told.', 'Cancel order', true)) return;
+      if (kind === 'withdraw_report' && !await ask('Withdraw your problem report?', 'Do this only if the problem is sorted and you’re keeping the piece. Your order completes.', 'Withdraw report')) return;
       if (kind === 'confirm' && !await ask('Did you receive your order?', 'Confirm only if it arrived and you’re happy with it. This completes the order.', 'Yes, I received it')) return;
       b.disabled = true; setFeedback(out, 'Updating…', 'pending');
       try {
@@ -114,7 +116,7 @@
         if (window.FINDS_INVALIDATE) window.FINDS_INVALIDATE();
         container.innerHTML = orderDetail(updated);
         bindOrderDetail(container, updated, act);
-        setFeedback(container.querySelector('[data-feedback]'), {cancel:'Order cancelled.', request_cancel:'Request sent to the seller.', confirm:'Thanks! Your order is complete.', report:'Problem reported. Finds will contact you.'}[kind], 'success');
+        setFeedback(container.querySelector('[data-feedback]'), {cancel:'Order cancelled.', request_cancel:'Request sent to the seller.', confirm:'Thanks! Your order is complete.', report:'Problem reported. The seller has been told.', withdraw_report:'Report withdrawn. Your order is complete.'}[kind], 'success');
       } catch (err) { setFeedback(out, err.message, 'error'); b.disabled = false; }
     });
   }
@@ -162,7 +164,7 @@
       return;
     }
     const days = !result.deliveryDays || result.deliveryDays === 'Not specified' ? 'The seller will confirm your delivery time.' : `${esc(result.deliveryDays)} days after payment`;
-    root.innerHTML = `<section class="checkout confirm-page"><div class="state-panel is-success"><p class="eyebrow">Order placed</p><h1>Order confirmed</h1><p class="order-number"><span>Your order number</span><strong>${esc(result.orderNumber)}</strong></p><p>The piece is reserved for you. We sent the details to <strong>${esc(result.email)}</strong>. ${esc(result.shopName)} will contact you to arrange payment and delivery.</p><p>${result.signedIn ? 'You’ll find this order in your account.' : 'Save your order number to track your order.'}</p><dl class="confirm-list"><div><dt>Piece</dt><dd>${esc(result.productName)}</dd></div><div><dt>Shop</dt><dd>${esc(result.shopName)}</dd></div><div><dt>Price</dt><dd>${money(result.price)}</dd></div><div><dt>Delivery to ${esc(result.city)}</dt><dd>${days}</dd></div>${result.paymentNote ? `<div><dt>Paying the seller</dt><dd>${esc(result.paymentNote)}</dd></div>` : ''}</dl><p class="field-hint">Changed your mind? You can cancel from the tracking page until the order is in transit.</p><div class="confirm-actions"><a class="order-button" href="#/track/${encodeURIComponent(result.orderNumber)}">Track this order</a></div></div></section>`;
+    root.innerHTML = `<section class="checkout confirm-page"><div class="state-panel is-success"><p class="eyebrow">Order placed</p><h1>Order confirmed</h1><p class="order-number"><span>Your order number</span><strong>${esc(result.orderNumber)}</strong></p><p>The piece is reserved for you. Your order confirmation is on its way to <strong>${esc(result.email)}</strong>. ${esc(result.shopName)} will contact you to arrange payment and delivery.</p><p>${result.signedIn ? 'You’ll find this order in your account.' : 'Save your order number to track your order.'}</p><dl class="confirm-list"><div><dt>Piece</dt><dd>${esc(result.productName)}</dd></div><div><dt>Shop</dt><dd>${esc(result.shopName)}</dd></div><div><dt>Price</dt><dd>${money(result.price)}</dd></div><div><dt>Delivery to ${esc(result.city)}</dt><dd>${days}</dd></div>${result.paymentNote ? `<div><dt>Paying the seller</dt><dd>${esc(result.paymentNote)}</dd></div>` : ''}</dl><p class="field-hint">Changed your mind? You can cancel from the tracking page until the order is in transit.</p><div class="confirm-actions"><a class="order-button" href="#/track/${encodeURIComponent(result.orderNumber)}">Track this order</a></div></div></section>`;
   }
 
   async function order(root, id) {

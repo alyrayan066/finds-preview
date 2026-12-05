@@ -38,17 +38,17 @@ The password for every account is **`FindsTest-2026`**.
 
 | Email | Role | What it's for |
 |---|---|---|
-| `admin@finds.test` | Admin | Admin dashboard: review, orders, sellers, commissions |
+| `admin@finds.test` | Admin | Admin dashboard: orders (view only), sellers, commissions |
 | `seller.loop@finds.test` | Seller | **TEST Velvet Loop**. Live 30 days, so its completed orders earn the 10% commission |
 | `seller.sunday@finds.test` | Seller | **TEST Sunday Elsewhere**. Live 3 days, still inside the 14 commission-free days |
-| `seller.new@finds.test` | Seller | **TEST Cobalt Club**. Still a hidden draft with pieces waiting for review, for testing onboarding |
+| `seller.new@finds.test` | Seller | **TEST Cobalt Club**. Still a hidden draft shop with draft pieces, for testing onboarding |
 | `buyer@finds.test` | Buyer | A buyer account with a saved address and two orders |
 
 - **Admin and seller:** go to http://localhost:5174/#/dashboard (or click **For sellers**) and sign in.
 - **Buyer:** go to http://localhost:5174/#/account and sign in. Or just shop as a guest.
 
 **What's already in the test data:**
-- Pieces in two live shops, plus 3 pieces waiting in **Admin → Review**.
+- Pieces in two live shops, plus 3 draft pieces the sellers haven't published yet.
 - Four orders:
   - a new order
   - one in transit
@@ -63,7 +63,7 @@ Emails never leave your PC. Every email the site sends goes to a test inbox at *
 
 ## Try the importer locally
 
-Drag **`tools\local\sample-import.json`** onto **`local-import.bat`**. That sample file imports two TEST pieces into TEST Cobalt Club and skips one marked SOLD. Then open **Admin → Review** on the local site to approve or edit them.
+Drag **`tools\local\sample-import.json`** onto **`local-import.bat`**. That sample file imports two TEST pieces into TEST Cobalt Club and skips one marked SOLD. They go straight into the shop; open **Products** in the dashboard to see or edit them.
 
 You can drag your own JSON file onto `local-import.bat` the same way. It always imports into the local test database, signed in as `admin@finds.test`. To import into the **live** site you still use `tools/importer` as described in its README.
 

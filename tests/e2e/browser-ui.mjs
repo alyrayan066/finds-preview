@@ -21,7 +21,7 @@ for (const [i,[name,price]] of pieces.entries()) {
   const photos=[];
   for (const k of [0,1]) { await sc.storage.from('product-photos').upload(`${SH}/${i}-${k}.png`,png,{contentType:'image/png'}); photos.push(`${URL}/storage/v1/object/public/product-photos/${SH}/${i}-${k}.png`); }
   const r=await sc.rpc('seller_save_product',{p:{shop_id:SH,name:`${name} ${run}`,description:'Test piece',price,size:'M',condition:'Good',style:'Y2K',item_type:'Tops',photos,submit:true}});
-  if (r.error) throw r.error; ids.push(r.data); await ac.rpc('admin_review_product',{p_id:r.data,p_decision:'approve',p_note:''});
+  if (r.error) throw r.error; ids.push(r.data);
 }
 await sc.rpc('seller_product_action',{p_id:ids[2],p_action:'mark_sold'});
 
