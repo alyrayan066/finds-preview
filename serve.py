@@ -126,6 +126,18 @@ def build():
         sys.exit('The site build failed (see above). Nothing is being served.')
 
 
+def prerender(args):
+    """Write product and shop pages from the local test database, like the Pages build does from the live one."""
+    cmd = [sys.executable, str(ROOT / 'tools' / 'site' / 'prerender.py'), str(SITE), '--site-url', f'http://localhost:{args.port}/',
+           '--supabase-url', args.supabase_url, '--anon-key', args.anon_key, '--card-cache', str(ROOT / '.local-preview' / 'og-cache')]
+    try:
+        import PIL, cairosvg  # noqa: F401
+    except ImportError:
+        cmd.append('--no-cards')
+    if subprocess.run(cmd, cwd=ROOT).returncode:
+        sys.exit('Writing product and shop pages failed (see above). Nothing is being served.')
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     guard = True
     local = None  # {'url': ..., 'anon': ...} in --local mode
@@ -145,15 +157,34 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def send_page(self, page, status=200):
+        html = page.read_text(encoding='utf-8')
+        if self.local:
+            html = html.replace('<head>', '<head>\n' + LOCAL_GUARD.replace('__API__', json.dumps(self.local['url'])), 1)
+        elif self.guard:
+            html = html.replace('<head>', '<head>\n' + GUARD, 1)
+        data = html.encode('utf-8')
+        self.send_response(status)
+        self.send_header('Content-Type', 'text/html; charset=utf-8')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_GET(self):
-        path = self.path.split('?', 1)[0].split('#', 1)[0]
-        if path in ('/', '/index.html'):
-            html = (self.site / 'index.html').read_text(encoding='utf-8')
-            if self.local:
-                html = html.replace('<head>', '<head>\n' + LOCAL_GUARD.replace('__API__', json.dumps(self.local['url'])), 1)
-            elif self.guard:
-                html = html.replace('<head>', '<head>\n' + GUARD, 1)
-            self.send_text(html, 'text/html; charset=utf-8')
+        path = urllib.parse.unquote(self.path.split('?', 1)[0].split('#', 1)[0])
+        # Every page gets the same guard, including product and shop pages (p/<id>/, s/<id>/) written by
+        # tools/site/prerender.py. Unknown addresses get 404.html, as on GitHub Pages.
+        target = (self.site / path.lstrip('/')).resolve()
+        if self.site.resolve() != target and self.site.resolve() not in target.parents:
+            self.send_error(404)
+            return
+        if target.is_dir():
+            target = target / 'index.html'
+        if target.suffix == '.html' and target.is_file():
+            self.send_page(target)
+            return
+        if not target.exists() and (self.site / '404.html').is_file() and not re.search(r'\.(js|css|svg|png|jpe?g|webp|woff2|json|xml|txt|ico)$', path):
+            self.send_page(self.site / '404.html', 404)
             return
         if path == '/config.js' and self.local:
             text = (self.site / 'config.js').read_text(encoding='utf-8')
@@ -183,6 +214,8 @@ def main():
     if args.local and (not is_local_url(args.supabase_url) or not args.anon_key):
         sys.exit('--local needs --supabase-url pointing at this computer (http://127.0.0.1:...) and --anon-key.')
     build()
+    if args.local:
+        prerender(args)
     site = SITE
     if args.site_dir:
         if args.site_dir.exists():

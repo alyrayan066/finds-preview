@@ -1,5 +1,7 @@
 (() => {
   const config = window.FINDS_CONFIG;
+  // The site's root address. Product and shop pages live below it (p/<id>/, s/<id>/) and carry a <base> pointing here.
+  window.FINDS_SITE = new URL(document.querySelector('base')?.href || location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, ''));
   // Auth may remove the URL fragment before the router runs; remember why the visitor came back.
   // Buyer links carry ?finds_buyer=confirm or ?finds_buyer=reset; seller invites and seller resets don't.
   const authHash = new URLSearchParams(location.hash.replace(/^#/, ''));

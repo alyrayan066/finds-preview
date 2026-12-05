@@ -967,3 +967,12 @@ input:user-invalid,select:user-invalid,textarea:user-invalid{border-color:var(--
 .account-delete form{max-width:360px}
 .account-delete ul.dash-callout{margin:0;padding-left:30px}
 .account-delete.finds-form{border-top:1px solid var(--line);padding-top:24px;margin-top:8px}
+.share-button{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px;border:1px solid var(--line-2);border-radius:var(--r-pill);background:var(--paper);color:var(--ink);font:inherit;font-size:var(--fs-s);font-weight:600;cursor:pointer}
+.share-button:hover{border-color:var(--ink)}
+.share-button:focus-visible{outline:2px solid var(--blue-ink);outline-offset:2px}
+.share-button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.detail-copy>.share-button{justify-self:start}
+.store-stats li.store-share{padding:0;border:0;background:none}
+.prerender{max-width:720px;margin:0 auto;padding:24px 20px;font-size:var(--fs-s);color:var(--ink-2)}
+.prerender h1{color:var(--ink)}
+.prerender img{display:block;max-width:100%;height:auto;margin:12px 0;border-radius:var(--r-field)}

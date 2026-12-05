@@ -50,7 +50,7 @@ await p.keyboard.type(`Amber Silk Scarf ${run}`); await p.waitForTimeout(400);
 ok(await p.locator('#search-results .search-hit',{hasText:`Amber Silk Scarf ${run}`}).count()===1,'search suggests the matching piece');
 ok(await p.locator('#search-results mark').count()>0,'search highlights the match');
 await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await p.waitForTimeout(1500);
-ok(p.url().includes(`#/product/${ids[1]}`),'arrow down then Enter opens the piece '+p.url());
+ok(p.url().includes(`/p/${encodeURIComponent(ids[1])}/`) || p.url().includes(`#/product/${ids[1]}`),'arrow down then Enter opens the piece '+p.url());
 ok(await p.locator('#search-dialog[open]').count()===0,'search dialog closes after choosing');
 await p.locator('#search-open').click(); await p.waitForTimeout(200); await p.keyboard.press('Escape'); await p.waitForTimeout(200);
 ok(await p.locator('#search-dialog[open]').count()===0,'Escape closes the search dialog');

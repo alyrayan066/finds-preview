@@ -20,6 +20,7 @@
   const isSold = product => product.status !== 'available';
   const availableFirst = (a, b) => Number(isSold(a)) - Number(isSold(b));
   const publicCode = id => /^FN-\d+$/i.test(String(id)) ? String(id).toUpperCase() : '';
+  const shareIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
   const pieces = count => `${count} ${count === 1 ? 'piece' : 'pieces'}`;
   const dayRange = value => String(value ?? '').replace(/\s*-\s*/g, '–');
   const instagramHandle = shop => shop.instagram && shop.instagram !== 'seller_username' ? shop.instagram.replace(/^@/, '') : '';
@@ -295,7 +296,7 @@
     return `<section class="storefront">
       <div class="store-cover-wrap">${image(shop.cover, '', 'store-cover', true)}</div>
       <div class="store-heading">${image(shop.logo, '', 'store-logo') || '<span></span>'}<div class="store-identity"><p class="eyebrow">Independent seller</p><h1>${escapeHTML(shop.name)}</h1>${shop.description ? `<p class="store-description">${escapeHTML(shop.description)}</p>` : ''}
-        <ul class="store-stats"><li><b>${available}</b> available</li><li><b>${products.length - available}</b> sold</li></ul></div></div>
+        <ul class="store-stats"><li><b>${available}</b> available</li><li><b>${products.length - available}</b> sold</li><li class="store-share"><button type="button" class="share-button" data-share>${shareIcon}Share shop</button></li></ul></div></div>
       <div class="store-body">
         <div>
           <div class="store-products-head"><h2>The collection <span>(${products.length})</span></h2>${types.length > 1 ? `<div class="store-filter" role="group" aria-label="Filter this shop’s pieces"><button type="button" class="chip" data-type="" aria-pressed="true">All</button>${types.map(t => `<button type="button" class="chip" data-type="${escapeHTML(t)}" aria-pressed="false">${escapeHTML(t)} <span>${products.filter(p => p.itemType === t).length}</span></button>`).join('')}</div>` : ''}</div>
@@ -351,6 +352,7 @@
           ${product.description ? `<p class="detail-description">${escapeHTML(product.description)}</p>` : ''}
           <dl class="product-facts">${product.size ? `<div><dt>Size</dt><dd>${escapeHTML(product.size)}</dd></div>` : ''}${product.condition ? `<div><dt>Condition</dt><dd>${escapeHTML(product.condition)}</dd></div>` : ''}${product.style ? `<div><dt>Style</dt><dd><a href="${stylePath(product.style)}">${escapeHTML(product.style)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${product.itemType ? `<div><dt>Piece</dt><dd><a href="${itemPath(product.itemType)}">${escapeHTML(product.itemType)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${code ? `<div><dt>Product code</dt><dd class="tabular">${escapeHTML(code)}</dd></div>` : ''}</dl>
           <div class="order-area" id="order-area">${order}</div>
+          <button type="button" class="share-button" data-share>${shareIcon}Share this piece</button>
           ${shop ? deliveryList(shop) : ''}
           ${shop && shop.paymentNote ? `<div class="delivery-block payment-block"><h2>Paying the seller</h2><p>${escapeHTML(shop.paymentNote)}</p></div>` : ''}
         </div>
@@ -532,12 +534,41 @@
     root.innerHTML = html;
   }
 
+  // ---------- Addresses ----------
+  // Product and shop pages have real addresses (p/<id>/, s/<id>/) that search engines and chat apps can read.
+  // Everything else stays behind #/. The <base> written by the build points every relative link at the site root.
+  const BASE = window.FINDS_SITE;
+  const pagePath = (route, id) => route === 'product' && id ? `${BASE.pathname}p/${encodeURIComponent(id)}/` : route === 'shop' && id ? `${BASE.pathname}s/${encodeURIComponent(id)}/` : '';
+  const pathRoute = pathname => {
+    if (!pathname.startsWith(BASE.pathname)) return null;
+    const match = pathname.slice(BASE.pathname.length).match(/^(p|s)\/([^/]+)\/?$/);
+    if (!match) return null;
+    try { return [match[1] === 'p' ? 'product' : 'shop', decodeURIComponent(match[2])]; } catch { return null; }
+  };
+  const shareUrl = (route, id) => new URL(pagePath(route, id) || BASE.pathname, location.origin).href;
+  let lastUrl = '';
+  function syncAddress(route, id) {
+    const clean = pagePath(route, id);
+    if (clean && (location.pathname !== clean || location.hash)) history.replaceState(history.state, '', clean + location.search);
+    else if (!clean && location.pathname !== BASE.pathname && location.hash.startsWith('#/')) history.replaceState(history.state, '', BASE.pathname + location.search + location.hash);
+    lastUrl = location.href;
+  }
+  function setMeta(title, description) {
+    document.title = title;
+    const canonical = document.querySelector('link[rel="canonical"]');
+    if (canonical) canonical.href = new URL(location.pathname === BASE.pathname ? BASE.pathname : location.pathname, location.origin).href;
+    const meta = document.querySelector('meta[name="description"]');
+    if (meta && description) meta.content = description;
+  }
+
   async function render() {
-    const parts = location.hash.replace(/^#\/?/, '').split('/').map(part => {
+    const fromPath = location.hash.startsWith('#/') ? null : pathRoute(location.pathname);
+    const parts = fromPath || location.hash.replace(/^#\/?/, '').split('/').map(part => {
       try { return decodeURIComponent(part); } catch { return part; }
     });
     const route = window.FINDS_BUYER_RETURN ? 'account' : window.FINDS_INVITE_RETURN || location.hash.startsWith('#access_token=') ? 'set-password' : (parts[0] || 'home');
     const id = parts[1] || '';
+    syncAddress(route, id);
     closeMenu();
     if (route === 'dashboard' || route === 'set-password') {
       if (window.FINDS_INVALIDATE) window.FINDS_INVALIDATE();
@@ -562,7 +593,7 @@
       window.scrollTo(0, 0);
       return;
     }
-    if (!window.FINDS_DATA.loadedAt) {
+    if (!window.FINDS_DATA.loadedAt && !root.hasAttribute('data-prerendered')) {
       document.body.classList.toggle('home-view', route === 'home');
       root.innerHTML = loadingState(route);
       root.setAttribute('aria-busy', 'true');
@@ -600,6 +631,7 @@
       : route === 'policy' ? policyPage()
       : route === 'settings' ? settingsPage()
       : notFound();
+    root.removeAttribute('data-prerendered');
     await UI.transition(() => {
       swap(page);
       document.body.classList.toggle('home-view', route === 'home');
@@ -617,7 +649,26 @@
     const titled = route === 'product' ? data.products.find(item => item.id === id)?.name
       : route === 'shop' ? shopFor(id)?.name
       : route === 'home' ? '' : { items: 'All pieces', search: 'Search', shops: 'Shops', policy: 'How Finds works' }[route] || route.charAt(0).toUpperCase() + route.slice(1);
-    document.title = titled ? `${titled} — finds` : 'finds — Your style. All in one place.';
+    const shown = route === 'product' ? data.products.find(item => item.id === id) : null;
+    setMeta(titled ? `${titled} — finds` : 'finds — Your style. All in one place.',
+      shown ? `${money(shown.price)}. ${shown.description || `One of a kind from ${shopFor(shown.shop)?.name || 'an independent seller'}.`}`.slice(0, 200)
+        : route === 'shop' ? (shopFor(id)?.description || '').slice(0, 200) : 'One-of-a-kind pieces from independent Egyptian sellers. Your style. All in one place.');
+    bindShare(route, id);
+  }
+
+  // Share uses the phone's share sheet where there is one, otherwise copies the page's own address.
+  function bindShare(route, id) {
+    const button = root.querySelector('[data-share]');
+    if (!button) return;
+    button.addEventListener('click', async () => {
+      const url = shareUrl(route, id);
+      const title = document.title;
+      if (navigator.share) {
+        try { await navigator.share({title, url}); return; } catch (error) { if (error?.name === 'AbortError') return; }
+      }
+      try { await navigator.clipboard.writeText(url); UI.toast('Link copied. Paste it anywhere to share.'); }
+      catch { window.prompt('Copy this link to share it:', url); }
+    });
   }
 
   // ---------- Search ----------
@@ -720,7 +771,33 @@
   menu.addEventListener('click', event => { if (event.target.closest('a')) closeMenu(); });
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu.classList.contains('menu-open')) { closeMenu(); menuToggle.focus(); } });
   // Arriving from an email link opens Set your password once; anywhere the person goes next is theirs.
-  window.addEventListener('hashchange', () => { if (/^#\/(?!set-password)/.test(location.hash)) window.FINDS_INVITE_RETURN = false; render(); });
+  const navigated = () => {
+    if (location.href === lastUrl) return;
+    if (/^#\/(?!set-password)/.test(location.hash) || pathRoute(location.pathname)) window.FINDS_INVITE_RETURN = false;
+    render();
+  };
+  window.addEventListener('hashchange', navigated);
+  window.addEventListener('popstate', navigated);
+  // On a product or shop address, links back into the site stay in this page instead of reloading it.
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest('a[href]');
+    if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+    const url = new URL(link.href, BASE);
+    if (url.origin !== location.origin) return;
+    const appHash = url.pathname === BASE.pathname && url.hash.startsWith('#/');
+    if (!appHash && !pathRoute(url.pathname)) {
+      if (url.pathname === BASE.pathname && url.hash && location.pathname !== BASE.pathname) {
+        const target = document.getElementById(decodeURIComponent(url.hash.slice(1)));
+        if (target) { event.preventDefault(); target.focus(); target.scrollIntoView(); }
+      }
+      return;
+    }
+    if (appHash && location.pathname === BASE.pathname) return;
+    event.preventDefault();
+    if (url.href !== location.href) history.pushState(null, '', url.href);
+    navigated();
+  });
   document.getElementById('to-top').addEventListener('click', () => window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' }));
   const onScroll = () => document.body.classList.toggle('is-scrolled', window.scrollY > 8);
   window.addEventListener('scroll', onScroll, { passive: true });
