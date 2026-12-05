@@ -303,6 +303,7 @@
         </div>
         <aside class="store-side">${deliveryList(shop)}${shop.paymentNote ? `<div class="delivery-block payment-block"><h2>Paying the seller</h2><p>${escapeHTML(shop.paymentNote)}</p></div>` : ''}</aside>
       </div>
+      ${handle ? `<footer class="store-footer"><p>For contact and issues: <a href="https://www.instagram.com/${encodeURIComponent(handle)}" target="_blank" rel="noopener noreferrer">@${escapeHTML(handle)}</a></p></footer>` : ''}
     </section>`;
   }
   function bindStoreFilter(id) {

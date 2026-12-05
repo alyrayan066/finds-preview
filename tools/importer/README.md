@@ -10,7 +10,7 @@ The same importer as a window, plus seller invites. No typing commands.
 
 **Using it:** open **Finds Importer** and sign in with your Finds admin email and password. Your email is remembered; your password never is. There are three tabs:
 
-- **Add seller**: enter the seller's email, a shop name and delivery times, then press **Create invite link**. Finds creates their seller login and a hidden draft shop, and the app shows a link with a **Copy link** button. Send it to the seller yourself (Instagram or WhatsApp). When they open it, they choose a password and land in their seller dashboard. Each link works once and expires if it isn't used soon. Only admins can create invites.
+- **Add seller**: enter the seller's email, a shop name, their Instagram (a handle like `@thevelvetloop` or a pasted profile link; optional) and delivery times, then press **Create invite link**. Finds creates their seller login and a hidden draft shop, and the app shows a link with a **Copy link** button. Send it to the seller yourself (Instagram or WhatsApp). When they open it, they choose a password and land in their seller dashboard. Each link works once and expires if it isn't used soon. The Instagram handle appears at the bottom of their shop page as “For contact and issues: @handle”. Only admins can create invites.
 - **New seller link**: if a seller lost their link or it expired, pick their shop and press **Make a new link**. Their older links stop working.
 - **Import pieces**: choose the shop's JSON file and the shop, then press **Check file** (nothing is uploaded) to see what would happen. Untick **Check only** and press **Import pieces** for the real import. Reports go to `Documents\Finds import reports`; **Open reports folder** takes you there.
 

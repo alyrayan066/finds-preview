@@ -37,6 +37,13 @@ const viaImg = await p.evaluate(live => new Promise(done => { const i = new Imag
 ok(viaImg === 'blocked', 'an image from the live project is blocked');
 await shot(p, '01-home-local');
 
+await go(p, '#/shop/test-velvet-loop');
+const contact = p.locator('.store-footer');
+ok(/For contact and issues: @test\.velvetloop/.test(await contact.textContent() || ''), 'shop page ends with the seller’s Instagram contact line');
+ok(await contact.locator('a').getAttribute('href') === 'https://www.instagram.com/test.velvetloop', 'contact line links to the seller’s Instagram');
+ok(await p.evaluate(() => { const f = document.querySelector('.store-footer'), s = document.querySelector('.storefront'); return !!f && s.lastElementChild === f; }), 'contact line is the last thing on the shop page');
+await shot(p, '01b-shop-contact');
+
 // Guest checkout
 const firstMails = (await mails()).length;
 await go(p, '#/items');
