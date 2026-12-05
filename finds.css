@@ -102,6 +102,8 @@ button[aria-busy=true]::after{content:"";position:absolute;width:16px;height:16p
 .nav-aside a.active{background:var(--ink);color:var(--on-ink)}
 .nav-aside .nav-sell{border:1.5px solid var(--line-2)}
 .nav-aside .nav-sell.active{border-color:var(--ink)}
+.nav-aside .nav-signup{margin-left:6px;background:var(--blue-ink);color:var(--on-ink)}
+.nav-aside .nav-signup:hover{background:var(--blue-deep);color:var(--on-ink)}
 .nav-icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .waiting-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:var(--r-pill);background:var(--stamp);color:#fff;font:700 11px/1 var(--sans)}
 .sidebar-bottom{display:none}
@@ -136,6 +138,7 @@ body.menu-visible .mobile-scrim{opacity:1}
   .nav-aside{margin-top:24px}
   .nav-aside a{height:48px;padding:0 14px;font-size:var(--fs-m)}
   .nav-aside .nav-sell{margin-top:8px;justify-content:center}
+  .nav-aside .nav-signup{margin:8px 0 0;justify-content:center}
   .sidebar-bottom{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:auto;padding-top:28px;font-size:var(--fs-s)}
   .sidebar-bottom a{color:var(--ink-2)}
   .sidebar-bottom p{width:100%;margin:8px 0 0;color:var(--ink-3)}
@@ -604,16 +607,11 @@ input:user-invalid,select:user-invalid,textarea:user-invalid{border-color:var(--
 
 /* ---------- Account ---------- */
 .account-page{max-width:960px}
-.account-auth{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-.account-auth .finds-form{align-content:start;padding:clamp(20px,3vw,32px);border-radius:var(--r-card);background:var(--paper);border:1px solid var(--line)}
-.account-auth h2{font-size:var(--fs-2xl);margin-bottom:4px}
-.account-auth #register{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
-.account-auth #register h2,.account-auth #register .field{color:var(--on-ink)}
-.account-auth #register .field-hint{color:var(--on-ink-2)}
-.account-auth #register .order-button{--bg:var(--blue);--bd:var(--blue);--fg:var(--ink)}
-.account-auth #register .order-button:hover{--bg:var(--on-ink);--bd:var(--on-ink);color:var(--ink)}
-.account-auth #register input{background:#2A2E33;border-color:rgba(255,255,255,.22);color:var(--on-ink)}
-.account-auth #register .form-feedback.is-success:not(:empty){color:var(--ok)}
+.account-auth-page{max-width:520px}
+.account-auth-page>.finds-form{padding:clamp(20px,3vw,32px);border-radius:var(--r-card);background:var(--paper);border:1px solid var(--line)}
+.account-auth-page #forgot{justify-self:start}
+.account-switch{margin-top:20px;font-size:var(--fs-m);color:var(--ink-2)}
+.account-switch a{color:var(--ink);font-weight:650}
 .account-seller-note{margin-top:24px}
 .account-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:16px}
 .account-head>div>p{margin:8px 0 0;color:var(--ink-2)}
@@ -639,7 +637,7 @@ input:user-invalid,select:user-invalid,textarea:user-invalid{border-color:var(--
 .address-actions{display:flex;gap:12px}
 .account-page .finds-form.form-narrow,.address-form{padding:clamp(18px,3vw,28px);border-radius:var(--r-card);background:var(--paper);border:1px solid var(--line);margin-bottom:20px}
 .account-page .finds-form h2{font-size:var(--fs-xl)}
-@media (max-width:760px){.account-auth{grid-template-columns:1fr}}
+
 
 /* Notifications */
 .notifications-page{max-width:820px}
