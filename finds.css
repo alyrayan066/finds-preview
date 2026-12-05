@@ -976,3 +976,37 @@ input:user-invalid,select:user-invalid,textarea:user-invalid{border-color:var(--
 .prerender{max-width:720px;margin:0 auto;padding:24px 20px;font-size:var(--fs-s);color:var(--ink-2)}
 .prerender h1{color:var(--ink)}
 .prerender img{display:block;max-width:100%;height:auto;margin:12px 0;border-radius:var(--r-field)}
+
+/* ---------- Saved pieces and followed shops ---------- */
+.save-toggle{position:absolute;top:10px;left:10px;z-index:3;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:rgba(251,252,252,.92);color:var(--ink);cursor:pointer;box-shadow:0 1px 3px rgba(31,34,38,.18);transition:transform var(--t1) var(--ease)}
+.save-toggle:hover{transform:scale(1.08)}
+.save-toggle:focus-visible,.save-button:focus-visible,.follow-button:focus-visible{outline:2px solid var(--blue-ink);outline-offset:2px}
+.save-toggle svg,.save-button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
+.save-toggle[aria-pressed="true"],.save-button[aria-pressed="true"]{color:var(--stamp)}
+.save-toggle[aria-pressed="true"] svg,.save-button[aria-pressed="true"] svg{fill:currentColor}
+.save-button[aria-pressed="true"]{border-color:var(--stamp)}
+.detail-actions{display:flex;flex-wrap:wrap;gap:8px;justify-self:start}
+.follow-button[aria-pressed="false"]{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.follow-button[aria-pressed="false"]:hover{background:var(--blue-deep);border-color:var(--blue-deep)}
+.saved-page .account-tabs{margin-top:20px}
+.saved-list{display:grid;gap:12px;max-width:760px}
+.saved-item{display:grid;grid-template-columns:84px 1fr auto;align-items:center;gap:16px;padding:12px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--paper)}
+.saved-pic{display:block;width:84px;aspect-ratio:4/5;overflow:hidden;border-radius:var(--r-photo);background:var(--sunk)}
+.saved-pic img{width:100%;height:100%;object-fit:cover}
+.follow-logo{aspect-ratio:1;border-radius:50%}
+.saved-ph{display:block;width:100%;height:100%}
+.saved-copy{display:grid;gap:3px;min-width:0}
+.saved-name{font-weight:600;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+a.saved-name:hover{color:var(--blue-ink)}
+.saved-shop{justify-self:start;color:var(--ink-3);font-size:var(--fs-s);text-decoration:none}
+.saved-shop:hover{text-decoration:underline}
+.saved-meta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:var(--fs-s);color:var(--ink-2)}
+.saved-meta b{color:var(--ink)}
+.saved-state{padding:2px 9px;border-radius:var(--r-pill);background:var(--sunk);color:var(--ink-2);font-weight:600;font-size:var(--fs-xs)}
+.saved-item.is-sold .saved-state{background:var(--stamp-wash);color:var(--stamp)}
+.saved-item.is-reserved .saved-state{background:var(--warn-wash);color:var(--warn)}
+.saved-item.is-sold .saved-pic img,.saved-item.is-unavailable .saved-pic img{filter:grayscale(.85);opacity:.6}
+.follow-notify,.follow-all{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-s);color:var(--ink-2);cursor:pointer}
+.follow-all{margin:0 0 18px;font-weight:600;color:var(--ink)}
+.follow-notify input,.follow-all input{width:18px;height:18px;accent-color:var(--blue-ink)}
+@media (max-width:560px){.saved-item{grid-template-columns:64px 1fr;gap:12px}.saved-pic{width:64px}.saved-item>.text-button{grid-column:2;justify-self:start}}

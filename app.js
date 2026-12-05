@@ -65,6 +65,7 @@
         ${product.style ? `<span class="product-style">${escapeHTML(product.style)}</span>` : ''}
         ${sold ? '<span class="sold-stamp">Sold</span>' : ''}
       </a>
+      ${window.FINDS_SAVED ? window.FINDS_SAVED.saveButton(product.id, product.name) : ''}
       <div class="product-card-copy">
         <a class="product-name" href="${href}">${escapeHTML(product.name)}<span class="visually-hidden">, ${money(product.price)}${product.size ? `, size ${escapeHTML(product.size)}` : ''}${sold ? ', sold' : ''}</span></a>
         ${shop ? `<a class="product-shop" href="#/shop/${encodeURIComponent(shop.id)}">${escapeHTML(shop.name)}</a>` : ''}
@@ -296,7 +297,7 @@
     return `<section class="storefront">
       <div class="store-cover-wrap">${image(shop.cover, '', 'store-cover', true)}</div>
       <div class="store-heading">${image(shop.logo, '', 'store-logo') || '<span></span>'}<div class="store-identity"><p class="eyebrow">Independent seller</p><h1>${escapeHTML(shop.name)}</h1>${shop.description ? `<p class="store-description">${escapeHTML(shop.description)}</p>` : ''}
-        <ul class="store-stats"><li><b>${available}</b> available</li><li><b>${products.length - available}</b> sold</li><li class="store-share"><button type="button" class="share-button" data-share>${shareIcon}Share shop</button></li></ul></div></div>
+        <ul class="store-stats"><li><b>${available}</b> available</li><li><b>${products.length - available}</b> sold</li>${window.FINDS_SAVED ? `<li class="store-share">${window.FINDS_SAVED.followButton(shop.id, shop.name)}</li>` : ''}<li class="store-share"><button type="button" class="share-button" data-share>${shareIcon}Share shop</button></li></ul></div></div>
       <div class="store-body">
         <div>
           <div class="store-products-head"><h2>The collection <span>(${products.length})</span></h2>${types.length > 1 ? `<div class="store-filter" role="group" aria-label="Filter this shop’s pieces"><button type="button" class="chip" data-type="" aria-pressed="true">All</button>${types.map(t => `<button type="button" class="chip" data-type="${escapeHTML(t)}" aria-pressed="false">${escapeHTML(t)} <span>${products.filter(p => p.itemType === t).length}</span></button>`).join('')}</div>` : ''}</div>
@@ -352,7 +353,7 @@
           ${product.description ? `<p class="detail-description">${escapeHTML(product.description)}</p>` : ''}
           <dl class="product-facts">${product.size ? `<div><dt>Size</dt><dd>${escapeHTML(product.size)}</dd></div>` : ''}${product.condition ? `<div><dt>Condition</dt><dd>${escapeHTML(product.condition)}</dd></div>` : ''}${product.style ? `<div><dt>Style</dt><dd><a href="${stylePath(product.style)}">${escapeHTML(product.style)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${product.itemType ? `<div><dt>Piece</dt><dd><a href="${itemPath(product.itemType)}">${escapeHTML(product.itemType)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${code ? `<div><dt>Product code</dt><dd class="tabular">${escapeHTML(code)}</dd></div>` : ''}</dl>
           <div class="order-area" id="order-area">${order}</div>
-          <button type="button" class="share-button" data-share>${shareIcon}Share this piece</button>
+          <div class="detail-actions">${window.FINDS_SAVED ? window.FINDS_SAVED.saveButton(product.id, product.name, true) : ''}<button type="button" class="share-button" data-share>${shareIcon}Share this piece</button></div>
           ${shop ? deliveryList(shop) : ''}
           ${shop && shop.paymentNote ? `<div class="delivery-block payment-block"><h2>Paying the seller</h2><p>${escapeHTML(shop.paymentNote)}</p></div>` : ''}
         </div>
@@ -586,10 +587,14 @@
       document.title = 'For sellers — finds';
       return;
     }
-    if (route === 'notifications' || route === 'account') {
+    if (route === 'notifications' || route === 'account' || route === 'saved') {
+      ++renderCount; lastRoute = route;
       document.body.classList.remove('home-view');
+      root.removeAttribute('data-prerendered');
       setActiveNav(route);
-      if (route === 'notifications') await window.FINDS_NOTIFY.render(root); else await window.FINDS_ACCOUNT.render(root, id);
+      if (route === 'notifications') await window.FINDS_NOTIFY.render(root);
+      else if (route === 'saved') { await window.FINDS_SAVED.render(root, id); document.title = 'Saved — finds'; }
+      else await window.FINDS_ACCOUNT.render(root, id);
       window.scrollTo(0, 0);
       return;
     }
@@ -646,6 +651,7 @@
     if (route === 'browse') bindExplore(data.styles.find(s => slug(s) === id) || '', data.productTypes.find(t => slug(t) === (parts[2] || '')) || '');
     if (route === 'shop') bindStoreFilter(id);
     setActiveNav(route);
+    if (window.FINDS_SAVED) window.FINDS_SAVED.ready().then(() => window.FINDS_SAVED.paint(root));
     const titled = route === 'product' ? data.products.find(item => item.id === id)?.name
       : route === 'shop' ? shopFor(id)?.name
       : route === 'home' ? '' : { items: 'All pieces', search: 'Search', shops: 'Shops', policy: 'How Finds works' }[route] || route.charAt(0).toUpperCase() + route.slice(1);
