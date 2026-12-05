@@ -21,7 +21,7 @@ for (const [i,[name,price]] of pieces.entries()) {
   const photos=[];
   for (const k of [0,1]) { await sc.storage.from('product-photos').upload(`${SH}/${i}-${k}.png`,png,{contentType:'image/png'}); photos.push(`${URL}/storage/v1/object/public/product-photos/${SH}/${i}-${k}.png`); }
   const r=await sc.rpc('seller_save_product',{p:{shop_id:SH,name:`${name} ${run}`,description:'Test piece',price,size:'M',condition:'Good',style:'Y2K',item_type:'Tops',photos,submit:true}});
-  if (r.error) throw r.error; ids.push(r.data); await ac.rpc('admin_review_product',{p_id:r.data,p_decision:'approve',p_note:''});
+  if (r.error) throw r.error; ids.push(r.data);
 }
 await sc.rpc('seller_product_action',{p_id:ids[2],p_action:'mark_sold'});
 
@@ -105,14 +105,17 @@ await p.context().close();
 p=await page();
 await go(p,'#/dashboard'); await p.fill('#login-form [name=email]',seller.email); await p.fill('#login-form [name=password]','Passw0rd!x'); await p.click('#login-form button:not([type=button])'); await p.waitForTimeout(2500);
 await go(p,'#/dashboard/products');
-const archive=p.locator(`[data-product-act="archive"][data-id="${ids[1]}"]`);
-await archive.click(); await p.waitForTimeout(300);
+const statusMenu=p.locator(`select[data-status-change][data-id="${ids[1]}"]`);
+ok(await p.locator(`tr:has(select[data-id="${ids[1]}"]) .piece-state`).innerText()==='For sale','each piece shows one plain status');
+ok(JSON.stringify(await statusMenu.locator('option').evaluateAll(o=>o.map(x=>x.value)))==='["","mark_sold","archive"]','a piece for sale offers only the moves that make sense');
+await statusMenu.selectOption('archive'); await p.waitForTimeout(300);
 ok(await p.locator('dialog.confirm-dialog[open]').count()===1,'archive asks for confirmation in a dialog');
 await p.locator('dialog.confirm-dialog button[value=no]').click(); await p.waitForTimeout(800);
 ok(sql(`select listing_status from public.products where id='${ids[1]}'`)==='published','cancelling the dialog changes nothing');
-await archive.click(); await p.waitForTimeout(300); await p.locator('dialog.confirm-dialog [data-confirm-yes]').click(); await p.waitForTimeout(2000);
+ok(await statusMenu.inputValue()==='','cancelling resets the status menu');
+await statusMenu.selectOption('archive'); await p.waitForTimeout(300); await p.locator('dialog.confirm-dialog [data-confirm-yes]').click(); await p.waitForTimeout(2000);
 ok(sql(`select listing_status from public.products where id='${ids[1]}'`)==='archived','confirming archives the piece');
-ok(await p.locator('.toast',{hasText:'updated'}).count()===1,'a toast confirms the change');
+ok(await p.locator('.toast',{hasText:'archived'}).count()===1,'a toast confirms the change');
 await p.locator('[data-pfilter="archived"]').click(); await p.waitForTimeout(1200);
 ok(await p.locator('[data-pfilter="archived"][aria-pressed="true"]').count()===1,'filter chip shows as selected');
 ok(await p.locator('[data-pfilter="all"][aria-pressed="false"]').count()===1,'other chips show as not selected');

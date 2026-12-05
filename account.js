@@ -19,7 +19,7 @@
       : `<form id="signin" class="finds-form">${field('Email', `<input name="email" type="email" required autocomplete="email" value="${esc(prefillEmail)}">`)}${field('Password', '<input name="password" type="password" required autocomplete="current-password">')}<button class="order-button">Sign in</button><button type="button" class="text-button" id="forgot">Forgot your password?</button><p class="form-feedback" role="status"></p></form>`;
     const foot = signup
       ? '<p class="account-switch">Already signed up? <a href="#/account">Sign in</a></p>'
-      : '<p class="account-switch">New to Finds? <a href="#/account/signup">Create an account</a></p><p class="field-hint account-seller-note">Selling on Finds? Sellers are invited by the Finds team and sign in from the <a href="#/dashboard">seller dashboard</a>.</p>';
+      : '<p class="account-switch">New to Finds? <a href="#/account/signup">Create an account</a></p><p class="field-hint account-seller-note">Selling on Finds? Sellers are <a href="#/for-sellers">invited by the Finds team</a> and sign in from the <a href="#/dashboard">seller dashboard</a>.</p>';
     root.innerHTML = `<section class="checkout account-page account-auth-page"><div class="checkout-head">${head}</div>
       ${noticeHtml()}
       ${form}${foot}</section>`;

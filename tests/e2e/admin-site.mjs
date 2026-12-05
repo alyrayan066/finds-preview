@@ -81,7 +81,7 @@ ok(/finds_link=[a-f0-9]+&finds_type=invite$/.test(link), 'owner gets an invite l
 const p2 = await page();
 await p2.goto(link); await p2.waitForSelector('#password-form', {timeout: 15000});
 await p2.fill('#password-form input[name=password]', 'SiteAdmin-2026'); await p2.click('#password-form button'); await p2.waitForTimeout(3500);
-ok(await p2.locator('a[href="#/dashboard/commissions"]').count() === 1, 'invited admin lands on the admin dashboard');
+ok(await p2.locator('.dash-tabs a[href="#/dashboard/commissions"]').count() === 1, 'invited admin lands on the admin dashboard');
 await p2.goto(SITE + '#/dashboard/admins'); await p2.waitForTimeout(3000);
 ok(await p2.locator('#invite-admin').count() === 0 && await p2.locator('[data-revoke]').count() === 0, 'a non-owner admin cannot invite or revoke');
 const {error: dupe} = await p2.evaluate(async () => { const r = await window.findsClient.functions.invoke('invite-seller', {body: {action: 'invite-admin', email: 'x2.admin@finds.test'}}); return {error: r.error ? 'refused' : r.data?.error || null}; });

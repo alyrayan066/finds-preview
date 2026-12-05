@@ -45,13 +45,13 @@ PIECES = [
     ('test-velvet-loop', 'TEST Washed denim jacket', 900, 'M', 'Worn', 'Streetwear', 'Blazers', 4, True),
     ('test-velvet-loop', 'TEST Lace-trim slip dress', 700, 'S', 'Like new', 'Coquette', 'Dresses', 5, True),
     ('test-velvet-loop', 'TEST Faded band tee', 250, 'L', 'Worn', 'Grunge', 'T-shirts', 6, True),
-    ('test-velvet-loop', 'TEST Pinstripe blazer (waiting for review)', 1100, 'M', 'New with tags', 'Old Money', 'Blazers', 7, False),
+    ('test-velvet-loop', 'TEST Pinstripe blazer (draft)', 1100, 'M', 'New with tags', 'Old Money', 'Blazers', 7, False),
     ('test-sunday-elsewhere', 'TEST Linen button-up shirt', 400, 'M', 'Good', 'Old Money', 'Shirts', 8, True),
     ('test-sunday-elsewhere', 'TEST Baggy cargo trousers', 550, 'L', 'Good', 'Streetwear', 'Trousers', 9, True),
     ('test-sunday-elsewhere', 'TEST Ruffle blouse', 350, 'S', 'Like new', 'Coquette', 'Blouses', 10, True),
     ('test-sunday-elsewhere', 'TEST Oversized grey hoodie', 480, 'XL', 'Good', 'Streetwear', 'Hoodies', 11, True),
-    ('test-cobalt-club', 'TEST Low-rise flare jeans (waiting for review)', 600, '28', 'Good', 'Y2K', 'Jeans', 12, False),
-    ('test-cobalt-club', 'TEST Corset top (waiting for review)', 380, 'S', 'Like new', 'Y2K', 'Tops', 1, False),
+    ('test-cobalt-club', 'TEST Low-rise flare jeans (draft)', 600, '28', 'Good', 'Y2K', 'Jeans', 12, False),
+    ('test-cobalt-club', 'TEST Corset top (draft)', 380, 'S', 'Like new', 'Y2K', 'Tops', 1, False),
 ]
 
 
@@ -131,11 +131,9 @@ def seed(api: Api, log=print) -> None:
                   api.upload(token, f'{shop}/test-{uuid.uuid4().hex[:12]}.jpg', PHOTOS / f'product-alt-fn-{n:03d}.jpg')]
         pid = api.rpc('seller_save_product', {'p': {'shop_id': shop, 'name': name, 'description': 'Test piece for the local preview.',
                                                     'price': price, 'size': size, 'condition': condition, 'style': style,
-                                                    'item_type': kind, 'photos': photos, 'submit': True}}, token)
-        if publish:
-            api.rpc('admin_review_product', {'p_id': pid, 'p_decision': 'approve', 'p_note': ''}, admin)
+                                                    'item_type': kind, 'photos': photos, 'submit': publish}}, token)
         product[name] = pid
-    log(f'  {len(PIECES)} TEST pieces ({sum(1 for p in PIECES if not p[-1])} waiting in Admin > Review)')
+    log(f'  {len(PIECES)} TEST pieces ({sum(1 for p in PIECES if not p[-1])} drafts)')
 
     def order(name, buyer_name, phone, signed_in=False):
         return api.rpc('place_finds_order', {

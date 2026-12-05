@@ -11,7 +11,7 @@ let pass = 0, fail = 0;
 const ok = (c, what) => { if (c) { pass++; console.log('ok  ', what); } else { fail++; console.log('FAIL', what); } };
 const stamp = Date.now(), made = [];
 const b = await chromium.launch();
-const sellerHome = async (p, email) => { const t = await p.locator('main').innerText(); return p.url().includes('#/dashboard') && t.includes('Signed in as ' + email) && t.includes('Balance') && !t.includes('Commissions'); };
+const sellerHome = async (p, email) => { const t = await p.locator('main').innerText(); return p.url().includes('#/dashboard') && t.includes(email) && t.includes('Balance') && !t.includes('Commissions'); };
 const newPage = async () => (await b.newContext({viewport: {width: 1280, height: 900}})).newPage();
 async function redeem(link, password) {
   const p = await newPage();
