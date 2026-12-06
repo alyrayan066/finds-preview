@@ -17,7 +17,7 @@
   if (window.FINDS_LINK) { window.FINDS_BUYER_RETURN = ''; window.FINDS_INVITE_RETURN = true; window.FINDS_AUTH_ERROR = ''; }
   // Photos uploaded as name_m.webp have a small preview at name_t.webp for grids and lists.
   window.FINDS_PREVIEW = src => /\/product-photos\/[^?#]+_m\.webp$/.test(String(src || '')) ? String(src).replace(/_m\.webp$/, '_t.webp') : src;
-  window.FINDS_DATA = {brand:'finds',logoImage:'images/finds-logo-blue.svg',tagline:'Your style. All in one place.',policyEmail:config.contactDetails,styles:[],productTypes:[],shops:[],products:[]};
+  window.FINDS_DATA = {brand:'finds',logoImage:'images/finds-logo-blue.svg',tagline:'Your style. All in one place.',policyEmail:config.contactDetails,styles:[],productTypes:[],shops:[],products:[],stats:{}};
   window.findsClient = window.supabase.createClient(config.supabaseUrl,config.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   async function allRows(table,order) {
     const result=[]; let offset=0;
@@ -37,13 +37,14 @@
     return pending;
   };
   async function fetchCatalogue() {
-    const [shops,products] = await Promise.all([allRows('buyer_shops','id'),allRows('buyer_products','id')]);
+    const [shops,products,stats] = await Promise.all([allRows('buyer_shops','id'),allRows('buyer_products','id'),allRows('buyer_shop_stats','shop_id').catch(()=>[])]);
     shops.sort((a,b)=>a.sort_order-b.sort_order || a.id.localeCompare(b.id));
     const d=window.FINDS_DATA;
     d.shops=shops.map(s=>({id:s.id,name:s.name,description:s.description,logo:s.logo,cover:s.cover,instagram:s.instagram,deliveryTimes:s.delivery_times,otherCitiesDays:s.other_cities_days,paymentNote:s.payment_note||''}));
     d.products=products.map(p=>({id:p.id,shop:p.shop_id,name:p.name,price:p.price,size:p.size,condition:p.condition,style:p.style,itemType:p.item_type,status:p.status,image:p.image,alternateImage:p.alternate_image,description:p.description||'',photos:Array.isArray(p.photos)&&p.photos.length?p.photos:[p.image,p.alternate_image].filter(Boolean)}));
     // Both public browsing and seller forms use these same editable lists.
     d.styles=[...config.styles]; d.productTypes=[...config.itemTypes];
+    d.stats=Object.fromEntries(stats.map(x=>[x.shop_id,{completed:x.completed_orders,reviews:x.review_count,rating:x.rating==null?null:Number(x.rating),dispatchHours:x.dispatch_hours,verifiedAt:x.verified_at,verifiedNote:x.verified_note||''}]));
     d.loadedAt=Date.now();
   }
 })();

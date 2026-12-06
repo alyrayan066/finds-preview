@@ -120,7 +120,7 @@ ok(prof.role === 'buyer', 'revoked admin is now a buyer');
 await p2.goto(C + '#/commissions'); await p2.reload(); await p2.waitForTimeout(2500);
 ok(await p2.locator('text=isn’t a Finds admin').count() === 1, 'revoked admin is signed out of the console');
 await sp.goto(process.env.SITE + '#/dashboard'); await sp.reload(); await sp.waitForTimeout(3000);
-ok(!/Review|Commissions/.test(await sp.locator('main').innerText()), 'revoked admin no longer sees the admin dashboard on the website');
+ok(!/Commissions|Review queue/.test(await sp.locator('main').innerText()) && await sp.locator('.dash-tabs').count() === 0, 'revoked admin no longer sees the admin dashboard on the website');
 await admin.auth.admin.deleteUser(u.id);
 console.log('page errors', errs);
 console.log(`${pass} passed, ${fail} failed`);

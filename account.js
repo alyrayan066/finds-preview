@@ -62,7 +62,7 @@
     };
   }
 
-  const tabs = [['', 'Your details'], ['orders', 'Orders'], ['addresses', 'Addresses']];
+  const tabs = [['', 'Your details'], ['orders', 'Orders'], ['reviews', 'Reviews'], ['addresses', 'Addresses']];
   let currentRoot = null;
   const go = page => {
     const hash = '#/account' + (page ? '/' + page : '');
@@ -106,6 +106,7 @@
     const body = root.querySelector('#account-body');
     if (current === 'orders') await orders(body);
     else if (current === 'addresses') await addresses(body);
+    else if (current === 'reviews') await window.FINDS_REVIEWS.accountReviews(body);
     else details(body, profile, session);
   }
 

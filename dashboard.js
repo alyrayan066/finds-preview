@@ -9,7 +9,7 @@
   const siteUrl = () => window.FINDS_SITE.href;
   const orderDetails = (o, shopName) => `${o.order_number}\nShop: ${shopName}\nPiece: ${o.product_name}\nPrice: EGP ${o.price}\nBuyer: ${o.buyer_name}\nPhone: ${o.phone}${o.buyer_email ? '\nEmail: ' + o.buyer_email : ''}\nCity: ${o.city}\nAddress: ${o.address}${o.map_link ? '\nMap: ' + o.map_link : ''}`;
   const money = n => `EGP ${Number(n || 0).toLocaleString('en-US', {maximumFractionDigits: 2})}`;
-  const when = d => d ? new Date(d).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}) : '—';
+  const when = d => d ? new Date(d).toLocaleString((window.FINDS_I18N?.locale || 'en-GB'), {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}) : '—';
   const hoursSince = d => (Date.now() - Date.parse(d)) / 3600000;
   const cleanError = e => String(e?.message || e || 'Something went wrong').replace(/^FINDS:/, '');
   async function allRows(query) { const out = []; for (let n = 0; ; n += 1000) { const {data, error} = await query.range(n, n + 999); if (error) throw error; out.push(...data); if (data.length < 1000) return out; } }
@@ -97,12 +97,12 @@
 
   // ---------- Layout ----------
   // Sections, grouped the way people think about the work. Admins also reach a shop's own page from Sellers.
-  const sellerNav = [['', [['', 'Overview'], ['orders', 'Orders'], ['products', 'Products'], ['notifications', 'Notifications']]], ['Your shop', [['shop', 'Shop details'], ['balance', 'Balance']]]];
-  const adminNav = [['', [['', 'Overview'], ['notifications', 'Notifications']]], ['Orders and money', [['orders', 'Orders'], ['commissions', 'Commissions']]], ['Sellers', [['sellers', 'Sellers'], ['products', 'Products']]], ['Team and setup', [['admins', 'Admins'], ['activity', 'Activity'], ['settings', 'Settings'], ['system-check', 'System']]]];
+  const sellerNav = [['', [['', 'Overview'], ['orders', 'Orders'], ['products', 'Products'], ['notifications', 'Notifications']]], ['Your shop', [['shop', 'Shop details'], ['reviews', 'Reviews'], ['stats', 'Stats'], ['balance', 'Balance']]]];
+  const adminNav = [['', [['', 'Overview'], ['stats', 'Stats'], ['notifications', 'Notifications']]], ['Orders and money', [['orders', 'Orders'], ['commissions', 'Commissions']]], ['Sellers', [['sellers', 'Sellers'], ['products', 'Products'], ['reviews', 'Reviews']]], ['Team and setup', [['admins', 'Admins'], ['activity', 'Activity'], ['settings', 'Settings'], ['system-check', 'System']]]];
   const navTabs = admin => (admin ? adminNav : sellerNav).flatMap(([, items]) => items);
   const pageIntro = {
-    seller: {'': 'What needs you today, at a glance.', orders: 'Every order for your shop, with the next step on each one.', products: 'Add pieces, edit them and change their status. Changes show on Finds straight away.', notifications: 'New orders and updates about your shop.', shop: 'What buyers see about your shop, how they pay you, and delivery times.', balance: 'Commission you owe Finds and the payments you’ve sent.'},
-    admin: {'': 'The state of Finds at a glance. Details live on each page.', notifications: 'New orders, reported problems and payments.', orders: 'Follow every order. Sellers and buyers run them; you can watch, not change them.', commissions: 'What each shop owes, payments to confirm, and every sale.', sellers: 'Every shop and its seller. Open a shop to change its listing, details or seller login.', products: 'Pieces in one shop at a time.', admins: 'Who can sign in as a Finds admin.', activity: 'Everything that happened, newest first.', settings: 'Order timers and email switches.', 'system-check': 'Scheduled jobs and email health.'}
+    seller: {stats: 'How many people saw your shop and pieces, and how many ordered.', reviews: 'What buyers said after their orders were completed.', '': 'What needs you today, at a glance.', orders: 'Every order for your shop, with the next step on each one.', products: 'Add pieces, edit them and change their status. Changes show on Finds straight away.', notifications: 'New orders and updates about your shop.', shop: 'What buyers see about your shop, how they pay you, and delivery times.', balance: 'Commission you owe Finds and the payments you’ve sent.'},
+    admin: {stats: 'Visits, popular pieces and shops, where visitors came from, and orders.', reviews: 'Every shop review. Hide anything that breaks the rules, with a reason.', '': 'The state of Finds at a glance. Details live on each page.', notifications: 'New orders, reported problems and payments.', orders: 'Follow every order. Sellers and buyers run them; you can watch, not change them.', commissions: 'What each shop owes, payments to confirm, and every sale.', sellers: 'Every shop and its seller. Open a shop to change its listing, details or seller login.', products: 'Pieces in one shop at a time.', admins: 'Who can sign in as a Finds admin.', activity: 'Everything that happened, newest first.', settings: 'Order timers and email switches.', 'system-check': 'Scheduled jobs and email health.'}
   };
   function shell(ctx, page, body) {
     const tabs = navTabs(ctx.admin);
@@ -184,13 +184,13 @@
     const reached = stepIndex(o.status);
     const progress = reached < 0 ? '' : `<ol class="mini-steps" aria-label="Step ${reached + 1} of ${steps.length}: ${esc(orderLabels[o.status] || o.status)}">${steps.map((k, i) => `<li class="${i <= reached ? 'is-done' : ''}"></li>`).join('')}</ol>`;
     return `<article class="dash-order" data-order="${o.id}" data-number="${esc(o.order_number)}" data-status="${esc(o.status)}">
-      <header><div><h3><small>${esc(o.order_number)}</small>${esc(o.product_name)}</h3><p class="dash-meta">${ctx.admin ? `${esc(shop?.name || o.shop_id)} · ` : ''}${money(o.price)} · ordered ${esc(when(o.created_at))}</p></div><span class="order-badge status-${esc(o.status)}">${esc(orderLabels[o.status] || o.status)}</span></header>
+      <header><div><h3><small>${esc(o.order_number)}</small><span dir="auto">${esc(o.product_name)}</span></h3><p class="dash-meta">${ctx.admin ? `<span dir="auto">${esc(shop?.name || o.shop_id)}</span> · ` : ''}${money(o.price)} · ordered ${esc(when(o.created_at))}</p></div><span class="order-badge status-${esc(o.status)}">${esc(orderLabels[o.status] || o.status)}</span></header>
       ${progress}${flags.join('')}
       ${nextStep(o, ctx)}
       ${o.status === 'disputed' ? `<div class="dash-callout is-danger"><strong>Buyer reported: ${esc((o.dispute_reason || 'other').replace(/_/g, ' '))}</strong>${o.dispute_message ? `<p>“${esc(o.dispute_message)}”</p>` : ''}<p>${ctx.admin ? 'The buyer and the seller settle this between them: the buyer can withdraw the report, or the seller can accept the return.' : 'Contact the buyer to sort it out. If you take the piece back, accept the return. If the buyer is happy after all, they withdraw the report and the order completes.'}</p></div>` : ''}
       ${['cancelled', 'returned'].includes(o.status) ? `<p class="dash-note">${esc(reasonLabels[o.cancel_reason] || o.status)}${o.status_note ? ` — “${esc(o.status_note)}”` : ''}</p>` : ''}
-      ${o.cancel_request_status === 'declined' ? `<p class="dash-note">Cancellation request declined: “${esc(o.cancel_request_answer)}”</p>` : ''}
-      <div class="dash-buyer"><p><strong>${esc(o.buyer_name)}</strong> · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.buyer_email ? ` · <a href="mailto:${esc(o.buyer_email)}">${esc(o.buyer_email)}</a>` : ''}${o.buyer_id ? ' · <span class="dash-tag">Registered buyer</span>' : ''}<br>${esc(o.city)} · ${esc(o.address)}${o.map_link ? ` · <a href="${esc(o.map_link)}" target="_blank" rel="noopener noreferrer">Map pin</a>` : ''}<br>Delivery estimate: ${esc(o.delivery_days)} days${o.courier ? ` · Courier: ${esc(o.courier)}` : ''}${o.tracking_note ? ` · ${esc(o.tracking_note)}` : ''}</p>
+      ${o.cancel_request_status === 'declined' ? `<p class="dash-note">Cancellation request declined: <span dir="auto">“${esc(o.cancel_request_answer)}”</span></p>` : ''}
+      <div class="dash-buyer"><p><strong>${esc(o.buyer_name)}</strong> · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.buyer_email ? ` · <a href="mailto:${esc(o.buyer_email)}">${esc(o.buyer_email)}</a>` : ''}${o.buyer_id ? ' · <span class="dash-tag">Registered buyer</span>' : ''}<br>${esc(o.city)} · <span dir="auto">${esc(o.address)}</span>${o.map_link ? ` · <a href="${esc(o.map_link)}" target="_blank" rel="noopener noreferrer">Map pin</a>` : ''}<br>Delivery estimate: ${esc(o.delivery_days)} days${o.courier ? ` · Courier: <span dir="auto">${esc(o.courier)}</span>` : ''}${o.tracking_note ? ` · <span dir="auto">${esc(o.tracking_note)}</span>` : ''}</p>
         <div class="dash-row"><button type="button" class="danger" data-copy-order>Copy details</button></div></div>
       ${orderActions(o, ctx)}
       ${ctx.admin ? emailList(o, ctx) : ''}
@@ -255,7 +255,7 @@
     const control = moves.length
       ? `<label class="dash-status-menu"><span class="visually-hidden">Change status of ${esc(p.name)}</span><select data-status-change data-id="${esc(p.id)}"><option value="" selected>Change status…</option>${moves.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>`
       : '<small class="dash-locked">Locked while the order is in progress</small>';
-    return `<tr data-name="${esc(p.name.toLowerCase())}" data-state="${state}"><td>${thumb(p.photos?.[0] || p.image)}</td><td><strong>${esc(p.name)}</strong><br><small class="dash-piece-meta">${money(p.price)} · Size ${esc(p.size || '—')}${ctx.admin && ctx.showShopCol ? ` · ${esc(ctx.allShops.find(s => s.id === p.shop_id)?.name || '')}` : ''}</small></td><td class="dash-state"><span class="piece-state is-${state}">${stateLabels[state]}</span><small class="dash-state-hint">${stateHints[state]}</small></td><td class="dash-actions">${control}<button type="button" data-edit="${esc(p.id)}">Edit</button>${canDelete ? `<button type="button" class="danger" data-product-act="delete" data-id="${esc(p.id)}">Delete</button>` : ''}</td></tr>`;
+    return `<tr data-name="${esc(p.name.toLowerCase())}" data-state="${state}"><td>${thumb(p.photos?.[0] || p.image)}</td><td><strong>${esc(p.name)}</strong><br><small class="dash-piece-meta">${money(p.price)} · Size ${esc(p.size || '—')}${ctx.audience?.saves?.[p.id] ? ` · Saved by ${ctx.audience.saves[p.id]}` : ''}${ctx.admin && ctx.showShopCol ? ` · ${esc(ctx.allShops.find(s => s.id === p.shop_id)?.name || '')}` : ''}</small></td><td class="dash-state"><span class="piece-state is-${state}">${stateLabels[state]}</span><small class="dash-state-hint">${stateHints[state]}</small></td><td class="dash-actions">${control}<button type="button" data-edit="${esc(p.id)}">Edit</button>${canDelete ? `<button type="button" class="danger" data-product-act="delete" data-id="${esc(p.id)}">Delete</button>` : ''}</td></tr>`;
   }
   function productsPage(ctx) {
     if (editing) return productEditor(ctx);
@@ -382,7 +382,7 @@
       ...ctx.events.map(e => ({at: e.occurred_at, kind: 'order', text: `${ctx.orders.find(o => o.id === e.order_id)?.order_number || 'Order'}: ${e.message}`, who: e.actor})),
       ...ctx.logs.map(l => ({at: l.changed_at, kind: 'stock', text: `${l.product_name}: ${saleLabels[l.old_status] || l.old_status} → ${saleLabels[l.new_status] || l.new_status}`, who: l.actor}))
     ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 300);
-    return items.length ? `<ol class="dash-feed">${items.map(i => `<li><span class="dash-feed-time">${esc(when(i.at))}</span><span class="dash-tag">${esc(i.kind)}</span> ${esc(i.text)} <small>— ${esc(i.who)}</small></li>`).join('')}</ol><p class="dash-note">Latest 300 events.</p>` : '<p class="dash-empty">No activity yet.</p>';
+    return items.length ? `<ol class="dash-feed">${items.map(i => `<li><span class="dash-feed-time">${esc(when(i.at))}</span><span class="dash-tag">${esc(i.kind)}</span> <span dir="auto">${esc(i.text)}</span> <small>— ${esc(i.who)}</small></li>`).join('')}</ol><p class="dash-note">Latest 300 events.</p>` : '<p class="dash-empty">No activity yet.</p>';
   }
   function settingsPage(ctx) {
     const s = ctx.settings || {};
@@ -491,14 +491,14 @@
       const attention = o.filter(x => x.status === 'disputed' || escalated.includes(x));
       const totalOwed = (ctx.balances || []).reduce((t, b) => t + Math.max(0, Number(b.balance)), 0);
       return `${unreadLine(ctx)}<div class="dash-stats">${stat(o.filter(x => x.status === 'disputed').length, 'problems reported', '#/dashboard/orders', true)}${stat(o.filter(x => activeStatuses.includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.paymentsToConfirm || 0, 'payments to confirm', '#/dashboard/commissions', true)}<a class="dash-stat${totalOwed ? '' : ' is-zero'}" href="#/dashboard/commissions"><strong class="is-money">${money(totalOwed)}</strong><span>owed to Finds</span></a>${stat(ctx.allShops.filter(s => s.status === 'live').length, 'live shops', '#/dashboard/sellers')}</div>
-        ${liveNoStart.length ? `<p class="stage-warning">Live shops without a commission start date: ${liveNoStart.map(s => esc(s.name)).join(', ')}. Set it on the Commissions page.</p>` : ''}
+        ${liveNoStart.length ? `<p class="stage-warning">Live shops without a commission start date: <span dir="auto">${liveNoStart.map(s => esc(s.name)).join(', ')}</span>. Set it on the Commissions page.</p>` : ''}
         ${pipeline(o, 'Orders across Finds')}
         <h2>Orders to watch</h2><p class="dash-note">Reported problems and unanswered cancellation requests. The buyer and the seller settle these; you can follow along.</p>${attention.length ? attention.map(x => orderCard(x, ctx)).join('') : '<p class="dash-empty">Nothing to watch right now.</p>'}`;
     }
     const todo = o.filter(x => x.status === 'confirmed' || x.cancel_request_status === 'open' || x.status === 'disputed');
     const bal = Number((ctx.balances || []).find(b => b.shop_id === ctx.shop?.id)?.balance || 0);
     return `${ctx.shop?.status === 'draft' ? '<p class="dash-note">Your shop is a draft and not visible to buyers yet. Add pieces now; Finds will set your shop live.</p>' : ''}${unreadLine(ctx)}
-      <div class="dash-stats">${stat(o.filter(x => x.status === 'confirmed').length, 'new orders to send', '#/dashboard/orders', true)}${stat(o.filter(x => ['preparing','shipped','delivered'].includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.products.filter(p => p.listing_status === 'published' && p.status === 'available').length, 'pieces for sale', '#/dashboard/products')}${stat(o.filter(x => x.status === 'completed').length, 'completed sales', '#/dashboard/balance')}<a class="dash-stat${bal > 0 ? '' : ' is-zero'}" href="#/dashboard/balance"><strong class="is-money">${owed(bal)}</strong><span>${bal < 0 ? 'credit with Finds' : 'owed to Finds'}</span></a></div>
+      <div class="dash-stats">${stat(o.filter(x => x.status === 'confirmed').length, 'new orders to send', '#/dashboard/orders', true)}${stat(o.filter(x => ['preparing','shipped','delivered'].includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.products.filter(p => p.listing_status === 'published' && p.status === 'available').length, 'pieces for sale', '#/dashboard/products')}${stat(o.filter(x => x.status === 'completed').length, 'completed sales', '#/dashboard/balance')}${ctx.audience ? stat(ctx.audience.followers, ctx.audience.followers === 1 ? 'person follows your shop' : 'people follow your shop', '#/dashboard/products') : ''}<a class="dash-stat${bal > 0 ? '' : ' is-zero'}" href="#/dashboard/balance"><strong class="is-money">${owed(bal)}</strong><span>${bal < 0 ? 'credit with Finds' : 'owed to Finds'}</span></a></div>
       ${pipeline(o, 'Where your orders are')}
       <h2>To do</h2>${todo.length ? todo.map(x => orderCard(x, ctx)).join('') : '<p class="dash-empty">You’re all caught up.</p>'}`;
   }
@@ -559,8 +559,9 @@
       const notesQ = c.from('finds_notifications').select('*').order('id', {ascending: false}).limit(page === 'notifications' ? 100 : 30);
       const balancesQ = page === '' || page === 'account' ? c.rpc('finds_commission_balances') : Promise.resolve({data: []});
       const sentQ = admin && page === '' ? c.from('finds_commission_payments').select('id', {count: 'exact', head: true}).eq('status', 'Sent') : Promise.resolve({count: 0});
-      const [settingsR, orders, allProducts, events, notesR, balancesR, sentR] = await Promise.all([settingsQ, ordersQ, productsQ, eventsQ, notesQ, balancesQ, sentQ]);
-      const ctx = {session, admin, shops, allShops, shop, settings: settingsR.data, orders: admin ? orders : orders.filter(o => shops.some(s => s.id === o.shop_id)), allProducts, events, notes: notesR.data || [], balances: balancesR.data || [], paymentsToConfirm: sentR.count || 0, isOwner: !!profile.is_owner};
+      const audienceQ = shop && (page === 'products' || (page === '' && !admin)) ? c.rpc('shop_audience', {p_shop: shop.id}) : Promise.resolve({data: null});
+      const [settingsR, orders, allProducts, events, notesR, balancesR, sentR, audienceR] = await Promise.all([settingsQ, ordersQ, productsQ, eventsQ, notesQ, balancesQ, sentQ, audienceQ]);
+      const ctx = {session, admin, shops, allShops, shop, settings: settingsR.data, orders: admin ? orders : orders.filter(o => shops.some(s => s.id === o.shop_id)), allProducts, events, notes: notesR.data || [], balances: balancesR.data || [], paymentsToConfirm: sentR.count || 0, isOwner: !!profile.is_owner, audience: audienceR.data || null};
       ctx.products = shop ? allProducts.filter(p => p.shop_id === shop.id) : [];
       if (admin) {
         const [accounts, activity, logs, emails] = await Promise.all([allRows(c.rpc('admin_accounts')), allRows(c.from('finds_activity').select('*').order('occurred_at', {ascending: false})), allRows(c.rpc('admin_status_log')), allRows(c.from('finds_emails').select('*').order('id', {ascending: false}))]);
@@ -579,10 +580,12 @@
       if (target) { orderFilter = 'all'; orderShopFilter = ''; }
       if (page === 'orders') body = ordersPage(ctx);
       else if (page === 'products') { ctx.showShopCol = false; body = productsPage(ctx); }
-      else if (page === 'shop') body = shopPage(ctx);
+      else if (page === 'shop') body = shopPage(ctx) + (admin && shop ? await window.FINDS_REVIEWS.verifyPanel(shop) : '');
       else if (page === 'sellers') body = sellersPage(ctx);
       else if (page === 'activity') body = activityPage(ctx);
       else if (page === 'admins') body = await adminsPage(ctx);
+      else if (page === 'reviews') body = await window.FINDS_REVIEWS.dashboardPage(ctx);
+      else if (page === 'stats') body = await window.FINDS_STATS.dashboardPage(ctx);
       else if (page === 'settings') body = settingsPage(ctx);
       else if (page === 'system-check') body = await systemPage(ctx);
       else if (page === 'notifications') body = notificationsPage(ctx);
@@ -595,7 +598,9 @@
       if (card) { card.classList.add('is-focused'); card.tabIndex = -1; card.scrollIntoView({block: 'center'}); card.focus({preventScroll: true}); }
       if (page === 'orders') bindOrderFilters(root, page);
       if (page === 'products') bindProducts(root, ctx, page);
-      if (page === 'shop') bindShop(root, ctx, page);
+      if (page === 'shop') { bindShop(root, ctx, page); if (admin && shop) window.FINDS_REVIEWS.bindVerify(root, shop, (m, e) => { say(m, e); render(root, route, page); }); }
+      if (page === 'stats') window.FINDS_STATS.bindDashboard(root, () => render(root, route, page));
+      if (page === 'reviews') window.FINDS_REVIEWS.bindDashboard(root, (m, e) => { say(m, e); render(root, route, page); });
       if (page === 'sellers') bindSellers(root, ctx, page);
       if (page === 'settings') bindSettings(root, page);
       if (page === 'admins') bindAdmins(root, ctx, page);

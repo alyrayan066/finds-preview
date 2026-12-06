@@ -36,7 +36,7 @@ Audit date: 2026-12-07. Each phase ships as its own pull request with its own mi
 - **Complexity:** medium. **Risk:** routing regressions, covered by the existing browser suites plus a new SEO suite.
 
 ### 2. Saved pieces and following shops
-- Tables `saved_pieces(user_id, product_id)`, `shop_follows(user_id, shop_id, notify)` and `notification_prefs(user_id, new_pieces)`. RLS: own rows only. Counts go to sellers only as aggregates.
+- Tables `saved_pieces(user_id, product_id)`, `shop_follows(user_id, shop_id, notify)` and a `profiles.notify_new_pieces` switch (built as a column rather than a separate table). RLS: own rows only. Counts go to sellers only as aggregates.
 - Guests save on their device (localStorage, no server data). Saves move into the account at sign-in.
 - New-piece notifications are batched: at most one in-site notification per followed shop per day ("Velvet Loop added 3 pieces"), sent from the existing per-minute cron. No email by default (it stays within the Gmail cap). Buyers can mute a shop or turn these off.
 - Saved Pieces page with Sold and Unavailable labels.
@@ -72,6 +72,17 @@ Privacy, Terms, Buyer policies and Seller agreement, written from how Finds actu
 - This gives product-to-order conversion from the database and lets each seller see only their own numbers.
 - GoatCounter is checked as an optional add-on for traffic sources. Its terms for commercial sites need checking before use.
 - **Complexity:** medium.
+
+## As built (December 2026)
+- **Phase 2:** migration `202612080040_saved_and_follows`. New-piece notifications are batched to at most one per shop per follower every 20 hours (pg_cron every 10 minutes).
+- **Phase 3:** migration `202612090050_reviews_verification`. "Verified by Finds" is an admin-written public note saying what was checked. The typical dispatch time shows only from 5 shipped orders.
+- **Phase 4:** a DOM translation layer (`i18n.js`, `i18n-ar.js`), not a `t()` call in every template, so the English code paths stay untouched.
+  - The language choice is kept on the device only, not in the profile.
+  - Order emails stay in English for now.
+  - Style names stay in English.
+  - User-written text keeps `dir="auto"`.
+- **Phase 5:** `legal.js` at `#/legal`, labelled as drafts. The decisions are in `docs/LEGAL-DRAFTS.md`.
+- **Phase 6:** migration `202612100060_site_stats`. Counts are recorded through `record_view`, rate-limited by an IP hash that is kept for at most a day. Do Not Track, Global Privacy Control and bots are skipped. Admins' and sellers' own views aren't counted. Sellers see `shop_stats` for their own shop; admins see `site_stats`. GoatCounter isn't used: its free plan is for non-commercial sites, so Finds would need a paid plan.
 
 ## Decisions for the owner
 1. A custom domain (for example `finds.eg` or `shopfinds.com`, about USD 10-40 a year) fixes robots.txt and gives cleaner share links. This is optional, and the only paid item.

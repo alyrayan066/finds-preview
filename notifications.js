@@ -3,7 +3,7 @@
 (() => {
   const c = window.findsClient;
   const esc = x => String(x ?? '').replace(/[&<>"']/g, a => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
-  const when = d => new Date(d).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'});
+  const when = d => new Date(d).toLocaleString((window.FINDS_I18N?.locale || 'en-GB'), {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'});
   let userId = null, timer = null;
 
   async function signedInUser() {
@@ -21,6 +21,7 @@
     nav.querySelector('.waiting-count')?.remove();
     if (!user) return;
     const {count, error} = await c.from('finds_notifications').select('id', {count: 'exact', head: true}).is('read_at', null);
+    nav.querySelectorAll('.waiting-count').forEach(b => b.remove());
     if (error || !count) return;
     const badge = document.createElement('span');
     badge.className = 'waiting-count'; badge.textContent = String(count);

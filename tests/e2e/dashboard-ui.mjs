@@ -89,7 +89,7 @@ await p.context().close();
 p = await signIn('admin@finds.test');
 const labels = await p.locator('.dash-nav-label').allInnerTexts();
 ok(JSON.stringify(labels) === '["Orders and money","Sellers","Team and setup"]', 'admin nav is grouped into three sections plus the overview');
-ok(await p.locator('.dash-tabs a').count() === 10, 'admin nav lists ten pages');
+ok(await p.locator('.dash-tabs a').count() === 12, 'admin nav lists twelve pages for the owner (with Reviews and Stats)');
 ok(await p.locator('a.dash-stat[href="#/dashboard/commissions"]').count() === 2, 'overview links money tiles to Commissions');
 await go(p, '#/dashboard/orders');
 ok(await p.locator('.dash-order [data-order-act], .dash-order form').count() === 0, 'admin orders have no action controls');
