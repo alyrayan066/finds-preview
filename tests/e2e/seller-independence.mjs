@@ -157,7 +157,7 @@ ok(sql(`select status || ':' || resolution_note from public.orders where id=${id
 ok(sql(`select actor from public.finds_order_events where order_id=${id2} order by id desc limit 1`) === 'Seller', 'the timeline shows the seller did it');
 ok(sql(`select count(*) from public.finds_emails where order_id=${id2} and recipient='buyer' and kind='returned'`) === '1', 'the buyer is emailed that the return was accepted');
 await p.goto(SITE + '#/dashboard/products'); await p.waitForTimeout(2500);
-ok(!/review/i.test(await p.locator('main').innerText()), 'the seller products page never mentions review');
+ok(!/review/i.test(await p.locator('.dash-main').innerText()), 'the seller products page never mentions review');
 await p.context().close();
 
 await sunday.rpc('seller_product_action', {p_id: pid, p_action: 'archive'});

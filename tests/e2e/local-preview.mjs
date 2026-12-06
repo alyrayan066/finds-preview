@@ -110,7 +110,7 @@ await p.context().close();
 p = await page({deviceScaleFactor: 2});
 await signIn(p, 'seller.loop@finds.test');
 await go(p, '#/dashboard/products');
-ok(!/review/i.test(await p.locator('main').innerText()), 'the seller products page never mentions review');
+ok(!/review/i.test(await p.locator('.dash-main').innerText()), 'the seller products page never mentions review');
 await p.locator('tr', {hasText: 'TEST Pinstripe blazer'}).locator('[data-edit]').click(); await p.waitForTimeout(800);
 ok((await p.locator('[data-save=submit]').innerText()).trim() === 'Publish', 'the editor offers Publish, not Submit for review');
 await p.locator('[data-save=submit]').click(); await p.waitForTimeout(2500);
