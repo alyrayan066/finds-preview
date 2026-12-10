@@ -330,8 +330,11 @@
     const sold = isSold(product);
     const code = publicCode(product.id);
     const orderHref = `#/order/${encodeURIComponent(product.id)}`;
+    const paused = !sold && data.orderingOpen === false;
     const order = sold
       ? '<button class="order-button" type="button" disabled>Sold</button><p class="order-note">This piece found its home. Each find is one of a kind, so it won’t be restocked.</p>'
+      : paused
+      ? '<button class="order-button" type="button" disabled>Ordering opens soon</button><p class="order-note">Finds is in early preview, so orders aren’t being taken yet. Save this piece or follow the shop to come back to it.</p>'
       : `<a class="order-button" href="${orderHref}">Order this piece</a><p class="order-note">Nothing is charged here. You pay the seller directly; they contact you to arrange payment and delivery.</p>`;
     const photos = (product.photos && product.photos.length ? product.photos : [product.image, product.alternateImage]).filter(Boolean);
     const many = photos.length > 1;
@@ -360,7 +363,7 @@
         </div>
       </section>
       ${more.length ? `<section class="content-section more-from" aria-labelledby="more-title"><div class="section-heading"><div><h2 id="more-title">More from <span dir="auto">${escapeHTML(shop.name)}</span></h2></div><a class="text-link" href="#/shop/${encodeURIComponent(shop.id)}">Visit the shop <b aria-hidden="true">${arrowIcon()}</b></a></div><div class="product-grid">${more.map(productCard).join('')}</div></section>` : ''}
-      ${sold ? '' : `<div class="sticky-order" id="sticky-order" aria-hidden="true"><div class="sticky-order-copy"><span>${escapeHTML(product.name)}</span><b>${money(product.price)}</b></div><a class="order-button" href="${orderHref}" tabindex="-1">Order</a></div>`}`;
+      ${sold || paused ? '' : `<div class="sticky-order" id="sticky-order" aria-hidden="true"><div class="sticky-order-copy"><span>${escapeHTML(product.name)}</span><b>${money(product.price)}</b></div><a class="order-button" href="${orderHref}" tabindex="-1">Order</a></div>`}`;
   }
 
   function bindGallery() {

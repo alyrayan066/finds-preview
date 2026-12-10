@@ -387,7 +387,7 @@
   function settingsPage(ctx) {
     const s = ctx.settings || {};
     const num = (k, label, hint, min, max) => `<label>${label}<input name="${k}" type="number" min="${min}" max="${max}" step="1" required value="${esc(s[k])}"><small>${hint}</small></label>`;
-    return `<form id="settings-form"><h2>Orders</h2><div class="rows">
+    return `<form id="settings-form"><h2>Ordering</h2><label class="dash-check"><input type="checkbox" name="ordering_open" ${s.ordering_open !== false ? 'checked' : ''}> Take new orders. Turn this off for a preview: buyers can still browse, save and follow, and existing orders carry on as normal.</label><h2>Orders</h2><div class="rows">
       ${num('protection_days', 'Buyer protection (days)', 'After delivery, before the order completes on its own.', 1, 30)}
       ${num('presumed_delivery_buffer_days', 'Presumed delivery buffer (days)', 'Added to the delivery estimate for shipped orders.', 0, 30)}
       ${num('preparing_overdue_days', 'Not in transit after (days)', 'Notifies the seller and you once; nothing is cancelled.', 1, 60)}
@@ -397,7 +397,7 @@
   }
   function bindSettings(root, page) {
     const f = root.querySelector('#settings-form'); if (!f) return;
-    f.onsubmit = async e => { e.preventDefault(); const p = {}; ['protection_days','presumed_delivery_buffer_days','preparing_overdue_days','cancel_request_escalate_hours','max_active_orders_per_phone'].forEach(k => { p[k] = Number(f.elements[k].value); }); p.email_buyers = f.elements.email_buyers.checked; p.email_sellers = f.elements.email_sellers.checked; const {error} = await c.rpc('admin_save_settings', {p}); if (error) fail(error); else say('Settings saved.'); render(root, 'dashboard', page); };
+    f.onsubmit = async e => { e.preventDefault(); const p = {}; ['protection_days','presumed_delivery_buffer_days','preparing_overdue_days','cancel_request_escalate_hours','max_active_orders_per_phone'].forEach(k => { p[k] = Number(f.elements[k].value); }); p.email_buyers = f.elements.email_buyers.checked; p.email_sellers = f.elements.email_sellers.checked; p.ordering_open = f.elements.ordering_open.checked; const {error} = await c.rpc('admin_save_settings', {p}); if (error) fail(error); else { window.FINDS_INVALIDATE?.(); say('Settings saved.'); } render(root, 'dashboard', page); };
   }
   function emailHealth(ctx) {
     const week = (ctx.emails || []).filter(e => Date.now() - Date.parse(e.created_at) < 7 * 86400000);

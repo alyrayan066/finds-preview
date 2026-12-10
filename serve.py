@@ -111,17 +111,8 @@ def local_csp(api):
 
 
 def build():
-    """Run the build step from .github/workflows/pages.yml, unchanged, into _site/."""
-    workflow = (ROOT / '.github' / 'workflows' / 'pages.yml').read_text(encoding='utf-8')
-    match = re.search(r"python - <<'PY'\n(.*?)\n\s*PY\n", workflow, re.S)
-    if not match:
-        sys.exit('Could not find the build step in .github/workflows/pages.yml')
-    lines = match.group(1).split('\n')
-    indent = min(len(l) - len(l.lstrip()) for l in lines if l.strip())
-    code = '\n'.join(l[indent:] for l in lines)
-    if SITE.exists():
-        shutil.rmtree(SITE)
-    result = subprocess.run([sys.executable, '-c', code], cwd=ROOT)
+    """Run the same build every host uses (tools/site/build_site.py) into _site/."""
+    result = subprocess.run([sys.executable, str(ROOT / 'tools' / 'site' / 'build_site.py'), str(SITE)], cwd=ROOT)
     if result.returncode:
         sys.exit('The site build failed (see above). Nothing is being served.')
 

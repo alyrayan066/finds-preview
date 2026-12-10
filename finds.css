@@ -73,6 +73,9 @@ button[aria-busy=true]::after{content:"";position:absolute;width:16px;height:16p
 .text-link b{display:inline-flex}
 
 /* ---------- Ticker ---------- */
+.preview-strip{margin:0;max-width:none;padding:7px var(--gutter);background:var(--kraft);color:var(--kraft-ink);border-bottom:1px solid var(--kraft-edge);font:600 var(--fs-xs)/1.4 var(--sans);text-align:center}
+.preview-paused,html[data-ordering-paused] .preview-open{display:none}
+html[data-ordering-paused] .preview-paused{display:inline}
 .announcement{background:var(--ink);color:var(--on-ink);overflow:hidden;font:600 var(--fs-xs)/1 var(--sans);letter-spacing:.02em;height:32px;display:flex;align-items:center}
 .announcement-track{display:flex;width:max-content;animation:ticker 60s linear infinite}
 .announcement:hover .announcement-track{animation-play-state:paused}
@@ -979,7 +982,7 @@ input:user-invalid,select:user-invalid,textarea:user-invalid{border-color:var(--
   .announcement-track{animation:none!important}
   .reveal-on-scroll{opacity:1;transform:none}
 }
-@media print{.site-header,.announcement,.site-footer,.sticky-order{display:none}}
+@media print{.preview-strip,.site-header,.announcement,.site-footer,.sticky-order{display:none}}
 .is-morphing .product-card{view-transition-name:var(--vt)}
 .nav-home{display:none!important}
 @media (max-width:980px){.sidebar-nav .nav-home{display:flex!important}}

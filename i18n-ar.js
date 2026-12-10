@@ -436,4 +436,15 @@ window.FINDS_AR = {
 "Couldn’t load stats. Refresh to try again.": "تعذّر تحميل الإحصاءات. حدّث الصفحة للمحاولة مجدداً.",
 "Counts are daily totals with no cookies and nothing that identifies a visitor. Your own browsing and admins’ aren’t counted, nor are browsers that ask not to be tracked. Orders come from your order records.": "الأرقام مجاميع يومية بلا ملفات تعريف ارتباط ولا أي شيء يحدد هوية الزائر. لا تُحتسب تصفحاتك أنت ولا تصفحات المشرفين، ولا المتصفحات التي تطلب عدم التتبع. الطلبات مأخوذة من سجل طلباتك.",
 "A visit is one browser tab arriving at Finds; the same person on two devices counts twice. Counts are daily totals with no cookies and nothing that identifies a visitor. Admins’ and sellers’ own browsing isn’t counted, nor are browsers that ask not to be tracked.": "الزيارة هي وصول علامة تبويب متصفح واحدة إلى Finds؛ الشخص نفسه على جهازين يُحتسب مرتين. الأرقام مجاميع يومية بلا ملفات تعريف ارتباط ولا أي شيء يحدد هوية الزائر. لا تُحتسب تصفحات المشرفين والبائعين لمتاجرهم، ولا المتصفحات التي تطلب عدم التتبع.",
+
+// Public preview
+"Early preview: Finds is still being built, so some things may change.": "نسخة تجريبية مبكرة: ما زلنا نبني Finds، لذلك قد تتغير بعض الأشياء.",
+"Early preview: Finds is still being built. You can browse, but ordering isn’t open yet.": "نسخة تجريبية مبكرة: ما زلنا نبني Finds. يمكنك التصفح، لكن الطلب غير متاح بعد.",
+"Ordering opens soon": "الطلب متاح قريبًا",
+"Finds is in early preview, so orders aren’t being taken yet. Save this piece or follow the shop to come back to it.": "Finds في مرحلة تجريبية مبكرة، لذلك لا نستقبل طلبات بعد. احفظ هذه القطعة أو تابع المتجر لتعود إليها.",
+"Ordering isn’t open yet": "الطلب غير متاح بعد",
+"Finds is in early preview. You can browse, save pieces and follow shops, and ordering opens soon.": "Finds في مرحلة تجريبية مبكرة. يمكنك التصفح وحفظ القطع ومتابعة المتاجر، والطلب متاح قريبًا.",
+"Ordering isn't open yet. Finds is in early preview: you can browse, save pieces and follow shops, and ordering opens soon.": "الطلب غير متاح بعد. Finds في مرحلة تجريبية مبكرة: يمكنك التصفح وحفظ القطع ومتابعة المتاجر، والطلب متاح قريبًا.",
+"Ordering": "الطلب",
+"Take new orders. Turn this off for a preview: buyers can still browse, save and follow, and existing orders carry on as normal.": "استقبال طلبات جديدة. أوقفه أثناء الفترة التجريبية: يظل بإمكان المشترين التصفح والحفظ والمتابعة، وتستمر الطلبات الحالية كالمعتاد.",
 };
