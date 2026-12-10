@@ -40,7 +40,7 @@ def build(out: Path) -> None:
     if not (out / 'index.html').is_file():
         sys.exit('index.html missing from site bundle')
     # Stamp local scripts and styles with this build, so browsers fetch fresh copies after every deploy.
-    build_id = (os.environ.get('GITHUB_SHA') or os.environ.get('CF_PAGES_COMMIT_SHA') or str(int(time.time())))[:12]
+    build_id = (os.environ.get('GITHUB_SHA') or os.environ.get('CF_PAGES_COMMIT_SHA') or os.environ.get('WORKERS_CI_COMMIT_SHA') or str(int(time.time())))[:12]
     page = out / 'index.html'
     html, stamped = re.subn(r'((?:src|href)="(?![a-z]+:|//)[^"?#]+[.](?:js|css))(?:[?]v=[^"]*)?"',
                             lambda m: m.group(1) + '?v=' + build_id + '"', page.read_text(encoding='utf-8'))

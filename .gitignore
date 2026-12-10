@@ -8,3 +8,4 @@ _site/
 .local-preview/
 supabase/functions/.env
 .og-cache/
+.wrangler/

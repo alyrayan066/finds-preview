@@ -6,7 +6,7 @@ Audit date: 2026-12-07. Each phase ships as its own pull request with its own mi
 
 | Area | State |
 |---|---|
-| Hosting | Static site on Cloudflare Pages (free plan), built from GitHub on every push to `main` by `tools/site/cloudflare-build.sh`, which unpacks the original bundle and overlays the current files. See `docs/CLOUDFLARE-PAGES.md`. No server code at request time. |
+| Hosting | Static site on Cloudflare (static-assets Worker, free plan), built from GitHub on every push to `main` by `tools/site/cloudflare-build.sh`, which unpacks the original bundle and overlays the current files. See `docs/CLOUDFLARE-PAGES.md`. No server code at request time. |
 | Routing | Everything lives behind `#/…` (`#/product/FN-003`, `#/shop/velvet-loop`). Crawlers and chat-app preview bots ignore everything after `#`, so the whole site is one URL to them. |
 | Data | The browser loads every live shop (`buyer_shops`) and published piece (`buyer_products`) from Supabase with the public key. These views already hide drafts, archived pieces and non-live shops. |
 | Photos | Seed pieces use SVG placeholders in `images/`. Seller uploads go to the public `product-photos` bucket as WebP (`_m.webp` main, `_t.webp` thumbnail). |
