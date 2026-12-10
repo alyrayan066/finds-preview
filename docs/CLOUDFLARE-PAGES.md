@@ -43,11 +43,31 @@ Cloudflare's dashboard now creates Workers by default, so Finds uses a Worker wi
 
 - Workers Builds: 3,000 build minutes a month and one build at a time. A build takes about two minutes.
 - Unlimited requests and bandwidth for static files. 20,000 files per site and 25 MiB per file.
-- New shops and pieces get their own shareable page on the next build. Until then they still open fine
-  inside the site (`#/product/...`); only their link preview is generic. To rebuild on a timer, create a
-  deploy hook (Worker **Settings** → **Build** → **Deploy hooks**, where offered), save its URL as the GitHub
-  Actions secret `CLOUDFLARE_DEPLOY_HOOK`, and the `Rebuild Finds on Cloudflare` workflow calls it every
-  three hours (about 240 builds a month).
+- GitHub Actions minutes are free and unlimited for this public repository.
+
+## New shops and pieces reach Google without manual deploys
+
+New shops and pieces get their own page, and their sitemap entry, on the next build. Until then they still
+open inside the site (`#/product/...`), but their own address returns 404 and Google can't find them.
+
+The `Rebuild Finds on Cloudflare` workflow fixes this cheaply:
+
+1. Every hour it reads the public catalogue (the same public views the site reads) and works out a fingerprint.
+2. It compares that with `catalogue-version.txt`, which every build publishes next to the sitemap.
+3. Only when they differ (a shop or piece was added, edited, sold or removed) it calls the Cloudflare deploy hook.
+
+So a quiet day costs no builds, and a change is live within about an hour. You can also run it by hand from
+GitHub → **Actions** → **Rebuild Finds on Cloudflare** → **Run workflow** (tick *force* to rebuild anyway).
+
+One-time setup (until then the workflow does nothing):
+
+1. Cloudflare → **Workers & Pages** → `shop` → **Settings** → **Builds** → **Deploy Hooks** → create a hook
+   for the `main` branch. Copy its URL. Treat it like a password: anyone with it can start builds.
+2. GitHub → the repository → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**:
+   name `CLOUDFLARE_DEPLOY_HOOK`, value the URL.
+
+Cloudflare's limit is 10 hook builds a minute per Worker; this workflow asks at most once an hour.
+Docs: https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/
 
 ## Preview mode: ordering paused
 
@@ -90,7 +110,11 @@ Visitors who choose Arabic stay on the `/ar/` addresses for home, shops and piec
 
 1. Open https://search.google.com/search-console and add a **URL prefix** property: `https://shop.findsegypt.workers.dev/`.
 2. Choose **HTML tag** verification and copy only the `content="..."` value. It is public by design, not a secret.
-3. In Cloudflare → the `shop` Worker → **Settings** → **Build** → **Variables**, add the build variable `GOOGLE_SITE_VERIFICATION` with that value. Trigger a redeploy (any push to `main`), then press **Verify** in Search Console.
+3. Put that value in `tools/site/google-site-verification.txt` (or the Cloudflare build variable `GOOGLE_SITE_VERIFICATION`) and deploy. The home page then carries `<meta name="google-site-verification">`. Press **Verify** in Search Console.
 4. In Search Console → **Sitemaps**, submit `sitemap.xml`.
+5. **URL inspection**: paste `https://shop.findsegypt.workers.dev/`, press **Request indexing**. Repeat for `/ar/` and a few shop pages.
+6. Check **Pages** (under *Indexing*) after a few days. "Discovered, currently not indexed" is normal for a new site.
+
+The home page explains what Finds is in both languages, both in the built HTML and after the app loads.
 
 Search Console readiness does not guarantee indexing or rankings. Google decides when and whether to list pages.

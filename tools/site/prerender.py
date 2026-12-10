@@ -346,6 +346,16 @@ def write(path, text):
     path.write_text(text, encoding='utf-8')
 
 
+def fingerprint_of(shops, products, open_for_orders):
+    # Changes whenever anything the static pages are built from changes; the scheduled rebuild compares it with the live copy.
+    blob = json.dumps({'shops': shops, 'products': products, 'open': open_for_orders}, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(blob.encode('utf-8')).hexdigest()
+
+
+def catalogue_fingerprint(api, key):
+    return fingerprint_of(fetch_rows(api, key, 'buyer_shops', 'sort_order,name'), fetch_rows(api, key, 'buyer_products', 'id'), ordering_open(api, key))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n', 1)[0])
     ap.add_argument('site', type=Path)
@@ -355,12 +365,16 @@ def main(argv=None):
     ap.add_argument('--card-cache', type=Path, default=Path('.og-cache'))
     ap.add_argument('--no-cards', action='store_true', help='skip preview images (fast local runs)')
     ap.add_argument('--google-verification', default='', help='Google Search Console HTML-tag token for the home page')
+    ap.add_argument('--fingerprint', action='store_true', help='print the public catalogue fingerprint and stop')
     args = ap.parse_args(argv)
 
     site = args.site
     site_url = args.site_url if args.site_url.endswith('/') else args.site_url + '/'
     base = urllib.parse.urlsplit(site_url).path or '/'
     api, key = (args.supabase_url.rstrip('/'), args.anon_key) if args.supabase_url and args.anon_key else read_config(site)
+    if args.fingerprint:
+        print(catalogue_fingerprint(api, key))
+        return
     shell = (site / 'index.html').read_text(encoding='utf-8')
     if '<base ' in shell:
         sys.exit('prerender: index.html already has a <base>; run on a fresh build')
@@ -369,6 +383,7 @@ def main(argv=None):
 
     shops = fetch_rows(api, key, 'buyer_shops', 'sort_order,name')
     products = fetch_rows(api, key, 'buyer_products', 'id')
+    write(site / 'catalogue-version.txt', fingerprint_of(shops, products, open_for_orders) + '\n')
     shop_by_id = {s['id']: s for s in shops}
     products = [p for p in products if p.get('shop_id') in shop_by_id]
     cards = None if args.no_cards else Cards(site, args.card_cache)
