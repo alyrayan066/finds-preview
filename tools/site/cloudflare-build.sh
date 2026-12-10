@@ -7,7 +7,7 @@ cd "$(dirname "$0")/../.."
 python3 -m pip install --disable-pip-version-check --quiet pillow==13.0.0 cairosvg==2.9.1 || echo 'Image tools unavailable: building without preview cards.'
 python3 tools/site/build_site.py _site
 BRANCH="${CF_PAGES_BRANCH:-${WORKERS_CI_BRANCH:-main}}"
-if [ -n "${WORKERS_CI:-}" ]; then DEFAULT_URL='https://finds-preview.aly-rayan067.workers.dev/'; else DEFAULT_URL='https://finds-preview.pages.dev/'; fi
+if [ -n "${WORKERS_CI:-}" ]; then DEFAULT_URL='https://shop.findsegypt.workers.dev/'; else DEFAULT_URL='https://finds-preview.pages.dev/'; fi
 if [ "$BRANCH" = "main" ] || [ -z "${CF_PAGES_URL:-}" ]; then
   SITE_URL="${FINDS_SITE_URL:-$DEFAULT_URL}"
 else

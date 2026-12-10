@@ -1,7 +1,7 @@
 // Cloudflare Workers static site for Finds. Serves only the built files in _site/: no server code runs.
 // Build command: bash tools/site/cloudflare-build.sh   Deploy command: npx wrangler deploy
 {
-  "name": "finds-preview",
+  "name": "shop",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./_site",

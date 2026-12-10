@@ -82,7 +82,7 @@ function mailer():Mailer|null{
  };
 }
 async function sendEmails(db:any):Promise<{sent:number,failed:number}>{
- const site=(Deno.env.get('FINDS_SITE_URL')||'https://finds-preview.aly-rayan067.workers.dev/').replace(/#.*$/,'');
+ const site=(Deno.env.get('FINDS_SITE_URL')||'https://shop.findsegypt.workers.dev/').replace(/#.*$/,'');
  const {data,error}=await db.rpc('finds_claim_emails',{p_limit:20});
  if(error||!Array.isArray(data)||!data.length) return {sent:0,failed:0};
  const out=mailer();

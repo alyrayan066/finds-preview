@@ -1,7 +1,7 @@
 # Hosting Finds on Cloudflare (free plan)
 
 Finds is a static website. Cloudflare builds it from this GitHub repository and serves it as a
-static-assets Worker at **https://finds-preview.aly-rayan067.workers.dev/**. No Worker code runs: only the
+static-assets Worker at **https://shop.findsegypt.workers.dev/**. No Worker code runs: only the
 built files are served, and requests for them are free and unlimited. Supabase stays the database, sign-in and order service. Email
 stays on Gmail/Resend. Nothing here costs money.
 
@@ -21,10 +21,11 @@ Cloudflare's dashboard now creates Workers by default, so Finds uses a Worker wi
 (`wrangler.jsonc`). A Pages project works the same way: build command below, output directory `_site`.
 
 1. Sign in at https://dash.cloudflare.com (a free account is enough; no card is needed).
+   On **Workers & Pages**, set the account **Subdomain** to `findsegypt`.
 2. **Workers & Pages** → **Create application** → **From Git repository**.
 3. Connect GitHub and allow Cloudflare to see **only** `alyrayan066/finds-preview`, then pick it.
 4. Fill in:
-   - Project name: `finds-preview`
+   - Project name: `shop` (must match `name` in `wrangler.jsonc`)
    - Build command: `bash tools/site/cloudflare-build.sh`
    - Deploy command: `npx wrangler deploy`
    - Non-production branch builds: off (saves build minutes)
@@ -33,9 +34,9 @@ Cloudflare's dashboard now creates Workers by default, so Finds uses a Worker wi
 ## After the first deploy
 
 - Supabase dashboard → **Authentication** → **URL Configuration**:
-  - Site URL: `https://finds-preview.aly-rayan067.workers.dev/`
-  - Redirect URLs: add `https://finds-preview.aly-rayan067.workers.dev/**`. Keep the old GitHub address in the list until the redirect below is live.
-- The order and invite email links use the Edge Function secrets `FINDS_SITE_URL` and `FINDS_INVITE_REDIRECT`. Both are set to `https://finds-preview.aly-rayan067.workers.dev/`.
+  - Site URL: `https://shop.findsegypt.workers.dev/`
+  - Redirect URLs: add `https://shop.findsegypt.workers.dev/**`. Keep the old GitHub address in the list until the redirect below is live.
+- The order and invite email links use the Edge Function secrets `FINDS_SITE_URL` and `FINDS_INVITE_REDIRECT`. Both are set to `https://shop.findsegypt.workers.dev/`.
 - The old GitHub Pages address forwards visitors to the new one, keeping the page they asked for.
 
 ## Free plan limits
