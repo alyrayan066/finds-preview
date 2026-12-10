@@ -59,3 +59,38 @@ The admin **Settings** page has **Take new orders**. While it is off:
 - browsing, saving, following, reviews, seller and admin dashboards, tracking and cancelling existing orders all keep working.
 
 Turn it back on from the same page when Finds opens for real.
+
+## Search engines (English and Arabic)
+
+Every build writes, from the live public catalogue:
+
+| Address | Language |
+|---|---|
+| `/`, `/s/<shop>/`, `/p/<piece>/` | English (`x-default`) |
+| `/ar/`, `/ar/s/<shop>/`, `/ar/p/<piece>/` | Arabic, right to left |
+
+Each page has:
+- its own title, description and canonical address;
+- `hreflang` links to its other-language twin;
+- Open Graph and Twitter preview tags with a 1200×630 card;
+- structured data:
+  - `WebSite` and `Organization` on the home pages;
+  - `BreadcrumbList` on shops and pieces;
+  - `Product` with a real `Offer`. While ordering is paused, available pieces leave out `Product` on purpose: Google expects a buyable offer. Sold pieces keep it, marked sold out.
+
+The site also writes:
+- `sitemap.xml`, which lists both languages with their alternates;
+- `robots.txt`, which allows everything and points to the sitemap.
+
+No reviews or ratings are claimed in structured data.
+
+Visitors who choose Arabic stay on the `/ar/` addresses for home, shops and pieces. The language button moves between the twin addresses.
+
+### Google Search Console (free, manual)
+
+1. Open https://search.google.com/search-console and add a **URL prefix** property: `https://shop.findsegypt.workers.dev/`.
+2. Choose **HTML tag** verification and copy only the `content="..."` value. It is public by design, not a secret.
+3. In Cloudflare → the `shop` Worker → **Settings** → **Build** → **Variables**, add the build variable `GOOGLE_SITE_VERIFICATION` with that value. Trigger a redeploy (any push to `main`), then press **Verify** in Search Console.
+4. In Search Console → **Sitemaps**, submit `sitemap.xml`.
+
+Search Console readiness does not guarantee indexing or rankings. Google decides when and whether to list pages.

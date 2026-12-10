@@ -14,7 +14,7 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[2]
 FILES = ('index.html', 'app.js', 'account.js', 'bootstrap.js', 'config.js', 'finds.css', 'dashboard.js', 'stage4.js', 'data.js',
-         'orders.js', 'notifications.js', 'saved.js', 'reviews.js', 'legal.js', 'stats.js', 'i18n.js', 'i18n-ar.js', 'supabase-client.js')
+         'orders.js', 'notifications.js', 'saved.js', 'reviews.js', 'legal.js', 'stats.js', 'i18n.js', 'i18n-ar.js', 'supabase-client.js', 'site.webmanifest')
 FOLDERS = ('images', 'fonts', 'vendor')
 
 

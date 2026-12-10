@@ -38,7 +38,7 @@ ok(meta(page.text, 'twitter:card') === 'summary_large_image' && meta(page.text, 
 const product = ld(page.text).find(x => x['@type'] === 'Product');
 ok(product && product.name === PNAME && product.offers?.priceCurrency === 'EGP' && Number(product.offers.price) === Number(PPRICE) && product.offers.availability === 'https://schema.org/InStock', 'structured data describes the piece, its price in EGP and that it is in stock');
 ok(product?.offers?.seller?.name === SNAME && product?.offers?.url === `${SITE}p/${PID}/`, 'structured data names the shop as the seller');
-ok(page.text.includes(`<h1>${PNAME.replace(/&/g, '&amp;')}</h1>`) && page.text.includes(`href="s/${SID}/"`), 'the page text itself has the piece and a link to its shop (readable without JavaScript)');
+ok(page.text.includes(`<h1 dir="auto">${PNAME.replace(/&/g, '&amp;')}</h1>`) && page.text.includes(`href="s/${SID}/"`), 'the page text itself has the piece and a link to its shop (readable without JavaScript)');
 
 const sold = sql(`select id from public.buyer_products where status <> 'available' and id ~ '^[A-Za-z0-9][A-Za-z0-9_-]*$' limit 1`);
 if (sold) {
@@ -46,7 +46,7 @@ if (sold) {
   ok(ld(s.text).find(x => x['@type'] === 'Product')?.offers?.availability === 'https://schema.org/SoldOut' && /\(sold\)/.test(s.text.match(/<title>(.*?)<\/title>/)[1]), 'a sold piece says sold in its title and structured data');
 }
 const shop = await get(`s/${SID}/`);
-ok(shop.status === 200 && shop.text.includes(`<link rel="canonical" href="${SITE}s/${SID}/">`) && meta(shop.text, 'og:title') === `${SNAME} on finds`, 'a live shop has its own page with its name as the preview title');
+ok(shop.status === 200 && shop.text.includes(`<link rel="canonical" href="${SITE}s/${SID}/">`) && meta(shop.text, 'og:title') === `${SNAME} | Egyptian fashion shop on Finds`, 'a live shop has its own page with its name as the preview title');
 ok(shop.text.includes(`href="p/${PID}/"`), 'the shop page links to its pieces, so crawlers find them');
 ok((await get(meta(shop.text, 'og:image').replace(SITE, ''))).type === 'image/jpeg', 'the shop has its own preview card');
 const home = await get('');
@@ -61,11 +61,31 @@ const sitemap = (await get('sitemap.xml')).text;
 const locs = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]);
 const expectedProducts = Number(sql(`select count(*) from public.buyer_products p join public.buyer_shops s on s.id = p.shop_id where p.id ~ '^[A-Za-z0-9][A-Za-z0-9_-]*$'`));
 const expectedShops = Number(sql(`select count(*) from public.buyer_shops where id ~ '^[A-Za-z0-9][A-Za-z0-9_-]*$'`));
-ok(locs[0] === SITE && locs.filter(u => u.includes('/p/')).length === expectedProducts && locs.filter(u => u.includes('/s/')).length === expectedShops, `the sitemap lists the home page, ${expectedShops} live shops and ${expectedProducts} published pieces`);
+ok(locs[0] === SITE && locs[1] === `${SITE}ar/` && locs.filter(u => u.includes('/p/')).length === expectedProducts * 2 && locs.filter(u => u.includes('/s/')).length === expectedShops * 2, `the sitemap lists the home page, ${expectedShops} live shops and ${expectedProducts} published pieces, in English and Arabic`);
+ok(sitemap.includes(`<xhtml:link rel="alternate" hreflang="ar" href="${SITE}ar/p/${PID}/"/>`) && new Set(locs).size === locs.length, 'the sitemap pairs each English and Arabic address and lists each once');
 ok(!draft || !locs.some(u => u.endsWith(`/p/${draft}/`)), 'the sitemap leaves out drafts');
 ok((await get('robots.txt')).text.includes(`Sitemap: ${SITE}sitemap.xml`), 'robots.txt points to the sitemap');
 const notFound = await get('p/this-piece-does-not-exist/');
 ok(notFound.status === 404 && /<meta name="robots" content="noindex">/.test(notFound.text), 'an unknown address answers 404 and asks not to be indexed');
+
+// ---------- Branding and Arabic addresses ----------
+const title0 = home.text.match(/<title>(.*?)<\/title>/)[1];
+ok(title0.startsWith('Finds Egypt') && !/finds preview/i.test(home.text) && meta(home.text, 'og:site_name') === 'Finds Egypt', `the home page is branded Finds Egypt (${title0})`);
+ok(meta(home.text, 'description').length >= 70 && meta(home.text, 'description').length <= 170, 'the home description is a useful length');
+ok(home.text.includes(`<link rel="alternate" hreflang="ar" href="${SITE}ar/">`) && home.text.includes(`<link rel="alternate" hreflang="x-default" href="${SITE}">`), 'the home page declares its Arabic version');
+ok(home.text.includes('rel="manifest"') && home.text.includes('rel="apple-touch-icon"'), 'the home page has app icon and manifest metadata');
+const arHome = await get('ar/');
+ok(arHome.status === 200 && /<html lang="ar" dir="rtl">/.test(arHome.text) && arHome.text.includes(`<link rel="canonical" href="${SITE}ar/">`), 'the Arabic home page is right to left with its own canonical address');
+ok(/[؀-ۿ]/.test(arHome.text.match(/<title>(.*?)<\/title>/)[1]) && /[؀-ۿ]/.test(meta(arHome.text, 'description')) && meta(arHome.text, 'og:locale') === 'ar_EG', 'the Arabic home page has an Arabic title, description and locale');
+const arPage = await get(`ar/p/${PID}/`);
+ok(arPage.status === 200 && arPage.text.includes(`<link rel="canonical" href="${SITE}ar/p/${PID}/">`) && arPage.text.includes(`<link rel="alternate" hreflang="en" href="${SITE}p/${PID}/">`), 'each piece has an Arabic page linked to its English one');
+ok(page.text.includes(`<link rel="alternate" hreflang="ar" href="${SITE}ar/p/${PID}/">`), 'the English piece page points to its Arabic version');
+const arTitle = arPage.text.match(/<title>(.*?)<\/title>/)[1];
+ok(arTitle.includes('ج.م') && arTitle.endsWith('| Finds Egypt') && /[؀-ۿ]/.test(meta(arPage.text, 'description')), `the Arabic piece page has an Arabic title and description (${arTitle})`);
+ok(ld(arPage.text).some(x => x['@type'] === 'BreadcrumbList') && ld(page.text).some(x => x['@type'] === 'BreadcrumbList'), 'piece pages have breadcrumb data');
+const arShop = await get(`ar/s/${SID}/`);
+ok(arShop.status === 200 && arShop.text.includes(`href="ar/p/${PID}/"`) && /متجر ملابس مصري/.test(arShop.text), 'the Arabic shop page links to Arabic piece pages');
+ok(!ld(page.text).concat(ld(arPage.text), ld(home.text)).some(x => x.review || x.aggregateRating), 'no review or rating data is claimed in structured data');
 
 // ---------- People using the site ----------
 const errors = [];
@@ -131,6 +151,29 @@ await m.click('.share-button[data-share]'); await m.waitForTimeout(400);
 ok(await m.evaluate(() => window.__shared?.url) === `${SITE}p/${PID}/`, 'on a phone, Share opens the share sheet with the clean address');
 await m.goto(`${SITE}s/${SID}/`); await m.waitForSelector('.storefront h1');
 ok(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'a shop address fits a phone screen');
+
+// ---------- Arabic addresses in the browser ----------
+const arc = await b.newContext({viewport: {width: 1366, height: 900}});
+const a = await arc.newPage();
+a.on('pageerror', e => errors.push(e.message));
+const apath = () => new URL(a.url()).pathname + new URL(a.url()).hash;
+await a.goto(`${SITE}ar/p/${PID}/`); await a.waitForSelector('.product-detail h1'); await a.waitForTimeout(800);
+ok(await a.evaluate(() => document.documentElement.dir) === 'rtl' && (await a.locator('.product-detail h1').innerText()) === PNAME && apath() === `${sitePath}ar/p/${PID}/`, 'an Arabic piece address opens in Arabic and keeps its address');
+ok(/ج\.م/.test(await a.title()) && await a.evaluate(() => document.querySelector('link[rel=canonical]').href) === `${SITE}ar/p/${PID}/`, 'the Arabic piece keeps an Arabic title and its own canonical after loading');
+await a.click('.detail-shop'); await a.waitForSelector('.storefront h1');
+ok(apath() === `${sitePath}ar/s/${SID}/` && /متجر ملابس مصري/.test(await a.title()), 'in Arabic, the shop link opens the Arabic shop address');
+await a.locator('[data-lang-toggle]').first().click(); await a.waitForSelector('.storefront h1'); await a.waitForTimeout(800);
+ok(apath() === `${sitePath}s/${SID}/` && await a.evaluate(() => document.documentElement.dir) !== 'rtl' && (await a.title()).includes('Egyptian fashion shop on Finds'), 'switching to English moves to the English shop address');
+await a.goto(`${SITE}p/${PID}/`); await a.waitForSelector('.product-detail h1');
+await a.locator('[data-lang-toggle]').first().click(); await a.waitForSelector('.product-detail h1'); await a.waitForTimeout(800);
+ok(apath() === `${sitePath}ar/p/${PID}/` && await a.evaluate(() => document.documentElement.dir) === 'rtl', 'switching to Arabic moves to the Arabic piece address');
+await a.goto(`${SITE}#/shops`); await a.waitForTimeout(1500);
+ok(await a.evaluate(() => document.documentElement.dir) === 'rtl' && apath() === `${sitePath}#/shops`, 'other pages stay in Arabic after choosing it');
+await a.goto(`${SITE}#/home`); await a.waitForTimeout(1500);
+ok(apath() === `${sitePath}ar/`, 'the home page in Arabic shows the Arabic home address');
+await a.locator('[data-lang-toggle]').first().click(); await a.waitForTimeout(2000);
+ok(apath() === sitePath || apath() === `${sitePath}#/home`, 'switching the home page back to English returns to the English address');
+await arc.close();
 
 ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await b.close();
