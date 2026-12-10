@@ -14,7 +14,7 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(()=>({}));
   const service = createClient(url,secret,{auth:{autoRefreshToken:false,persistSession:false}});
   // Never derive a redirect from a caller-supplied URL.
-  const redirectTo = Deno.env.get('FINDS_INVITE_REDIRECT') || 'https://alyrayan066.github.io/finds-preview/';
+  const redirectTo = Deno.env.get('FINDS_INVITE_REDIRECT') || 'https://finds-preview.pages.dev/';
   // Link previews (WhatsApp, Instagram, email scanners) open links before the person does. A link
   // straight to /auth/v1/verify would be used up by that preview, so hand out a page on the site
   // that redeems the token only when the person submits their new password.

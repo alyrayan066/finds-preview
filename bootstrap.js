@@ -37,7 +37,7 @@
     return pending;
   };
   async function fetchCatalogue() {
-    const [shops,products,stats] = await Promise.all([allRows('buyer_shops','id'),allRows('buyer_products','id'),allRows('buyer_shop_stats','shop_id').catch(()=>[])]);
+    const [shops,products,stats,open] = await Promise.all([allRows('buyer_shops','id'),allRows('buyer_products','id'),allRows('buyer_shop_stats','shop_id').catch(()=>[]),window.findsClient.rpc('finds_ordering_open').then(r=>r.error?true:r.data!==false,()=>true)]);
     shops.sort((a,b)=>a.sort_order-b.sort_order || a.id.localeCompare(b.id));
     const d=window.FINDS_DATA;
     d.shops=shops.map(s=>({id:s.id,name:s.name,description:s.description,logo:s.logo,cover:s.cover,instagram:s.instagram,deliveryTimes:s.delivery_times,otherCitiesDays:s.other_cities_days,paymentNote:s.payment_note||''}));
@@ -45,6 +45,8 @@
     // Both public browsing and seller forms use these same editable lists.
     d.styles=[...config.styles]; d.productTypes=[...config.itemTypes];
     d.stats=Object.fromEntries(stats.map(x=>[x.shop_id,{completed:x.completed_orders,reviews:x.review_count,rating:x.rating==null?null:Number(x.rating),dispatchHours:x.dispatch_hours,verifiedAt:x.verified_at,verifiedNote:x.verified_note||''}]));
+    d.orderingOpen=open;
+    document.documentElement.toggleAttribute('data-ordering-paused',!open);
     d.loadedAt=Date.now();
   }
 })();

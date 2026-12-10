@@ -173,6 +173,10 @@
       root.innerHTML = `<section class="checkout"><div class="state-panel"><h1>No longer available</h1><p>${p ? `${esc(p.name)} has already been ordered. Every piece on Finds is one of a kind.` : 'This piece isn’t listed any more.'}</p><a class="order-button inline-button" href="#/items">Browse available pieces</a></div></section>`;
       return;
     }
+    if (window.FINDS_DATA.orderingOpen === false) {
+      root.innerHTML = `<section class="checkout"><a class="back-link" href="#/product/${encodeURIComponent(p.id)}">${back} Back to the piece</a><div class="state-panel"><h1>Ordering isn’t open yet</h1><p>Finds is in early preview. You can browse, save pieces and follow shops, and ordering opens soon.</p><a class="order-button inline-button" href="#/items">Browse available pieces</a></div></section>`;
+      return;
+    }
     const shop = window.FINDS_DATA.shops.find(s => s.id === p.shop);
     const s = await session();
     let profile = null, addresses = [];

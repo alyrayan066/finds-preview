@@ -37,4 +37,4 @@ python serve.py --no-browser  # don't open a browser window
 python serve.py --port 8080   # use another port
 ```
 
-`serve.py` runs the build step from `.github/workflows/pages.yml` unchanged into `_site/`, so the preview is the same set of files that GitHub Pages publishes. The read-only guard is injected into the served `index.html` only. `python serve.py --allow-changes` turns the guard off and lets the preview change live data; don't use it unless you mean to.
+`serve.py` runs the shared build (`tools/site/build_site.py`) into `_site/`, so the preview is the same set of files that Cloudflare Pages publishes. The read-only guard is injected into the served `index.html` only. `python serve.py --allow-changes` turns the guard off and lets the preview change live data; don't use it unless you mean to.

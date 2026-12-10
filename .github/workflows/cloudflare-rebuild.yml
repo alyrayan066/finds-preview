@@ -1,0 +1,19 @@
+name: Rebuild Finds on Cloudflare
+# Rebuilds the Cloudflare Pages site every three hours so new shops and pieces get their own
+# shareable page. Does nothing until the deploy hook URL is saved as the secret CLOUDFLARE_DEPLOY_HOOK.
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask Cloudflare Pages to rebuild
+        env:
+          HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo 'No deploy hook saved; nothing to do.'; exit 0; fi
+          curl -fsS -X POST "$HOOK" > /dev/null
+          echo 'Rebuild requested.'
