@@ -183,6 +183,19 @@ await a.locator('[data-lang-toggle]').first().click(); await a.waitForTimeout(20
 ok(apath() === sitePath || apath() === `${sitePath}#/home`, 'switching the home page back to English returns to the English address');
 await arc.close();
 
+// ---------- What a crawler sees after running the page (home explainer, piece description) ----------
+const r = await b.newPage();
+await r.goto(SITE); await r.waitForSelector('#about-title');
+ok(/Egyptian fashion marketplace/.test(await r.locator('.about-finds').innerText()), 'the home page explains what Finds is once the app has loaded');
+await r.goto(`${SITE}p/${PID}/`); await r.waitForSelector('.product-detail h1');
+const liveDesc = await r.evaluate(() => document.querySelector('meta[name="description"]').content);
+ok(liveDesc === desc, `the piece description after loading matches the built page (${liveDesc})`);
+await r.goto(`${SITE}ar/`); await r.waitForSelector('#about-title'); await r.waitForTimeout(800);
+ok(/ما هو Finds/.test(await r.locator('#about-title').innerText()) && /سوق أزياء مصري/.test(await r.locator('.about-finds').innerText()), 'the Arabic home page explains Finds in Arabic');
+await r.close();
+const version = await get('catalogue-version.txt');
+ok(version.status === 200 && /^[0-9a-f]{64}\s*$/.test(version.text), 'the site publishes the catalogue version it was built from, for the hourly rebuild check');
+
 ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await b.close();
 console.log(`\n${pass} passed, ${fail} failed`);

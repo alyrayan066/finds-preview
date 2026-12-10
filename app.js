@@ -160,7 +160,12 @@
     ${data.shops.length ? `<section class="content-section" aria-labelledby="shops-title">
       <div class="section-heading"><div><h2 id="shops-title">Meet the shops</h2><p>Small sellers, each with their own eye.</p></div><a class="text-link" href="#/shops">All shops <b aria-hidden="true">${arrowIcon()}</b></a></div>
       <div class="shop-features">${shopsWithStock.slice(0, 3).map(shopFeature).join('')}</div>
-    </section>` : ''}`;
+    </section>` : ''}
+    <section class="content-section about-finds" aria-labelledby="about-title">
+      <div class="section-heading"><div><h2 id="about-title">What is Finds?</h2>
+        <p>Finds is an Egyptian fashion marketplace for one-of-a-kind clothes. Independent sellers and local clothing brands list vintage, preloved and second-hand pieces, streetwear and their own designs, each one a single piece.</p>
+        <p>Every shop is invited by Finds, and you deal with the seller directly. We are starting in Alexandria and growing across Egypt.</p></div></div>
+    </section>`;
   }
 
   function shopFeature(shop) {
@@ -578,6 +583,11 @@
     en: ['Finds Egypt | Vintage, thrift and independent Egyptian fashion', 'One-of-a-kind vintage, thrifted and locally made clothes from independent Egyptian brands and boutiques. Online fashion shopping in Egypt, starting in Alexandria.'],
     ar: ['Finds Egypt | ملابس مصرية فينتاج ومستعملة وبراندات محلية', 'تسوق ملابس أونلاين في مصر: قطع فريدة فينتاج ومستعملة وملابس محلية من براندات ملابس مصرية ومتاجر مستقلة. نبدأ من الإسكندرية.']
   };
+  function clip(text, limit) {
+    text = String(text || '').replace(/\s+/g, ' ').trim();
+    if (text.length <= limit) return text;
+    return text.slice(0, limit - 1).replace(/\s+\S*$/, '').replace(/[ ,.;:-]+$/, '') + '…';
+  }
   function seoMeta(route, id, titled) {
     const ar = window.FINDS_I18N?.lang === 'ar';
     const price = value => ar ? `${Number(value).toLocaleString('en-US')} ج.م` : money(value);
@@ -587,8 +597,13 @@
       if (p) {
         const shop = shopFor(p.shop)?.name || '';
         const sold = isSold(p) ? (ar ? ' (مُباعة)' : ' (sold)') : '';
-        const fallback = ar ? `قطعة فريدة من ${shop || 'بائع مستقل'}.` : `One of a kind from ${shop || 'an independent seller'}.`;
-        return {title: `${p.name} · ${price(p.price)} · ${shop}${sold} | Finds Egypt`, description: `${price(p.price)}. ${p.description || fallback}`.slice(0, 200)};
+        const dict = window.FINDS_AR || {};
+        const facts = [p.size ? (ar ? `مقاس ${p.size}` : `Size ${p.size}`) : '', p.condition ? (ar ? `الحالة: ${dict[p.condition] || p.condition}` : `${p.condition} condition`) : '', p.style || ''].filter(Boolean).join(' · ');
+        const tail = isSold(p)
+          ? (ar ? `مُباعة. المزيد من ${shop} على Finds.` : `Sold. More from ${shop} on Finds.`)
+          : (ar ? `قطعة فريدة من ${shop}، متجر مصري مستقل على Finds.` : `One of a kind from ${shop}, an independent Egyptian seller on Finds.`);
+        const description = clip([`${price(p.price)}.`, facts ? `${facts}.` : '', clip(p.description, 110), tail].filter(Boolean).join(' '), 200);
+        return {title: `${p.name} · ${price(p.price)} · ${shop}${sold} | Finds Egypt`, description};
       }
     }
     if (route === 'shop') {

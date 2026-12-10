@@ -1,19 +1,41 @@
 name: Rebuild Finds on Cloudflare
-# Rebuilds the Cloudflare Pages site every three hours so new shops and pieces get their own
-# shareable page. Does nothing until the deploy hook URL is saved as the secret CLOUDFLARE_DEPLOY_HOOK.
+# Every hour, compares the public catalogue (live shops and pieces) with the one the live site was built from.
+# When a shop or piece was added, changed, sold or removed, it asks Cloudflare to rebuild, so the new pages
+# and the sitemap follow without a manual deploy. Nothing changed means nothing is built.
+# Does nothing until the deploy hook URL is saved as the repository secret CLOUDFLARE_DEPLOY_HOOK.
 on:
   schedule:
-    - cron: '23 */3 * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
-permissions: {}
+    inputs:
+      force:
+        description: 'Rebuild even if nothing changed'
+        type: boolean
+        default: false
+permissions:
+  contents: read
 jobs:
   rebuild:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
+      SITE: https://shop.findsegypt.workers.dev/
     steps:
-      - name: Ask Cloudflare Pages to rebuild
-        env:
-          HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
+      - name: Check for a deploy hook
         run: |
-          if [ -z "$HOOK" ]; then echo 'No deploy hook saved; nothing to do.'; exit 0; fi
+          if [ -z "$HOOK" ]; then echo 'No deploy hook saved; nothing to do.'; fi
+      - uses: actions/checkout@v4
+        if: env.HOOK != ''
+      - name: Rebuild if the catalogue changed
+        if: env.HOOK != ''
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          now=$(python3 tools/site/prerender.py . --site-url "$SITE" --fingerprint)
+          live=$(curl -fsS "${SITE}catalogue-version.txt" 2>/dev/null | tr -d '[:space:]' || true)
+          echo "Catalogue now: $now"
+          echo "Live site built from: ${live:-unknown}"
+          if [ "$now" = "$live" ] && [ "$FORCE" != 'true' ]; then echo 'Live site is up to date.'; exit 0; fi
           curl -fsS -X POST "$HOOK" > /dev/null
           echo 'Rebuild requested.'
