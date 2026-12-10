@@ -57,10 +57,10 @@
     const shop = shopFor(product.shop);
     const sold = isSold(product);
     const href = `#/product/${encodeURIComponent(product.id)}`;
-    const alternate = product.alternateImage ? image(product.alternateImage, '', 'product-image product-image-alt', false, true) : '';
+    const alternate = product.alternateImage ? image(product.alternateImage, product.name, 'product-image product-image-alt', false, true) : '';
     return `<article class="product-card${sold ? ' is-sold' : ''}" style="--vt:${vtName(product.id)}" data-id="${escapeHTML(product.id)}">
       <a class="product-image-link" href="${href}" tabindex="-1" aria-hidden="true">
-        ${image(product.image, '', 'product-image product-image-primary', false, true)}${alternate}
+        ${image(product.image, product.name, 'product-image product-image-primary', false, true)}${alternate}
         ${priceTag(product)}
         ${product.style ? `<span class="product-style">${escapeHTML(product.style)}</span>` : ''}
         ${sold ? '<span class="sold-stamp">Sold</span>' : ''}
@@ -544,10 +544,16 @@
   // Product and shop pages have real addresses (p/<id>/, s/<id>/) that search engines and chat apps can read.
   // Everything else stays behind #/. The <base> written by the build points every relative link at the site root.
   const BASE = window.FINDS_SITE;
-  const pagePath = (route, id) => route === 'product' && id ? `${BASE.pathname}p/${encodeURIComponent(id)}/` : route === 'shop' && id ? `${BASE.pathname}s/${encodeURIComponent(id)}/` : '';
+  // Arabic versions of these pages live under ar/ (ar/, ar/p/<id>/, ar/s/<id>/).
+  const langPrefix = () => window.FINDS_I18N?.lang === 'ar' ? 'ar/' : '';
+  const pagePath = (route, id) => route === 'product' && id ? `${BASE.pathname}${langPrefix()}p/${encodeURIComponent(id)}/`
+    : route === 'shop' && id ? `${BASE.pathname}${langPrefix()}s/${encodeURIComponent(id)}/`
+    : route === 'home' && langPrefix() ? `${BASE.pathname}ar/` : '';
   const pathRoute = pathname => {
     if (!pathname.startsWith(BASE.pathname)) return null;
-    const match = pathname.slice(BASE.pathname.length).match(/^(p|s)\/([^/]+)\/?$/);
+    const rest = pathname.slice(BASE.pathname.length).replace(/^ar(\/|$)/, '');
+    if (rest === '' && pathname !== BASE.pathname) return ['home'];
+    const match = rest.match(/^(p|s)\/([^/]+)\/?$/);
     if (!match) return null;
     try { return [match[1] === 'p' ? 'product' : 'shop', decodeURIComponent(match[2])]; } catch { return null; }
   };
@@ -565,6 +571,32 @@
     if (canonical) canonical.href = new URL(location.pathname === BASE.pathname ? BASE.pathname : location.pathname, location.origin).href;
     const meta = document.querySelector('meta[name="description"]');
     if (meta && description) meta.content = description;
+  }
+
+  // Titles and descriptions match the pages the build writes for search engines, in the visitor's language.
+  const HOME_META = {
+    en: ['Finds Egypt | Vintage, thrift and independent Egyptian fashion', 'One-of-a-kind vintage, thrifted and locally made clothes from independent Egyptian brands and boutiques. Online fashion shopping in Egypt, starting in Alexandria.'],
+    ar: ['Finds Egypt | ملابس مصرية فينتاج ومستعملة وبراندات محلية', 'تسوق ملابس أونلاين في مصر: قطع فريدة فينتاج ومستعملة وملابس محلية من براندات ملابس مصرية ومتاجر مستقلة. نبدأ من الإسكندرية.']
+  };
+  function seoMeta(route, id, titled) {
+    const ar = window.FINDS_I18N?.lang === 'ar';
+    const price = value => ar ? `${Number(value).toLocaleString('en-US')} ج.م` : money(value);
+    const [homeTitle, homeDescription] = HOME_META[ar ? 'ar' : 'en'];
+    if (route === 'product') {
+      const p = data.products.find(item => item.id === id);
+      if (p) {
+        const shop = shopFor(p.shop)?.name || '';
+        const sold = isSold(p) ? (ar ? ' (مُباعة)' : ' (sold)') : '';
+        const fallback = ar ? `قطعة فريدة من ${shop || 'بائع مستقل'}.` : `One of a kind from ${shop || 'an independent seller'}.`;
+        return {title: `${p.name} · ${price(p.price)} · ${shop}${sold} | Finds Egypt`, description: `${price(p.price)}. ${p.description || fallback}`.slice(0, 200)};
+      }
+    }
+    if (route === 'shop') {
+      const shop = shopFor(id);
+      if (shop) return {title: ar ? `${shop.name} | متجر ملابس مصري على Finds` : `${shop.name} | Egyptian fashion shop on Finds`,
+        description: (shop.description || (ar ? `${shop.name}: متجر ملابس مصري مستقل على Finds.` : `${shop.name}: independent Egyptian fashion shop on Finds.`)).slice(0, 200)};
+    }
+    return {title: titled ? `${titled} — Finds` : homeTitle, description: homeDescription};
   }
 
   async function render() {
@@ -590,7 +622,7 @@
       root.removeAttribute('aria-busy');
       await UI.transition(() => { swap(forSellersPage()); window.scrollTo(0, 0); });
       setActiveNav(route);
-      document.title = 'For sellers — finds';
+      document.title = 'For sellers — Finds';
       return;
     }
     if (route === 'notifications' || route === 'account' || route === 'saved') {
@@ -599,7 +631,7 @@
       root.removeAttribute('data-prerendered');
       setActiveNav(route);
       if (route === 'notifications') await window.FINDS_NOTIFY.render(root);
-      else if (route === 'saved') { await window.FINDS_SAVED.render(root, id); document.title = 'Saved — finds'; }
+      else if (route === 'saved') { await window.FINDS_SAVED.render(root, id); document.title = 'Saved — Finds'; }
       else await window.FINDS_ACCOUNT.render(root, id);
       window.scrollTo(0, 0);
       return;
@@ -663,10 +695,8 @@
       : route === 'shop' ? shopFor(id)?.name
       : route === 'legal' && window.FINDS_LEGAL ? window.FINDS_LEGAL.title(id)
       : route === 'home' ? '' : { items: 'All pieces', search: 'Search', shops: 'Shops', policy: 'How Finds works' }[route] || route.charAt(0).toUpperCase() + route.slice(1);
-    const shown = route === 'product' ? data.products.find(item => item.id === id) : null;
-    setMeta(titled ? `${titled} — finds` : 'finds — Your style. All in one place.',
-      shown ? `${money(shown.price)}. ${shown.description || `One of a kind from ${shopFor(shown.shop)?.name || 'an independent seller'}.`}`.slice(0, 200)
-        : route === 'shop' ? (shopFor(id)?.description || '').slice(0, 200) : 'One-of-a-kind pieces from independent Egyptian sellers. Your style. All in one place.');
+    const meta = seoMeta(route, id, titled);
+    setMeta(meta.title, meta.description);
     bindShare(route, id);
   }
 

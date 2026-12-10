@@ -14,7 +14,7 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[2]
 FILES = ('index.html', 'app.js', 'account.js', 'bootstrap.js', 'config.js', 'finds.css', 'dashboard.js', 'stage4.js', 'data.js',
-         'orders.js', 'notifications.js', 'saved.js', 'reviews.js', 'legal.js', 'stats.js', 'i18n.js', 'i18n-ar.js', 'supabase-client.js')
+         'orders.js', 'notifications.js', 'saved.js', 'reviews.js', 'legal.js', 'stats.js', 'i18n.js', 'i18n-ar.js', 'supabase-client.js', 'site.webmanifest')
 FOLDERS = ('images', 'fonts', 'vendor')
 
 
@@ -40,7 +40,8 @@ def build(out: Path) -> None:
     if not (out / 'index.html').is_file():
         sys.exit('index.html missing from site bundle')
     # Stamp local scripts and styles with this build, so browsers fetch fresh copies after every deploy.
-    build_id = (os.environ.get('GITHUB_SHA') or os.environ.get('CF_PAGES_COMMIT_SHA') or os.environ.get('WORKERS_CI_COMMIT_SHA') or str(int(time.time())))[:12]
+    shas = [os.environ.get(k, '') for k in ('GITHUB_SHA', 'WORKERS_CI_COMMIT_SHA', 'CF_PAGES_COMMIT_SHA')]
+    build_id = next((v[:12] for v in shas if re.fullmatch(r'[0-9a-f]{7,40}', v)), '') or str(int(time.time()))
     page = out / 'index.html'
     html, stamped = re.subn(r'((?:src|href)="(?![a-z]+:|//)[^"?#]+[.](?:js|css))(?:[?]v=[^"]*)?"',
                             lambda m: m.group(1) + '?v=' + build_id + '"', page.read_text(encoding='utf-8'))

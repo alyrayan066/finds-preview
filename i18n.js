@@ -5,8 +5,13 @@
 // and keeps its own direction. The choice is remembered on this device.
 (() => {
   const KEY = 'finds-lang';
+  // Pages under ar/ (ar/, ar/p/<id>/, ar/s/<id>/) are the Arabic addresses search engines index; they always show Arabic.
+  const SITE_PATH = (() => { const b = document.querySelector('base'); try { return b ? new URL(b.href).pathname : location.pathname.replace(/[^/]*$/, ''); } catch { return '/'; } })();
+  const sitePart = () => location.pathname.startsWith(SITE_PATH) ? location.pathname.slice(SITE_PATH.length) : '';
+  const onArabicPath = /^ar(\/|$)/.test(sitePart());
   let lang = 'en';
   try { lang = localStorage.getItem(KEY) === 'ar' ? 'ar' : 'en'; } catch {}
+  if (onArabicPath) { lang = 'ar'; try { localStorage.setItem(KEY, 'ar'); } catch {} }
   const AR = window.FINDS_AR || {};
   const RULES = [
     [/^(\d+) available, (\d+) sold$/, m => `${m[1]} متاحة، ${m[2]} مُباعة`],
@@ -46,7 +51,7 @@
     [/^Photos of (.+)$/, m => `صور ${m[1]}`],
     [/^More from (.+)$/, m => `المزيد من ${m[1]}`],
     [/^Remove (.+)$/, m => `إزالة ${m[1]}`, el => el && el.closest?.('[data-unsave]')],
-    [/^(.+) — finds$/, m => `${tr(m[1]) || m[1]} — finds`],
+    [/^(.+) — Finds$/, m => `${tr(m[1]) || m[1]} — Finds`],
     [/^(\d+) need attention$/, m => `${m[1]} تحتاج متابعة`],
     [/^(\d+) orders need action$/, m => `${m[1]} طلبات تحتاج إجراء`],
     [/^You’re signed in as (.+)\. Manage your (shop|marketplace) from the dashboard\.$/, m => `أنت مسجّل الدخول باسم ${m[1]}. أدِر ${m[2] === 'shop' ? 'متجرك' : 'السوق'} من لوحة التحكم.`],
@@ -105,7 +110,7 @@
     }
     done.set(node, node.nodeValue);
   }
-  const ATTRS = ['placeholder', 'aria-label', 'title'];
+  const ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
   function attrs(el) {
     if (el.closest(KEEP) && !el.matches('[data-save],[data-unsave]')) return;
     for (const a of ATTRS) {
@@ -134,7 +139,10 @@
   }
   function set(next) {
     try { localStorage.setItem(KEY, next); } catch {}
-    location.reload();
+    const rest = sitePart().replace(/^ar(\/|$)/, '');
+    const path = /^([ps]\/[^/]+\/?)?$/.test(rest) ? SITE_PATH + (next === 'ar' ? 'ar/' : '') + rest : location.pathname;
+    if (path === location.pathname) location.reload();
+    else location.assign(path + location.search + location.hash);
   }
   function start() {
     switcher();

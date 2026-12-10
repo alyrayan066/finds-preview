@@ -16,4 +16,4 @@ fi
 echo "Building for $SITE_URL"
 CARDS=()
 python3 -c 'import PIL' 2>/dev/null || CARDS=(--no-cards)
-python3 tools/site/prerender.py _site --site-url "$SITE_URL" --card-cache .og-cache "${CARDS[@]}"
+python3 tools/site/prerender.py _site --site-url "$SITE_URL" --card-cache .og-cache --google-verification "${GOOGLE_SITE_VERIFICATION:-$(cat tools/site/google-site-verification.txt 2>/dev/null || true)}" "${CARDS[@]}"

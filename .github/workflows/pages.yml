@@ -1,11 +1,11 @@
-name: Publish Finds on GitHub Pages
+name: Forward the old GitHub Pages address to Finds
+# Finds now lives at https://shop.findsegypt.workers.dev/ (Cloudflare). This keeps the old
+# alyrayan066.github.io/finds-preview/ links working by forwarding them, page, query and hash included.
 on:
   push:
     branches: [main]
+    paths: ['.github/workflows/pages.yml', 'tools/site/redirect_site.py']
   workflow_dispatch:
-  # Hourly rebuild so new pieces get their own page, share preview and sitemap entry.
-  schedule:
-    - cron: '17 * * * *'
 permissions:
   contents: read
   pages: write
@@ -22,22 +22,8 @@ jobs:
       - name: Configure Pages
         id: pages
         uses: actions/configure-pages@v5
-      - name: Set up Python for page building
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install image tools
-        run: pip install --disable-pip-version-check pillow==13.0.0 cairosvg==2.9.1
-      - name: Build the site
-        run: python tools/site/build_site.py _site
-      - name: Restore preview cards
-        uses: actions/cache@v4
-        with:
-          path: .og-cache
-          key: og-cards-${{ github.run_id }}
-          restore-keys: og-cards-
-      - name: Write product and shop pages, previews and sitemap
-        run: python tools/site/prerender.py _site --site-url "${{ steps.pages.outputs.base_url }}/" --card-cache .og-cache
+      - name: Write the forwarding site
+        run: python tools/site/redirect_site.py _site https://shop.findsegypt.workers.dev/ --old-base "${{ steps.pages.outputs.base_path }}/"
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
