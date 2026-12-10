@@ -230,6 +230,17 @@ HOME = {
            'تسوق ملابس أونلاين في مصر: قطع فريدة فينتاج ومستعملة وملابس محلية من براندات ملابس مصرية ومتاجر مستقلة. نبدأ من الإسكندرية.'),
 }
 LOCALE = {'en': 'en_EG', 'ar': 'ar_EG'}
+INTRO = {
+    'en': ('Finds: vintage, thrifted and independent Egyptian fashion',
+           'Finds is an Egyptian fashion marketplace for one-of-a-kind clothes. Independent sellers and local clothing brands '
+           'list vintage, preloved and second-hand pieces, streetwear and their own designs, each one a single piece. '
+           'We are starting in Alexandria and growing across Egypt.',
+           'Shops on Finds', 'Pieces on Finds', 'pieces available'),
+    'ar': ('Finds: ملابس فنتج ومستعملة وبراندات ملابس مصرية مستقلة',
+           'Finds سوق أزياء مصري لملابس مميزة لا تتكرر. بائعون مستقلون وبراندات محلية مصرية يعرضون ملابس فنتج ومستعملة '
+           'وستريت وير وتصاميمهم الخاصة، وكل قطعة نسخة واحدة فقط. نبدأ من الإسكندرية ونكبر في كل مصر.',
+           'متاجر ملابس مصرية على Finds', 'قطع على Finds', 'قطع متاحة'),
+}
 
 
 def load_arabic(site):
@@ -247,7 +258,7 @@ def money_ar(value):
     return (f'{amount:,.0f}' if amount == int(amount) else f'{amount:,.2f}') + ' ج.م'
 
 
-def set_head(page, *, base, title, description, canonical, image, image_alt, kind, extra_ld, robots='index,follow',
+def set_head(page, *, base, title, description, canonical, image, image_alt, kind, extra_ld, robots='index,follow,max-image-preview:large',
              lang='en', alternates=None, verification=''):
     tags = [
         f'<link rel="canonical" href="{esc(canonical)}">',
@@ -361,7 +372,7 @@ def main(argv=None):
     shop_by_id = {s['id']: s for s in shops}
     products = [p for p in products if p.get('shop_id') in shop_by_id]
     cards = None if args.no_cards else Cards(site, args.card_cache)
-    org = {'@type': 'Organization', 'name': BRAND, 'alternateName': BRAND_SEO, 'url': site_url,
+    org = {'@type': 'Organization', 'name': BRAND, 'alternateName': [BRAND_SEO, 'Finds Shop'], 'url': site_url,
            'logo': site_url + 'images/icon-512.png', 'sameAs': ['https://www.instagram.com/finds.egypt/'],
            'areaServed': {'@type': 'Country', 'name': 'Egypt'}}
 
@@ -386,7 +397,21 @@ def main(argv=None):
                         extra_ld=[{'@context': 'https://schema.org', '@type': 'WebSite', 'name': BRAND, 'alternateName': BRAND_SEO,
                                    'url': alts[lang], 'inLanguage': 'ar-EG' if lang == 'ar' else 'en'},
                                   {'@context': 'https://schema.org', **org}])
-        write(site / ('ar/index.html' if lang == 'ar' else 'index.html'), page)
+        h1, intro, shops_label, pieces_label, avail_label = INTRO[lang]
+        prefix = 'ar/' if lang == 'ar' else ''
+        shop_items = ''.join(
+            f'<li><a href="{prefix}s/{esc(urllib.parse.quote(sh["id"]))}/">{esc(sh["name"])}</a>'
+            f'{" · " + esc(clip(sh.get("description"), 90)) if sh.get("description") else ""}'
+            f' · {sum(1 for x in products if x["shop_id"] == sh["id"] and x.get("status") == "available")} {avail_label}</li>'
+            for sh in shops if SAFE_ID.match(str(sh['id'])))
+        newest = [x for x in products if x.get('status') == 'available' and SAFE_ID.match(str(x['id']))][:40]
+        piece_items = ''.join(
+            f'<li><a href="{prefix}p/{esc(urllib.parse.quote(x["id"]))}/">{esc(x["name"])}</a> · '
+            f'{esc(money(x["price"]) if lang == "en" else money_ar(x["price"]))} · {esc(shop_by_id[x["shop_id"]]["name"])}</li>' for x in newest)
+        body = (f'<article class="prerender"><h1>{esc(h1)}</h1><p>{esc(intro)}</p>'
+                f'<h2>{esc(shops_label)}</h2><ul>{shop_items}</ul>'
+                + (f'<h2>{esc(pieces_label)}</h2><ul>{piece_items}</ul>' if piece_items else '') + '</article>')
+        write(site / ('ar/index.html' if lang == 'ar' else 'index.html'), set_body(page, body, 'home'))
     urls.append(pair(''))
     # Any address the host doesn't know (a piece published since the last build) boots the app from here.
     write(site / '404.html', set_head(shell, base=base, title=BRAND_SEO, description=HOME['en'][1], canonical=site_url, image=site_card,
@@ -406,20 +431,27 @@ def main(argv=None):
             photo = next(((p.get('photos') or [p.get('image')])[0] for p in items if p.get('status') == 'available'), shop.get('cover'))
             if cards.draw(site / 'og' / f's-{sid}.jpg', photo=photo, kicker=f'{available} piece{"" if available == 1 else "s"} available', title=shop['name']):
                 image = f'{site_url}og/s-{urllib.parse.quote(sid)}.jpg'
+        kinds = sorted({x.get('item_type') for x in items if x.get('item_type') and x.get('status') == 'available'})[:4]
+        styles = sorted({x.get('style') for x in items if x.get('style') and x.get('status') == 'available'})[:3]
         for lang in ('en', 'ar'):
             prefix = 'ar/' if lang == 'ar' else ''
             if lang == 'en':
+                offer = (f' {", ".join(k.lower() for k in kinds)}' if kinds else '') + (f' in {", ".join(styles)} style' if styles else '')
+                offer_line = f'Shop{offer} from {shop["name"]}, an independent Egyptian seller on Finds.' if offer else ''
                 title = f'{shop["name"]} | Egyptian fashion shop on Finds'
-                description = clip(shop.get('description') or f'{shop["name"]}: independent Egyptian fashion shop on Finds.', 140) + f' {available} piece{"" if available == 1 else "s"} available.'
+                description = clip(' '.join(x for x in [shop.get('description') or f'{shop["name"]}: independent Egyptian fashion shop on Finds.', offer_line] if x), 150) + f' {available} piece{"" if available == 1 else "s"} available.'
                 labels = ('Shops', 'Pieces', 'Sold', 'Finds', 'Home')
             else:
                 title = f'{shop["name"]} | متجر ملابس مصري على Finds'
-                description = clip(shop.get('description') or f'{shop["name"]}: متجر ملابس مصري مستقل على Finds.', 140) + f' {available} {"قطعة متاحة" if available == 1 else "قطع متاحة"}.'
+                offer = '، '.join(ar.get(k, k) for k in kinds)
+                offer_line = f'تسوق {offer} من {shop["name"]}، متجر ملابس مصري مستقل على Finds.' if offer else ''
+                description = clip(' '.join(x for x in [shop.get('description') or f'{shop["name"]}: متجر ملابس مصري مستقل على Finds.', offer_line] if x), 150) + f' {available} {"قطعة متاحة" if available == 1 else "قطع متاحة"}.'
                 labels = ('المتاجر', 'القطع', 'مُباعة', 'Finds', 'الرئيسية')
             listing = ''.join(f'<li><a href="{prefix}p/{esc(urllib.parse.quote(p["id"]))}/">{esc(p["name"])}</a> · {esc(money(p["price"]) if lang == "en" else money_ar(p["price"]))}{" · " + labels[2] if p.get("status") != "available" else ""}</li>'
                               for p in items if SAFE_ID.match(str(p['id'])))
             content = (f'<article class="prerender"><p><a href="{prefix}#/shops">{labels[0]}</a></p><h1>{esc(shop["name"])}</h1>'
-                       f'<p dir="auto">{esc(shop.get("description") or "")}</p><h2>{labels[1]}</h2><ul>{listing}</ul></article>')
+                       f'<p dir="auto">{esc(shop.get("description") or "")}</p>' + (f'<p>{esc(offer_line)}</p>' if offer_line else '')
+                       + f'<h2>{labels[1]}</h2><ul>{listing}</ul></article>')
             ld = {'@context': 'https://schema.org', '@type': 'Organization', 'name': shop['name'], 'url': alts[lang],
                   'description': clip(shop.get('description'), 300) or None}
             if shop.get('instagram') and shop['instagram'] != 'seller_username':
@@ -483,11 +515,13 @@ def main(argv=None):
                        + (f'<img src="{esc(first)}" alt="{esc(alt)}" width="360">' if first else '')
                        + (f'<p dir="auto">{esc(p.get("description"))}</p>' if p.get('description') else '') + f'<ul>{facts}</ul></article>')
             page = set_head(shell, base=base, title=title, description=description, canonical=alts[lang], image=image,
-                            image_alt=alt, kind='product', lang=lang, alternates=alts, extra_ld=lds)
+                            image_alt=alt, kind='product', lang=lang, alternates=alts, extra_ld=lds,
+                            robots='noindex,follow' if sold else 'index,follow,max-image-preview:large')
             page = page.replace('</head>', f'  <meta property="product:price:amount" content="{float(p["price"]):.2f}">\n  <meta property="product:price:currency" content="EGP">\n</head>', 1)
             write(site / prefix / 'p' / pid / 'index.html', set_body(page, content, f'product/{pid}'))
             written += 1
-        urls.append(alts)
+        if not sold:
+            urls.append(alts)
 
     sitemap = ['<?xml version="1.0" encoding="UTF-8"?>',
                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']

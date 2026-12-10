@@ -59,11 +59,19 @@ if (hiddenShop) ok((await get(`s/${hiddenShop}/`)).status === 404, 'a shop that 
 
 const sitemap = (await get('sitemap.xml')).text;
 const locs = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]);
-const expectedProducts = Number(sql(`select count(*) from public.buyer_products p join public.buyer_shops s on s.id = p.shop_id where p.id ~ '^[A-Za-z0-9][A-Za-z0-9_-]*$'`));
+const expectedProducts = Number(sql(`select count(*) from public.buyer_products p join public.buyer_shops s on s.id = p.shop_id where p.status = 'available' and p.id ~ '^[A-Za-z0-9][A-Za-z0-9_-]*$'`));
 const expectedShops = Number(sql(`select count(*) from public.buyer_shops where id ~ '^[A-Za-z0-9][A-Za-z0-9_-]*$'`));
 ok(locs[0] === SITE && locs[1] === `${SITE}ar/` && locs.filter(u => u.includes('/p/')).length === expectedProducts * 2 && locs.filter(u => u.includes('/s/')).length === expectedShops * 2, `the sitemap lists the home page, ${expectedShops} live shops and ${expectedProducts} published pieces, in English and Arabic`);
 ok(sitemap.includes(`<xhtml:link rel="alternate" hreflang="ar" href="${SITE}ar/p/${PID}/"/>`) && new Set(locs).size === locs.length, 'the sitemap pairs each English and Arabic address and lists each once');
 ok(!draft || !locs.some(u => u.endsWith(`/p/${draft}/`)), 'the sitemap leaves out drafts');
+if (sold) {
+  const sp = await get(`p/${sold}/`);
+  ok(!locs.some(u => u.endsWith(`/p/${sold}/`)) && /<meta name="robots" content="noindex,follow">/.test(sp.text), 'sold pieces stay reachable but are left out of the sitemap and search results');
+}
+ok(/<meta name="robots" content="index,follow,max-image-preview:large">/.test(page.text), 'available pieces may be indexed with large image previews');
+ok(!locs.some(u => /dashboard|account|order|track|#/.test(u)), 'the sitemap has no dashboard, account, order or app-only addresses');
+ok(/<main[^>]*data-prerendered="home"[^>]*><article class="prerender"><h1>/.test(home.text) && home.text.includes(`href="s/${SID}/"`) && home.text.includes(`href="p/${PID}/"`), 'the home page itself has a heading and links to shops and pieces (readable without JavaScript)');
+ok(/<h1>[^<]*[؀-ۿ]/.test((await get('ar/')).text) && (await get('ar/')).text.includes(`href="ar/s/${SID}/"`), 'the Arabic home page has an Arabic heading and links to Arabic shop pages');
 ok((await get('robots.txt')).text.includes(`Sitemap: ${SITE}sitemap.xml`), 'robots.txt points to the sitemap');
 const notFound = await get('p/this-piece-does-not-exist/');
 ok(notFound.status === 404 && /<meta name="robots" content="noindex">/.test(notFound.text), 'an unknown address answers 404 and asks not to be indexed');

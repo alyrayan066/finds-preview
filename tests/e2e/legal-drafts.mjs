@@ -35,7 +35,7 @@ for (const [key, title] of Object.entries(pages)) {
   const text = await d.locator('.legal-body').innerText();
   ok(/@finds\.egypt/.test(text) && !/\[YOUR CONTACT/.test(text), `${title}: shows the real Finds contact`);
   ok(!/guarantee|compliant|certified|refund guarantee|money-back/i.test(text), `${title}: makes no guarantee or compliance claims`);
-  ok(new RegExp(`${title} — finds`).test(await d.title()), `${title}: sets the page title`);
+  ok(new RegExp(`${title} — Finds`).test(await d.title()), `${title}: sets the page title`);
 }
 await go(d, '#/legal/sellers');
 const sellers = await d.locator('.legal-body').innerText();

@@ -22,7 +22,7 @@ window.FINDS_AR = {
 'Finds Egypt | Vintage, thrift and independent Egyptian fashion': 'Finds Egypt | ملابس مصرية فينتاج ومستعملة وبراندات محلية',
 'One-of-a-kind vintage, thrifted and locally made clothes from independent Egyptian brands and boutiques. Online fashion shopping in Egypt, starting in Alexandria.': 'تسوق ملابس أونلاين في مصر: قطع فريدة فينتاج ومستعملة وملابس محلية من براندات ملابس مصرية ومتاجر مستقلة. نبدأ من الإسكندرية.',
 'One-of-a-kind pieces from independent Egyptian sellers. Your style. All in one place.': 'قطع فريدة من بائعين مصريين مستقلين. أسلوبك. كله في مكان واحد.',
-'One-of-a-kind pieces from independent Egyptian sellers.': 'قطع فريدة من بائعين مصريين مستقلين.',
+'One-of-a-kind pieces from independent Egyptian sellers.': 'قطع فريدة من بائعين مصريين مستقلين.', 'Vintage, preloved and locally made pieces from independent Egyptian sellers and brands.': 'قطع فنتج ومستعملة وصناعة محلية من بائعين وبراندات مصرية مستقلة.',
 'CONSIDER YOURSELF A GOOD FINDER': 'اعتبر نفسك صيّادًا ماهرًا', 'STYLE YOU CAN’T GOOGLE': 'أسلوب لن تجده على جوجل',
 'TOO GOOD TO BE MASS-PRODUCED': 'أجمل من أن يُصنع بالجملة', 'GRANDPA’S CLOSET, BUT COOLER': 'دولاب جدّك، لكن أروع',
 'THE GOOD STUFF, EDITED': 'أفضل القطع، مختارة بعناية', 'WE SCROLL SO YOU DON’T HAVE TO': 'نحن نبحث حتى لا تضطر أنت',
