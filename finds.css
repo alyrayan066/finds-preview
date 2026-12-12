@@ -243,12 +243,21 @@ img.is-loaded.product-image-primary,img.is-loaded.shop-cover,img.is-loaded.store
 .hero-tagline span{display:block}
 .hero-tagline .hero-line-2{color:var(--blue-ink)}
 .hero-head{display:grid;gap:clamp(18px,2.4vw,28px);justify-items:start;min-width:0}
-.seller-count{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 10px;border:1px solid var(--line);border-radius:var(--r-pill);color:var(--ink-3);font-size:var(--fs-xs);line-height:1.2;text-decoration:none;transition:color var(--t1),border-color var(--t1)}
-.seller-count b{font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums}
-.seller-count-dot{width:6px;height:6px;border-radius:50%;background:var(--blue);flex:none}
-.seller-count:hover{color:var(--ink);border-color:var(--line-2)}
+.seller-count{display:inline-flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
+.seg-display{display:inline-flex;gap:4px;padding:6px 8px;border-radius:8px;background:linear-gradient(180deg,#24282D,#16191C);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),inset 0 -2px 4px rgba(0,0,0,.5),0 8px 18px -12px rgba(31,34,38,.7);transition:transform var(--t2) var(--ease),box-shadow var(--t2)}
+.seg-digit{width:clamp(14px,1.4vw,18px);height:auto;transform:skewX(-7deg);overflow:visible}
+.seg-digit polygon{fill:rgba(255,255,255,.055);transition:fill 90ms linear,filter 90ms linear}
+.seg-digit polygon.is-on{fill:var(--blue);filter:drop-shadow(0 0 3px rgba(114,160,193,.75))}
+.seg-display.is-settled .is-on{animation:seg-flash 700ms var(--ease) 1}
+@keyframes seg-flash{30%{fill:#CFE3F1;filter:drop-shadow(0 0 6px rgba(160,200,230,.95))}}
+.seller-count-label{font-size:var(--fs-s);font-weight:500;color:var(--ink-2);transition:color var(--t1)}
+.seller-count:hover .seg-display{transform:translateY(-1px)}
+.seller-count:hover .seller-count-label{color:var(--ink)}
+.seller-count:focus-visible{outline:none;box-shadow:none}
+.seller-count:focus-visible .seg-display{box-shadow:var(--ring)}
+@media (prefers-reduced-motion:reduce){.seg-display.is-settled .is-on{animation:none}}
 .hero-aside{padding-bottom:10px}
-.hero-aside p{font-size:var(--fs-l);color:var(--ink-2);max-width:34ch}
+.hero-aside p{font-size:clamp(1.5rem,2.6vw,2.25rem);line-height:1.2;letter-spacing:-.01em;color:var(--ink);max-width:20ch;text-wrap:balance}
 .hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
 .rail{position:relative;margin-top:clamp(36px,5vw,64px);padding:0 var(--gutter)}
 .rail-bar{position:relative;z-index:1;max-width:var(--max);height:8px;margin:0 auto;border-radius:8px;background:linear-gradient(var(--ink),#3A4047);box-shadow:0 2px 0 rgba(255,255,255,.5) inset}
@@ -535,15 +544,13 @@ img.is-loaded.product-image-primary,img.is-loaded.shop-cover,img.is-loaded.store
 .sell-join{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(32px,6vw,96px);align-items:center}
 .sell-steps>p{margin-top:12px;color:var(--ink-2);font-size:var(--fs-l);max-width:44ch}
 .sell-steps ol{list-style:none;margin:28px 0 0;padding:0;display:grid;counter-reset:step}
-.sell-steps li{counter-increment:step;display:grid;grid-template-columns:3.2rem minmax(0,1fr);gap:2px 14px;padding:18px 0;border-top:1px solid var(--line)}
-.sell-steps li::before{content:counter(step);grid-row:span 2;font:600 var(--fs-2xl)/1 var(--display);color:var(--blue-ink)}
+.sell-steps li{counter-increment:step;display:grid;grid-template-columns:3.2rem minmax(0,1fr);align-items:center;gap:2px 14px;padding:18px 0;border-top:1px solid var(--line)}
+.sell-steps li::before{content:counter(step);font:600 var(--fs-2xl)/1 var(--display);color:var(--blue-ink)}
 .sell-steps li b{font-size:var(--fs-m)}
-.sell-steps li span{color:var(--ink-2)}
 .sell-tag{--swing:-2deg;position:relative;display:grid;justify-items:start;gap:10px;padding:clamp(28px,4vw,44px) clamp(24px,4vw,44px) clamp(28px,4vw,40px) clamp(56px,7vw,76px);background:var(--kraft);color:var(--kraft-ink);border-radius:6px 14px 14px 6px;clip-path:polygon(34px 0,100% 0,100% 100%,34px 100%,0 50%);box-shadow:var(--lift);transform:rotate(var(--swing));transform-origin:20% 50%;transition:transform var(--t3) var(--ease-spring)}
 .sell-tag:hover,.sell-tag:focus-within{--swing:0deg}
 .sell-tag .tag-hole{position:absolute;left:26px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--mist);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
 .sell-tag p{margin:0;max-width:30ch}
-.sell-tag-kicker{font-size:var(--fs-s);font-weight:600;opacity:.8}
 .sell-tag-title{font:600 clamp(1.8rem,3.2vw,2.6rem)/1 var(--display);letter-spacing:-.02em;color:var(--kraft-ink)}
 .sell-cta{margin-top:10px;min-height:48px;padding:12px 24px;font-size:var(--fs-m)}
 .sell-tag small{font-weight:600;opacity:.8}
@@ -764,6 +771,10 @@ input:user-invalid,select:user-invalid,textarea:user-invalid{border-color:var(--
 .confirm-dialog h2{font-size:var(--fs-2xl);margin-bottom:10px}
 .confirm-dialog p{color:var(--ink-2);margin:0}
 .confirm-dialog .confirm-actions{justify-content:flex-end;margin-top:24px}
+.welcome-dialog{text-align:center;padding:36px 28px 28px}
+.welcome-mark{display:block;margin-bottom:12px;font-size:28px;line-height:1;color:var(--blue-ink)}
+.welcome-dialog h2{margin:0 auto;max-width:18ch;text-wrap:balance}
+.welcome-dialog .confirm-actions{justify-content:center}
 
 /* ---------- Dashboards ---------- */
 .stage-dashboard{display:grid;grid-template-columns:220px minmax(0,1fr);gap:0 clamp(24px,4vw,48px);align-items:start}
@@ -776,7 +787,6 @@ input:user-invalid,select:user-invalid,textarea:user-invalid{border-color:var(--
 .dash-head{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:16px;margin-bottom:28px;padding-bottom:22px;border-bottom:1px solid var(--line)}
 .dash-head h1{font-size:clamp(2.2rem,4.5vw,3.4rem)}
 .dash-kicker{margin:0 0 8px;font-size:var(--fs-s);font-weight:600;color:var(--blue-ink)}
-.dash-sub{margin:8px 0 0;color:var(--ink-2);font-size:var(--fs-s)}
 .dash-head-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .dash-tabs{position:sticky;top:calc(var(--header) + 20px);display:grid;gap:2px}
 .dash-tabs a{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;padding:0 14px;border-radius:12px;color:var(--ink-2);font-weight:500;font-size:var(--fs-s);text-decoration:none;transition:background-color var(--t1),color var(--t1)}

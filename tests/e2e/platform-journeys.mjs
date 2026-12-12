@@ -252,6 +252,9 @@ ok(/Set your password/i.test(await p.locator('body').innerText()), 'the invitati
 await p.locator('#password-form [name=password]').fill('SellerPassw0rd!');
 for (const i of await p.locator('#password-form input[type=password]').all()) await i.fill('SellerPassw0rd!');
 await p.locator('#password-form button').click(); await p.waitForTimeout(3500);
+ok((await p.locator('.welcome-dialog h2').innerText().catch(() => '')) === "It's an honour to have you join the Finds team!", 'once the password is saved the new seller is welcomed with a popup');
+await p.locator('.welcome-dialog button').click().catch(() => {});
+ok(await p.locator('.welcome-dialog').count() === 0, 'the welcome popup closes');
 ok(p.url().includes('#/dashboard') && (await p.locator('.dash-head h1').innerText().catch(() => '')) !== '', 'after setting a password the seller lands on their dashboard');
 ok((await p.locator('main').innerText()).includes(shopName), 'the dashboard shows the seller\'s shop');
 await p.goto(url); await p.waitForTimeout(2500);
@@ -360,6 +363,7 @@ p = await page();
 await p.goto(adminLink); await p.waitForTimeout(2500);
 for (const i of await p.locator('#password-form input[type=password]').all()) await i.fill('AdminPassw0rd!');
 await p.locator('#password-form button').click(); await p.waitForTimeout(3500);
+await p.locator('.welcome-dialog button').click().catch(() => {});
 ok(await p.locator('.dash-tabs a[href="#/dashboard/commissions"]').count() === 1, 'the invited admin sets a password and lands on the admin dashboard');
 await go(p, '#/dashboard/admins', 2500);
 ok(await p.locator('#invite-admin').count() === 0, 'an ordinary admin does not see the admin invite form');

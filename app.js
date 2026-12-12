@@ -102,10 +102,38 @@
       <span class="rail-label">${escapeHTML(product.name)}<small>${escapeHTML(shopFor(product.shop)?.name || '')}${mark(product.shop)}</small></span></a>`;
   }
 
-  // How many shops are on Finds: a small, quiet line under the tagline.
+  // How many shops are on Finds, on a small 7-segment display that counts up once.
+  const SEGMENTS = {a: '8,6 13,1 43,1 48,6 43,11 13,11', b: '50,8 55,13 55,43 50,48 45,43 45,13', c: '50,52 55,57 55,87 50,92 45,87 45,57', d: '8,94 13,89 43,89 48,94 43,99 13,99', e: '6,52 11,57 11,87 6,92 1,87 1,57', f: '6,8 11,13 11,43 6,48 1,43 1,13', g: '8,50 13,45 43,45 48,50 43,55 13,55'};
+  const DIGITS = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg'];
+  const segDigit = () => `<svg class="seg-digit" viewBox="0 0 56 100" aria-hidden="true" focusable="false">${Object.entries(SEGMENTS).map(([k, pts]) => `<polygon data-seg="${k}" points="${pts}"/>`).join('')}</svg>`;
+  function showDigits(display, n) {
+    const text = String(n).padStart(display.children.length, ' ');
+    [...display.children].forEach((digit, i) => {
+      const lit = text[i] === ' ' ? '' : DIGITS[Number(text[i])];
+      digit.querySelectorAll('polygon').forEach(seg => seg.classList.toggle('is-on', lit.includes(seg.dataset.seg)));
+    });
+  }
   function sellerCounter(count) {
     if (!count) return '';
-    return `<a class="seller-count" href="#/shops" aria-label="${count} ${count === 1 ? 'seller' : 'sellers'} on Finds. Meet the shops"><span class="seller-count-dot" aria-hidden="true"></span><span aria-hidden="true"><b>${count}</b> <span>${count === 1 ? 'seller on Finds' : 'sellers on Finds'}</span></span></a>`;
+    const width = String(count).length;  // one digit until there are 10 sellers
+    const label = count === 1 ? 'seller on Finds' : 'sellers on Finds';
+    return `<a class="seller-count" href="#/shops" aria-label="${count} ${count === 1 ? 'seller' : 'sellers'} on Finds. Meet the shops"><span class="seg-display" data-count="${count}">${segDigit().repeat(width)}</span><span class="seller-count-label" aria-hidden="true">${label}</span></a>`;
+  }
+  function bindSellerCounter() {
+    const display = root.querySelector('.seg-display');
+    if (!display) return;
+    const target = Number(display.dataset.count);
+    if (reducedMotion.matches) { showDigits(display, target); return; }
+    const steps = Math.min(target, 12);
+    let step = 0;
+    showDigits(display, 0);
+    const tick = () => {
+      if (!display.isConnected) return;
+      step += 1;
+      showDigits(display, Math.round(target * step / steps));
+      if (step < steps) setTimeout(tick, 70 + step * 12); else display.classList.add('is-settled');
+    };
+    setTimeout(tick, 450);
   }
 
   function homePage() {
@@ -205,10 +233,10 @@
     const description = style && item ? `${item} in the ${style} style, from every shop.`
       : style ? `Pieces in the ${style} style, from every shop.`
       : item ? `${item} from every shop.`
-      : explore.q ? 'Search results from every shop.' : 'Every piece from every shop. Each one is one of a kind.';
+      : explore.q ? 'Search results from every shop.' : '';
     const resets = `${style ? `<a class="filter-chip" href="${browsePath('', item)}" aria-label="Remove style filter ${escapeHTML(style)}">${escapeHTML(style)}<span aria-hidden="true">×</span></a>` : ''}${item ? `<a class="filter-chip" href="${browsePath(style, '')}" aria-label="Remove item filter ${escapeHTML(item)}">${escapeHTML(item)}<span aria-hidden="true">×</span></a>` : ''}`;
     const select = (id, label, value, options) => `<label class="select-pill${value ? ' is-set' : ''}"><span class="visually-hidden">${label}</span><select id="${id}">${options}</select></label>`;
-    return `<section class="explore-head"><div class="page-intro"><h1>${escapeHTML(heading)}</h1><p>${escapeHTML(description)}</p>${resets ? `<div class="filter-reset-row" aria-label="Active filters">${resets}</div>` : ''}</div><p class="explore-count" id="explore-count" role="status">${countLine(list, base)}</p></section>
+    return `<section class="explore-head"><div class="page-intro"><h1>${escapeHTML(heading)}</h1>${description ? `<p>${escapeHTML(description)}</p>` : ''}${resets ? `<div class="filter-reset-row" aria-label="Active filters">${resets}</div>` : ''}</div><p class="explore-count" id="explore-count" role="status">${countLine(list, base)}</p></section>
       <div class="explore-tools">
         <div class="explore-row">
           <label class="explore-search">${searchIcon}<span class="visually-hidden">Search these pieces</span><input id="explore-q" type="search" value="${escapeHTML(explore.q)}" placeholder="Search by name, shop, style…" autocomplete="off"></label>
@@ -411,25 +439,25 @@
   const FINDS_INSTAGRAM = 'https://www.instagram.com/finds.egypt/';
   function forSellersPage() {
     const reasons = [
-      ['A shop that looks the part', 'Your own storefront on Finds, with your photos, delivery times and Instagram, shown next to other hand-picked shops.'],
+      ['A shop that looks the part', 'Your own storefront on Finds, with all your pieces initially added by us.'],
       ['Buyers who came looking', 'People open Finds to discover pieces they can’t find anywhere else. Orders reach you with the buyer’s details, and tracking and delivery confirmation are built in.'],
       ['You stay in charge of the money', 'Buyers pay you directly. No monthly fee: Finds takes 10% only on completed orders, and your first 14 days are commission-free.']
     ];
     const steps = [
-      ['Send us a DM', 'Tell us about your shop on Instagram and show us a few pieces.'],
-      ['We get to know your shop', 'Every shop on Finds is chosen by us, so we look at your pieces and talk you through how it works.'],
-      ['You get your invitation', 'A private link to set your password and open your seller dashboard. Pieces you publish go live straight away.']
+      'Send us a DM',
+      'We get to know your shop',
+      'You get an invite'
     ];
     return `<div class="sell-page">
       <section class="page-intro sell-intro"><p class="eyebrow">For sellers</p><h1>Your pieces deserve a better shop window.</h1>
-        <p>Finds is a curated marketplace for independent Egyptian fashion sellers, starting in Alexandria. We invite a small number of shops with pieces worth finding, and give them one beautiful place to sell.</p>
+        <p>Finds is a curated marketplace for independent Egyptian fashion sellers, starting in Alexandria. We carefully select shops with pieces worth finding, and give them one beautiful place to sell.</p>
         <a class="order-button inline-button" href="${FINDS_INSTAGRAM}" target="_blank" rel="noopener noreferrer" data-sell-instagram>Become a seller<span class="visually-hidden"> (opens Instagram in a new tab)</span></a></section>
       <section class="sell-reasons" aria-labelledby="sell-why"><h2 id="sell-why" class="visually-hidden">Why sell on Finds</h2>
         ${reasons.map(([title, body]) => `<article class="sell-reason"><h3>${escapeHTML(title)}</h3><p>${escapeHTML(body)}</p></article>`).join('')}</section>
       <section class="sell-join" aria-labelledby="sell-how">
-        <div class="sell-steps"><h2 id="sell-how">How to join</h2><p>Sellers can’t sign up on their own. Finds is invite-only: you reach out, and we send the invitation.</p>
-          <ol>${steps.map(([title, body]) => `<li><b>${escapeHTML(title)}</b><span>${escapeHTML(body)}</span></li>`).join('')}</ol></div>
-        <div class="sell-tag"><span class="tag-hole" aria-hidden="true"></span><p class="sell-tag-kicker">By invitation</p><p class="sell-tag-title">Want your shop on Finds?</p><p>Message us and tell us what you sell. We reply to every shop.</p>
+        <div class="sell-steps"><h2 id="sell-how">How to join</h2><p>Sellers can’t sign up on their own. Finds is invite only: you reach out, and we send the invitation</p>
+          <ol>${steps.map(title => `<li><b>${escapeHTML(title)}</b></li>`).join('')}</ol></div>
+        <div class="sell-tag"><span class="tag-hole" aria-hidden="true"></span><p class="sell-tag-title">Want your shop on Finds?</p><p>Tell us what you sell by sending us a DM on Instagram. We handle shop enquiries through Instagram rather than email, making it the easiest way to get in touch. We reply to every shop.</p>
           <a class="order-button sell-cta" href="${FINDS_INSTAGRAM}" target="_blank" rel="noopener noreferrer" data-sell-instagram>DM us on Instagram<span class="visually-hidden"> (opens Instagram in a new tab)</span></a>
           <small>@finds.egypt</small></div>
       </section>
@@ -689,6 +717,7 @@
     markLoaded(root);
     bindStickyOrder();
     if (['items', 'search', 'style', 'item'].includes(route)) bindExplore(route === 'style' ? data.styles.find(s => slug(s) === id) || '' : '', route === 'item' ? data.productTypes.find(t => slug(t) === id) || '' : '');
+    if (route === 'home') bindSellerCounter();
     if (route === 'browse') bindExplore(data.styles.find(s => slug(s) === id) || '', data.productTypes.find(t => slug(t) === (parts[2] || '')) || '');
     if (route === 'shop') {
       bindStoreFilter(id, own);

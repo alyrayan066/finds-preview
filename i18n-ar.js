@@ -564,4 +564,11 @@ window.FINDS_AR = {
 "seller on Finds": "بيّاع على Finds",
 "One Size": "مقاس واحد",
 "Not specified": "مش محدد",
+"Finds is a curated marketplace for independent Egyptian fashion sellers, starting in Alexandria. We carefully select shops with pieces worth finding, and give them one beautiful place to sell.": "Finds سوق مختار بعناية لبياعين الهدوم المصريين المستقلين، وبدايته من إسكندرية. بنختار بعناية المحلات اللي عندها قطع تستاهل، وبنديهم مكان واحد حلو يبيعوا فيه.",
+"Your own storefront on Finds, with all your pieces initially added by us.": "محلك الخاص على Finds، وكل قطعك بنضيفها إحنا في الأول.",
+"Sellers can’t sign up on their own. Finds is invite only: you reach out, and we send the invitation": "البياعين مش بيسجلوا لوحدهم. Finds بالدعوة بس: إنت تكلمنا، وإحنا نبعتلك الدعوة",
+"Tell us what you sell by sending us a DM on Instagram. We handle shop enquiries through Instagram rather than email, making it the easiest way to get in touch. We reply to every shop.": "قولنا بتبيع إيه وابعتلنا رسالة على إنستجرام. بنرد على طلبات المحلات على إنستجرام مش على الإيميل، فده أسهل طريقة توصلنا بيها. بنرد على كل محل.",
+"You get an invite": "بتوصلك دعوة",
+"It's an honour to have you join the Finds team!": "شرف لينا إنك تنضم لفريق Finds!",
+"Thank you": "شكرًا",
 };

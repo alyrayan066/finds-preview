@@ -82,6 +82,7 @@
     if (form) form.onsubmit = async e => {
       e.preventDefault();
       const button = form.querySelector('button'); button.disabled = true;
+      const joining = (link?.type || window.FINDS_INVITE_TYPE) === 'invite';
       if (link) {
         const {error: linkError} = await c.auth.verifyOtp({token_hash: link.token, type: link.type});
         if (linkError) {
@@ -94,6 +95,8 @@
       const {error} = await c.auth.updateUser({password: form.password.value});
       if (error) { fail(error); const {data: {session: now}} = await c.auth.getSession(); return passwordPage(root, now); }
       say('Password saved.'); window.FINDS_INVITE_RETURN = false; location.hash = '#/dashboard';
+      // Only after the password is saved, never before: the seller is now registered.
+      if (joining) { window.FINDS_INVITE_TYPE = ''; window.FINDS_UI?.notice({title: 'It\'s an honour to have you join the Finds team!'}); }
     };
   }
 
@@ -103,10 +106,6 @@
   const sellerNav = [['', [['', 'Overview'], ['orders', 'Orders'], ['products', 'Products'], ['messages', 'Messages'], ['notifications', 'Notifications']]], ['Your Storefront', [['storefront', 'View and edit'], ['reviews', 'Reviews'], ['stats', 'Stats']]], ['Money', [['balance', 'Balance']]]];
   const adminNav = [['', [['', 'Overview'], ['stats', 'Stats'], ['notifications', 'Notifications']]], ['Orders and money', [['orders', 'Orders'], ['commissions', 'Commissions']]], ['Sellers', [['sellers', 'Sellers'], ['messages', 'Messages'], ['products', 'Products'], ['reviews', 'Reviews']]], ['Team and setup', [['admins', 'Admins'], ['activity', 'Activity'], ['settings', 'Settings'], ['system-check', 'System']]]];
   const navTabs = admin => (admin ? adminNav : sellerNav).flatMap(([, items]) => items).filter(([k]) => k !== 'storefront');
-  const pageIntro = {
-    seller: {stats: 'How many people saw your shop and pieces, and how many ordered.', reviews: 'What buyers said after their orders were completed.', '': 'What needs you today, at a glance.', orders: 'Every order for your shop, with the next step on each one.', products: 'Add pieces, edit them and change their status. Changes show on Finds straight away.', messages: 'Your conversation with the Finds team.', notifications: 'New orders and updates about your shop.', balance: 'Commission you owe Finds and the payments you’ve sent.'},
-    admin: {stats: 'Visits, popular pieces and shops, where visitors came from, and orders.', reviews: 'Every shop review. Hide or remove anything that breaks the rules, with a reason.', '': '', messages: 'One conversation with each seller.', notifications: 'New orders, reported problems and payments.', orders: 'Follow every order. Sellers and buyers run them; you can watch, not change them.', commissions: 'What each shop owes, payments to confirm, and every sale.', sellers: 'Every shop and its seller. Open a shop to change its listing, details or seller login.', products: 'Pieces in one shop at a time.', admins: 'Who can sign in as a Finds admin.', activity: 'Everything that happened, newest first.', settings: 'Order timers and email switches.', 'system-check': 'Scheduled jobs and email health.'}
-  };
   function shell(ctx, page, body) {
     const tabs = navTabs(ctx.admin);
     const badge = k => { const n = ctx.badges?.[k]; return n ? `<span class="dash-count" aria-label="${n} need attention">${n}</span>` : ''; };
@@ -114,13 +113,12 @@
     const adminShop = ctx.admin && page === 'shop';
     const title = adminShop ? ctx.shop?.name || 'Shop' : page === 'account' ? 'Your account' : tabs.find(t => t[0] === page)?.[1] || 'Overview';
     const kicker = ctx.admin ? 'Finds admin' : ctx.shop ? ctx.shop.name : 'Seller dashboard';
-    const intro = adminShop ? 'Listing, verification and the seller’s login. Edit what buyers see on the storefront itself.' : page === 'account' ? 'Your login, your password, and deleting your account.' : pageIntro[ctx.admin ? 'admin' : 'seller'][page] || '';
     const current = adminShop ? 'sellers' : page;
     const viewShop = adminShop && ctx.shop ? `<a class="finds-btn is-quiet" href="#/shop/${encodeURIComponent(ctx.shop.id)}">Open storefront</a><a class="finds-btn is-quiet" href="#/dashboard/messages/${encodeURIComponent(ctx.shop.id)}">Message seller</a>` : '';
     const link = k => k === 'storefront' ? (ctx.shop ? `#/shop/${encodeURIComponent(ctx.shop.id)}` : '') : `#/dashboard${k ? '/' + k : ''}`;
     const nav = (ctx.admin ? adminNav : sellerNav).map(([label, items]) => `<div class="dash-nav-group">${label ? `<p class="dash-nav-label">${esc(label)}</p>` : ''}${items.filter(([k]) => link(k)).map(([k, v]) => `<a href="${link(k)}"${k === current ? ' aria-current="page"' : ''}${k === 'storefront' ? ' class="dash-nav-out"' : ''}><span>${v}</span>${badge(k)}</a>`).join('')}</div>`).join('');
     return `<section class="stage-dashboard">
-      <div class="dash-head"><div><p class="dash-kicker">${adminShop ? '<a href="#/dashboard/sellers">← All sellers</a>' : esc(kicker)}</p><h1>${esc(title)}</h1>${intro ? `<p class="dash-sub">${esc(intro)}</p>` : ''}</div><div class="dash-head-tools">${viewShop}<a class="dash-who" href="#/dashboard/account" title="Your account"${page === 'account' ? ' aria-current="page"' : ''}>${esc(ctx.session.user.email)}</a><button id="signout" class="danger" type="button">Sign out</button></div></div>
+      <div class="dash-head"><div><p class="dash-kicker">${adminShop ? '<a href="#/dashboard/sellers">← All sellers</a>' : esc(kicker)}</p><h1>${esc(title)}</h1></div><div class="dash-head-tools">${viewShop}<a class="dash-who" href="#/dashboard/account" title="Your account"${page === 'account' ? ' aria-current="page"' : ''}>${esc(ctx.session.user.email)}</a><button id="signout" class="danger" type="button">Sign out</button></div></div>
       <nav class="dash-tabs" aria-label="Dashboard sections">${nav}</nav>
       <div class="dash-main">${showShop ? `<label class="dash-shop-select">Shop<select id="shop-select">${ctx.shops.map(s => `<option value="${esc(s.id)}" ${s.id === selectedShop ? 'selected' : ''}>${esc(s.name)}${ctx.admin ? ` (${esc(s.status)})` : ''}</option>`).join('')}</select></label>` : ''}
       ${msg()}${body}</div></section>`;

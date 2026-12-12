@@ -18,6 +18,8 @@ async function redeem(link, password) {
   await p.goto(link); await p.waitForSelector('#password-form', {timeout: 15000});
   await p.fill('#password-form input[name=password]', password); await p.click('#password-form button');
   await p.waitForTimeout(3500);
+  // A successful invite ends with the welcome popup; close it so the dashboard can be used.
+  if (await p.locator('.welcome-dialog').count()) await p.click('.welcome-dialog button');
   return p;
 }
 const invoke = async body => { const r = await owner.functions.invoke('invite-seller', {body}); let err = r.data?.error; if (r.error && !err) { try { err = (await r.error.context.json()).error; } catch { err = String(r.error); } } return {data: r.data, error: err}; };

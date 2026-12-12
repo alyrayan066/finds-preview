@@ -15,6 +15,8 @@
   const query = new URLSearchParams(location.search), linkToken = query.get('finds_link') || '', linkType = query.get('finds_type');
   window.FINDS_LINK = /^[a-f0-9]{20,200}$/i.test(linkToken) && ['invite','recovery'].includes(linkType) ? {token: linkToken, type: linkType} : null;
   if (window.FINDS_LINK) { window.FINDS_BUYER_RETURN = ''; window.FINDS_INVITE_RETURN = true; window.FINDS_AUTH_ERROR = ''; }
+  // Remembered so the dashboard can welcome a new seller once their password is saved.
+  window.FINDS_INVITE_TYPE = window.FINDS_LINK?.type || authType;
   // Photos uploaded as name_m.webp have a small preview at name_t.webp for grids and lists.
   window.FINDS_PREVIEW = src => /\/product-photos\/[^?#]+_m\.webp$/.test(String(src || '')) ? String(src).replace(/_m\.webp$/, '_t.webp') : src;
   window.FINDS_DATA = {brand:'Finds',logoImage:'images/finds-logo-blue.svg',tagline:'Your style. All in one place.',policyEmail:config.contactDetails,styles:[],productTypes:[],shops:[],products:[],stats:{}};
@@ -95,6 +97,21 @@
       d.querySelector(danger ? 'button[value=no]' : '[data-confirm-yes]').focus();
     });
   }
+  // A one-button message, e.g. the welcome shown after a seller finishes registering.
+  function notice({title, button = 'Thank you'} = {}) {
+    const d = document.createElement('dialog');
+    if (typeof d.showModal !== 'function') { window.alert(title); return Promise.resolve(); }
+    d.className = 'confirm-dialog welcome-dialog';
+    d.setAttribute('aria-labelledby', 'welcome-title');
+    d.innerHTML = `<span class="welcome-mark" aria-hidden="true">✦</span><h2 id="welcome-title">${esc(title)}</h2><form method="dialog" class="confirm-actions"><button class="finds-btn" value="ok">${esc(button)}</button></form>`;
+    document.body.appendChild(d);
+    return new Promise(resolve => {
+      d.addEventListener('close', () => { resolve(); d.remove(); }, {once: true});
+      d.addEventListener('click', e => { if (e.target === d) d.close(); });
+      d.showModal();
+      d.querySelector('button').focus();
+    });
+  }
   // Runs a DOM update inside a view transition where the browser supports it.
   function transition(update, onFinish) {
     if (!document.startViewTransition || reduced() || document.hidden) { update(); if (onFinish) onFinish(); return Promise.resolve(); }
@@ -103,5 +120,5 @@
     t.finished.catch(() => {}).finally(() => { if (onFinish) onFinish(); });
     return t.updateCallbackDone.catch(() => {});
   }
-  window.FINDS_UI = {toast, confirm: confirmAction, transition, esc};
+  window.FINDS_UI = {toast, confirm: confirmAction, notice, transition, esc};
 })();
