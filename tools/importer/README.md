@@ -85,6 +85,7 @@ See `example/velvet-loop.json` for a fuller file.
 | `name` | Yes, unless the caption has it | Otherwise taken from the first line of the caption. |
 | `caption` | No | Used to fill in anything missing (price, name, size, condition, type), and to skip sold posts. |
 | `size`, `condition`, `type`, `style`, `description` | No | `condition` is one of New with tags, Like new, Good, Worn; if missing it's read from the caption or set to Good (and flagged). `type` and `style` must match the site's lists in `config.js`. |
+| `is_thrifted` | No | `true` marks the piece as thrifted (it shows a Thrifted badge). Missing means not thrifted. It is never guessed from the caption; a value that isn't yes or no is left unmarked and flagged. |
 | `sold`, `status` | No | `"sold": true` or `"status": "sold"` skips the entry. |
 | `posted_at` | No | Date of the post, used with `--max-age-days`. |
 

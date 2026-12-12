@@ -215,6 +215,8 @@ body.menu-visible .mobile-scrim{opacity:1}
 .product-price{font-weight:600;color:var(--ink)}
 .product-shop{position:relative;z-index:2;justify-self:start;color:var(--ink-3);font-size:var(--fs-s);text-decoration:none}
 .product-shop:hover{color:var(--blue-ink);text-decoration:underline}
+.thrifted-badge{display:inline-flex;align-items:center;gap:4px;justify-self:start;width:max-content;padding:2px 8px;border-radius:var(--r-pill);background:var(--wash);color:var(--blue-ink);font-size:var(--fs-xs);font-weight:600;line-height:1.5}
+.rail-piece > .thrifted-badge{display:flex;margin-top:5px}
 .product-card.is-sold .product-image{filter:grayscale(.85) contrast(.9)}
 .product-card.is-sold .product-image-alt{display:none}
 .product-card.is-sold .tag{background:var(--sunk);box-shadow:none}

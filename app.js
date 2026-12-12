@@ -57,6 +57,9 @@
   }
   const mark = (shopId, small = true) => window.FINDS_REVIEWS ? window.FINDS_REVIEWS.verifiedMark(shopId, small) : '';
 
+  // Only pieces a seller or admin marked as thrifted get the badge.
+  const thriftedBadge = product => product.thrifted ? '<span class="thrifted-badge"><span aria-hidden="true">✓</span><span>Thrifted</span></span>' : '';
+
   function productCard(product) {
     const shop = shopFor(product.shop);
     const sold = isSold(product);
@@ -73,6 +76,7 @@
       <div class="product-card-copy">
         <a class="product-name" href="${href}">${escapeHTML(product.name)}<span class="visually-hidden">, ${money(product.price)}${product.size ? `, size ${escapeHTML(product.size)}` : ''}${sold ? ', sold' : ''}</span></a>
         ${shop ? `<a class="product-shop" href="#/shop/${encodeURIComponent(shop.id)}">${escapeHTML(shop.name)}${mark(shop.id)}</a>` : ''}
+        ${thriftedBadge(product)}
       </div>
     </article>`;
   }
@@ -99,7 +103,7 @@
   function railPiece(product, index) {
     return `<a class="rail-piece" href="#/product/${encodeURIComponent(product.id)}" style="--i:${index}" data-id="${escapeHTML(product.id)}">${hanger}
       <span class="rail-frame">${image(product.image, '', 'rail-image', index < 3, true)}</span>${priceTag(product)}
-      <span class="rail-label">${escapeHTML(product.name)}<small>${escapeHTML(shopFor(product.shop)?.name || '')}${mark(product.shop)}</small></span></a>`;
+      <span class="rail-label">${escapeHTML(product.name)}<small>${escapeHTML(shopFor(product.shop)?.name || '')}${mark(product.shop)}</small></span>${thriftedBadge(product)}</a>`;
   }
 
   // How many shops are on Finds, on a small 7-segment display that counts up once.
@@ -370,7 +374,7 @@
           </div>${thumbs}
         </div>
         <div class="detail-copy">${shop ? `<a class="detail-shop" href="#/shop/${encodeURIComponent(shop.id)}">${image(shop.logo, '', '')}${escapeHTML(shop.name)}${mark(shop.id)}</a>` : ''}<h1>${escapeHTML(product.name)}</h1>
-          <div class="detail-price-row"><p class="detail-price">${money(product.price)}</p><div class="status-pill${sold ? ' status-sold' : ''}"><span></span>${sold ? 'Sold' : 'Available, one of a kind'}</div></div>
+          <div class="detail-price-row"><p class="detail-price">${money(product.price)}</p><div class="status-pill${sold ? ' status-sold' : ''}"><span></span>${sold ? 'Sold' : 'Available, one of a kind'}</div>${thriftedBadge(product)}</div>
           ${product.description ? `<p class="detail-description">${escapeHTML(product.description)}</p>` : ''}
           <dl class="product-facts">${product.size ? `<div><dt>Size</dt><dd>${escapeHTML(product.size)}</dd></div>` : ''}${product.condition ? `<div><dt>Condition</dt><dd>${escapeHTML(product.condition)}</dd></div>` : ''}${product.style ? `<div><dt>Style</dt><dd><a href="${stylePath(product.style)}">${escapeHTML(product.style)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${product.itemType ? `<div><dt>Piece</dt><dd><a href="${itemPath(product.itemType)}">${escapeHTML(product.itemType)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${code ? `<div><dt>Product code</dt><dd class="tabular">${escapeHTML(code)}</dd></div>` : ''}</dl>
           <div class="order-area" id="order-area">${order}</div>

@@ -76,6 +76,17 @@ class Prepare(unittest.TestCase):
         self.assertEqual(len(it.images), 2)
         self.assertEqual(it.notes, [])
 
+    def test_thrifted_only_when_stated(self):
+        base = {'name': 'Skirt', 'price': 450, 'images': ['a.jpg']}
+        self.assertIs(self.prep(base).data['is_thrifted'], False)
+        self.assertIs(self.prep({**base, 'caption': 'thrifted vintage find #thrift'}).data['is_thrifted'], False)
+        self.assertIs(self.prep({**base, 'is_thrifted': True}).data['is_thrifted'], True)
+        self.assertIs(self.prep({**base, 'is_thrifted': 'yes'}).data['is_thrifted'], True)
+        self.assertIs(self.prep({**base, 'is_thrifted': 'false'}).data['is_thrifted'], False)
+        odd = self.prep({**base, 'is_thrifted': 'maybe'})
+        self.assertIs(odd.data['is_thrifted'], False)
+        self.assertTrue(any('is_thrifted' in n for n in odd.notes))
+
     def test_caption_only(self):
         it = self.prep({'caption': 'Y2K baby tee 🦋 size S\n350 EGP · good condition', 'images': ['a.jpg']})
         self.assertEqual(it.status, 'ready')

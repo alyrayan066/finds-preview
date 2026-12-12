@@ -254,6 +254,20 @@ class Item:
         return self
 
 
+def thrifted_from(value) -> bool | None:
+    """is_thrifted from the file: missing or empty is False, a clear yes/no is that, anything else is None."""
+    if value is None or value == '':
+        return False
+    if isinstance(value, bool):
+        return value
+    text = str(value).strip().lower()
+    if text in ('true', 'yes', 'y', '1'):
+        return True
+    if text in ('false', 'no', 'n', '0'):
+        return False
+    return None
+
+
 def pick(raw: dict, *keys):
     for k in keys:
         if raw.get(k) not in (None, '', []):
@@ -345,9 +359,15 @@ def prepare(index: int, raw, base: Path, options: dict, max_age_days: int | None
     if style_raw and not style:
         item.notes.append(f'Unknown style “{style_raw}” left out')
 
+    # Thrifted only when the file says so explicitly; never guessed from the caption.
+    thrifted = thrifted_from(raw.get('is_thrifted'))
+    if thrifted is None:
+        item.notes.append(f'is_thrifted “{raw.get("is_thrifted")}” is not yes or no; left unmarked')
+        thrifted = False
+
     description = str(pick(raw, 'description') or '').strip() or strip_noise(caption)
     item.data = {'name': name[:120], 'price': round(price, 2), 'size': size[:40], 'condition': condition,
-                 'item_type': item_type, 'style': style, 'description': description[:2000]}
+                 'item_type': item_type, 'style': style, 'description': description[:2000], 'is_thrifted': thrifted}
 
     refs = pick(raw, 'images', 'photos', 'image')
     refs = [refs] if isinstance(refs, str) else list(refs or [])
