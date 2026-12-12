@@ -142,7 +142,7 @@ Deno.serve(async (req) => {
   const {data:existing} = await service.from('shops').select('id').eq('owner_id',sellerId).maybeSingle();
   if (existing) return reply({error:'This seller already has a shop; edit it instead.'},409);
   const deliveries = Array.isArray(body.deliveryTimes) ? body.deliveryTimes.filter((d: any)=>d && typeof d.city === 'string' && typeof d.days === 'string').slice(0,50) : [];
-  const {error:shopError} = await service.from('shops').insert({owner_id:sellerId,name:shopName,delivery_times:deliveries,other_cities_days:otherCitiesDays});
+  const {error:shopError} = await service.from('shops').insert({owner_id:sellerId,name:shopName,delivery_times:deliveries,other_cities_days:otherCitiesDays,...(body.acceptsReturns === true ? {accepts_returns:true} : {})});
   if (shopError) return reply({error:shopError.message},400);
   return reply({inviteLink,emailSent,emailError});
 });

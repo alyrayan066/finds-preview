@@ -88,11 +88,7 @@
     const {data: role, error: roleError} = await c.rpc('ensure_buyer_profile');
     if (seq !== renderSeq) return;
     if (roleError) { root.innerHTML = `<section class="checkout account-page"><div class="state-panel" role="alert"><h1>Account unavailable</h1><p>${esc(cleanError(roleError))}</p><button type="button" class="order-button inline-button" data-retry>Try again</button></div></section>`; root.querySelector('[data-retry]').onclick = () => render(root, page); return; }
-    if (role === 'admin') { location.replace('#/dashboard'); return; }
-    if (role !== 'buyer') {
-      root.innerHTML = `<section class="checkout account-page"><div class="state-panel"><h1>${role === 'admin' ? 'Admin' : 'Seller'} account</h1><p>You’re signed in as ${esc(session.user.email)}. Manage your ${role === 'admin' ? 'marketplace' : 'shop'} from the dashboard.</p><a class="order-button inline-button" href="#/dashboard">Open dashboard</a></div></section>`;
-      return;
-    }
+    if (role !== 'buyer') { window.FINDS_STOREFRONT?.refresh(); location.replace('#/dashboard'); return; }
     const {data: profile} = await c.from('profiles').select('full_name,phone').eq('id', session.user.id).maybeSingle();
     if (seq !== renderSeq) return;
     const current = tabs.some(t => t[0] === page) ? page : '';

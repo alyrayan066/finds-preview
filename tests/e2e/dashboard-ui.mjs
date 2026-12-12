@@ -31,7 +31,7 @@ sql(`insert into public.finds_notifications(user_id, kind, title, body, link) va
 // ---------- Seller ----------
 let p = await signIn('seller.loop@finds.test');
 const navText = await p.locator('.dash-tabs').innerText();
-ok(navText.includes('Your shop') && ['Overview', 'Orders', 'Products', 'Notifications', 'Shop details', 'Balance'].every(t => navText.includes(t)), 'seller nav: everyday pages first, then a "Your shop" group');
+ok(navText.includes('Your Storefront') && ['Overview', 'Orders', 'Products', 'Messages', 'Notifications', 'View and edit', 'Reviews', 'Balance'].every(t => navText.includes(t)) && !navText.includes('Shop details'), 'seller nav: everyday pages first, then a "Your Storefront" group, no Shop details tab');
 ok(!/Commissions|Sellers|Admins/.test(navText), 'seller nav has no admin pages');
 ok(await p.locator('.dash-unread', {hasText: `DUI note ${stamp}`}).count() === 1, 'overview shows the latest unread notification');
 ok(await p.locator('a.dash-stat[href="#/dashboard/balance"] .is-money').count() === 1, 'overview shows the balance with Finds');
@@ -89,7 +89,7 @@ await p.context().close();
 p = await signIn('admin@finds.test');
 const labels = await p.locator('.dash-nav-label').allInnerTexts();
 ok(JSON.stringify(labels) === '["Orders and money","Sellers","Team and setup"]', 'admin nav is grouped into three sections plus the overview');
-ok(await p.locator('.dash-tabs a').count() === 12, 'admin nav lists twelve pages for the owner (with Reviews and Stats)');
+ok(await p.locator('.dash-tabs a').count() === 13, 'admin nav lists thirteen pages for the owner (with Messages, Reviews and Stats)');
 ok(await p.locator('a.dash-stat[href="#/dashboard/commissions"]').count() === 2, 'overview links money tiles to Commissions');
 await go(p, '#/dashboard/orders');
 ok(await p.locator('.dash-order [data-order-act], .dash-order form').count() === 0, 'admin orders have no action controls');
@@ -102,7 +102,7 @@ ok(!await p.locator('#invite-form').isVisible(), 'the invite form is folded away
 await p.click('details.dash-invite > summary'); await p.waitForTimeout(400);
 ok(await p.locator('#invite-form [name=email]').isVisible(), 'opening "Invite a seller" shows the form');
 await p.click(`button[data-manage="${SHOP}"]`); await p.waitForTimeout(2000);
-ok(p.url().endsWith('#/dashboard/shop') && await p.locator('.dash-kicker a[href="#/dashboard/sellers"]').count() === 1, 'a shop page has a link back to all sellers');
+ok(p.url().endsWith(`#/dashboard/shop/${SHOP}`) && await p.locator('.dash-kicker a[href="#/dashboard/sellers"]').count() === 1, 'a shop page has a link back to all sellers');
 ok(await p.locator('.dash-tabs a[aria-current][href="#/dashboard/sellers"]').count() === 1 && (await p.locator('.dash-head h1').innerText()).includes('Velvet Loop'), 'the shop page is titled with the shop and keeps Sellers selected');
 ok(!(await p.locator('main').innerText()).includes('every shop is reviewed'), 'no leftover text about shop reviews');
 await go(p, '#/dashboard/commissions');

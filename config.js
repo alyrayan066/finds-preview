@@ -7,6 +7,6 @@ window.FINDS_CONFIG = {
   instaPayDetails: 'alyrayan06@instapay',
   // Admin highlights only; these do not change the 48-hour expiry rule.
   adminOverdueHours: { ordered: 72, inTransit: 72 },
-  styles: ['Grunge', 'Coquette', 'Streetwear', '90s Vintage', 'Old Money', 'Y2K'],
+  styles: ['Streetwear', 'Y2K', 'Retro', 'Modest', 'Old Money', 'Coquette', 'Grunge', 'Minimal', 'Sporty'],
   itemTypes: ['Skirts', 'Tops', 'Blouses', 'Dresses', 'Hoodies', 'Trousers', 'T-shirts', 'Jeans', 'Shirts', 'Knitwear', 'Blazers']
 };

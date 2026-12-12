@@ -124,7 +124,7 @@ const buyer2 = await mk('buyer2', 'buyer'); const b2 = await client(buyer2.email
 await b2.from('shop_follows').insert({shop_id: SHOP});
 await b2.from('saved_pieces').insert({product_id: C});
 await go(sp, '#/dashboard'); await sp.reload(); await sp.waitForTimeout(3000);
-ok(/1\s*person follows your shop/.test(await sp.locator('.dash-stats').innerText()), 'the seller sees how many people follow the shop');
+ok(/1\s*Follower\b/.test(await sp.locator('.dash-stats').innerText()), 'the seller sees how many people follow the shop');
 await go(sp, '#/dashboard/products'); await sp.reload(); await sp.waitForTimeout(3000);
 ok(/Saved by 1/.test(await sp.locator('.products-table').innerText()), 'the seller sees how many people saved a piece');
 ok(!(await sp.locator('main').innerText()).includes(buyer2.email), 'the seller never sees who');

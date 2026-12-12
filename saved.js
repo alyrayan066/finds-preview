@@ -144,7 +144,7 @@
       const href = `#/product/${encodeURIComponent(r.product_id)}`;
       return `<article class="saved-item is-${r.state}" data-row="${esc(r.product_id)}">${open ? `<a class="saved-pic" href="${href}" tabindex="-1" aria-hidden="true">${pic}</a>` : `<span class="saved-pic">${pic}</span>`}
         <div class="saved-copy">${open ? `<a class="saved-name" href="${href}">${esc(r.name)}</a>` : `<span class="saved-name">${esc(r.name)}</span>`}
-          ${r.shop_name ? `<a class="saved-shop" href="#/shop/${encodeURIComponent(r.shop_id)}">${esc(r.shop_name)}</a>` : ''}
+          ${r.shop_name ? `<a class="saved-shop" href="#/shop/${encodeURIComponent(r.shop_id)}">${esc(r.shop_name)}${window.FINDS_REVIEWS?.verifiedMark(r.shop_id) || ''}</a>` : ''}
           <span class="saved-meta">${r.price != null ? `<b>${money(r.price)}</b>` : ''}${states[r.state] ? `<span class="saved-state">${states[r.state]}</span>` : ''}</span></div>
         <button type="button" class="text-button" data-unsave="${esc(r.product_id)}">Remove<span class="visually-hidden"> ${esc(r.name)}</span></button></article>`;
     };
@@ -174,7 +174,7 @@
     const allOn = prof.data?.notify_new_pieces !== false;
     const row = s => `<article class="saved-item follow-item${s.live ? '' : ' is-unavailable'}">
       <span class="saved-pic follow-logo">${s.logo ? `<img src="${esc(s.logo)}" alt="" loading="lazy">` : '<span class="saved-ph"></span>'}</span>
-      <div class="saved-copy">${s.live ? `<a class="saved-name" href="#/shop/${encodeURIComponent(s.shop_id)}">${esc(s.name)}</a>` : `<span class="saved-name">${esc(s.name)}</span>`}
+      <div class="saved-copy">${s.live ? `<a class="saved-name" href="#/shop/${encodeURIComponent(s.shop_id)}">${esc(s.name)}${window.FINDS_REVIEWS?.verifiedMark(s.shop_id) || ''}</a>` : `<span class="saved-name">${esc(s.name)}</span>`}
         <span class="saved-meta">${s.live ? `${s.available} ${s.available === 1 ? 'piece' : 'pieces'} for sale` : '<span class="saved-state">Not open right now</span>'}</span>
         <label class="follow-notify"><input type="checkbox" data-mute="${esc(s.shop_id)}"${s.notify ? ' checked' : ''}${allOn ? '' : ' disabled'}> Tell me about new pieces</label></div>
       <button type="button" class="text-button" data-unfollow="${esc(s.shop_id)}">Unfollow<span class="visually-hidden"> ${esc(s.name)}</span></button></article>`;

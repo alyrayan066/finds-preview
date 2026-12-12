@@ -18,6 +18,13 @@
     if (!s?.verifiedAt) return '';
     return `<span class="verified-badge${small ? ' is-small' : ''}" title="${esc(s.verifiedNote)}">${tick}<span>Verified by Finds</span></span>`;
   }
+  // The blue check shown next to a verified shop's name everywhere it appears.
+  function verifiedMark(shopId, small = true) {
+    const s = statsFor(shopId);
+    if (!s?.verifiedAt) return '';
+    const label = window.FINDS_I18N?.t('Verified by Finds') || 'Verified by Finds';
+    return `<span class="verified-mark${small ? '' : ' is-large'}" role="img" aria-label="${esc(label)}" title="${esc(s.verifiedNote ? `${label}: ${s.verifiedNote}` : label)}">${tick}</span>`;
+  }
   function trustList(shopId) {
     const s = statsFor(shopId);
     if (!s) return '';
@@ -58,7 +65,8 @@
       <p class="field-hint">Shown on the shop page with your first name. You can edit it for 30 days.</p>
       <button class="order-button">${o.review_id ? 'Save changes' : 'Post review'}</button><p class="form-feedback" role="status"></p></form>`;
     const card = o => `<article class="review-order"><div class="review-order-head"><div><p class="review-order-piece">${esc(o.product_name)}</p><p class="review-order-shop"><a href="#/shop/${encodeURIComponent(o.shop_id)}">${esc(o.shop_name)}</a> · Order ${esc(o.order_number)}</p></div>${o.rating ? stars(o.rating) : ''}</div>
-      ${o.status === 'hidden' ? '<p class="form-feedback is-error">Finds hid this review. You were sent a notification with the reason.</p>'
+      ${o.status === 'removed' ? '<p class="form-feedback is-error">Finds removed this review. You were sent a notification with the reason.</p>'
+        : o.status === 'hidden' ? '<p class="form-feedback is-error">Finds hid this review. You were sent a notification with the reason.</p>'
         : o.editable ? form(o) : `${o.body ? `<p class="review-body" dir="auto">${esc(o.body)}</p>` : ''}<p class="field-hint">Reviews can be edited for 30 days.</p>`}
       ${o.reply ? `<div class="review-reply"><p class="review-reply-head">Reply from the seller</p><p dir="auto">${esc(o.reply)}</p></div>` : ''}</article>`;
     body.innerHTML = `<h2 class="account-section-title">Review your orders</h2><div class="review-orders">${data.map(card).join('')}</div>`;
@@ -76,23 +84,28 @@
   }
 
   // ---------- Dashboards ----------
+  let reviewFilter = 'all';
   async function dashboardPage(ctx) {
     let q = c.from('shop_reviews').select('*').order('created_at', {ascending: false}).limit(500);
     if (!ctx.admin) q = q.eq('shop_id', ctx.shop?.id || '');
     const {data, error} = await q;
     if (error) return `<p class="message is-error">${esc(cleanError(error))}</p>`;
     const shopName = id => ctx.allShops.find(s => s.id === id)?.name || id;
-    const visible = data.filter(r => r.status === 'visible');
+    const visible = data.filter(r => r.status === 'visible'), hidden = data.filter(r => r.status === 'hidden'), removed = data.filter(r => r.status === 'removed');
     const avg = visible.length ? (visible.reduce((t, r) => t + r.rating, 0) / visible.length).toFixed(1) : '—';
-    const row = r => `<article class="dash-review${r.status === 'hidden' ? ' is-hidden' : ''}" data-review="${r.id}"><header>${stars(r.rating)}<b dir="auto">${esc(r.display_name)}</b><span>${esc(day(r.created_at))}</span>${ctx.admin ? `<span>· <span dir="auto">${esc(shopName(r.shop_id))}</span></span>` : ''}${r.status === 'hidden' ? '<span class="piece-state is-archived">Hidden</span>' : ''}</header>
-      ${r.body ? `<p dir="auto">${esc(r.body)}</p>` : '<p class="dash-note">Rating only, no text.</p>'}
-      ${r.status === 'hidden' && r.hidden_reason ? `<p class="dash-note">Hidden: <span dir="auto">${esc(r.hidden_reason)}</span></p>` : ''}
+    const show = reviewFilter === 'all' ? data : data.filter(r => r.status === reviewFilter);
+    const tag = {hidden: '<span class="piece-state is-archived">Hidden</span>', removed: '<span class="piece-state is-sold">Removed</span>'};
+    const modForm = r => r.status === 'removed' ? '' : `<form class="review-mod-form" data-mod="${r.id}" data-hide="${r.status === 'visible'}"><label>Reason<input name="reason" maxlength="300" required minlength="5" placeholder="${r.status === 'visible' ? 'Why it breaks the rules' : 'Why it can be shown again, or why it goes'}"></label><div class="dash-row"><button type="submit" value="moderate" class="${r.status === 'visible' ? 'danger' : ''}">${r.status === 'visible' ? 'Hide review' : 'Restore review'}</button><button type="submit" value="remove" class="is-danger">Remove for good</button></div></form>`;
+    const row = r => `<article class="dash-review${r.status !== 'visible' ? ' is-hidden' : ''}" data-review="${r.id}"><header>${stars(r.rating)}<b dir="auto">${esc(r.display_name)}</b><span>${esc(day(r.created_at))}</span>${ctx.admin ? `<span>· <span dir="auto">${esc(shopName(r.shop_id))}</span></span>` : ''}${tag[r.status] || ''}</header>
+      ${r.status === 'removed' ? '<p class="dash-note">Removed by Finds. The text was deleted and it no longer counts towards the rating.</p>' : r.body ? `<p dir="auto">${esc(r.body)}</p>` : '<p class="dash-note">Rating only, no text.</p>'}
+      ${r.status !== 'visible' && r.hidden_reason ? `<p class="dash-note">${r.status === 'removed' ? 'Reason' : 'Hidden'}: <span dir="auto">${esc(r.hidden_reason)}</span></p>` : ''}
       ${r.reply ? `<div class="review-reply"><p class="review-reply-head">${ctx.admin ? 'Seller’s reply' : 'Your reply'}</p><p dir="auto">${esc(r.reply)}</p></div>`
-        : !ctx.admin ? `<form class="review-reply-form" data-reply="${r.id}"><label>Reply once, publicly<textarea name="reply" maxlength="600" rows="2" dir="auto" required></textarea></label><button type="submit">Post reply</button></form>` : ''}
-      ${ctx.admin ? `<form class="review-mod-form" data-mod="${r.id}" data-hide="${r.status === 'visible'}"><label>Reason<input name="reason" maxlength="300" required minlength="5" placeholder="${r.status === 'visible' ? 'Why it breaks the rules' : 'Why it can be shown again'}"></label><button type="submit" class="${r.status === 'visible' ? 'danger' : ''}">${r.status === 'visible' ? 'Hide review' : 'Restore review'}</button></form>` : ''}</article>`;
-    return `<div class="dash-stats"><span class="dash-stat${visible.length ? '' : ' is-zero'}"><strong>${avg}</strong><span>average rating</span></span><span class="dash-stat${visible.length ? '' : ' is-zero'}"><strong>${visible.length}</strong><span>${visible.length === 1 ? 'review' : 'reviews'} shown</span></span>${ctx.admin ? `<span class="dash-stat${data.length - visible.length ? ' is-hot' : ' is-zero'}"><strong>${data.length - visible.length}</strong><span>hidden</span></span>` : ''}</div>
-      <p class="dash-note">${ctx.admin ? 'Every review across Finds. Hiding needs a reason; it is logged and the buyer is told why.' : 'Reviews come only from buyers whose order was completed. You can reply once to each; replies are public.'}</p>
-      ${data.length ? data.map(row).join('') : '<p class="dash-empty">No reviews yet.</p>'}`;
+        : !ctx.admin && r.status !== 'removed' ? `<form class="review-reply-form" data-reply="${r.id}"><label>Reply once, publicly<textarea name="reply" maxlength="600" rows="2" dir="auto" required></textarea></label><button type="submit">Post reply</button></form>` : ''}
+      ${ctx.admin ? modForm(r) : ''}</article>`;
+    const chips = ctx.admin ? `<div class="dash-chips" role="group" aria-label="Filter reviews">${[['all', 'All', data.length], ['visible', 'Shown', visible.length], ['hidden', 'Hidden', hidden.length], ['removed', 'Removed', removed.length]].map(([k, label, n]) => `<button type="button" class="dash-chip" data-rfilter="${k}" aria-pressed="${k === reviewFilter}">${label} <span>${n}</span></button>`).join('')}</div>` : '';
+    return `<div class="dash-stats"><span class="dash-stat${visible.length ? '' : ' is-zero'}"><strong>${avg}</strong><span>average rating</span></span><span class="dash-stat${visible.length ? '' : ' is-zero'}"><strong>${visible.length}</strong><span>${visible.length === 1 ? 'review' : 'reviews'} shown</span></span>${ctx.admin ? `<span class="dash-stat${hidden.length ? ' is-hot' : ' is-zero'}"><strong>${hidden.length}</strong><span>hidden</span></span><span class="dash-stat${removed.length ? '' : ' is-zero'}"><strong>${removed.length}</strong><span>removed</span></span>` : ''}</div>
+      <p class="dash-note">${ctx.admin ? 'Every review across Finds. Hide a review you may want to bring back; remove spam or abuse for good. Both need a reason, are logged, and the buyer is told why.' : 'Reviews come only from buyers whose order was completed. You can reply once to each; replies are public.'}</p>
+      ${chips}${show.length ? show.map(row).join('') : `<p class="dash-empty">${data.length ? 'No reviews here.' : 'No reviews yet.'}</p>`}`;
   }
   function bindDashboard(root, refresh) {
     root.querySelectorAll('.review-reply-form').forEach(f => f.onsubmit = async e => {
@@ -100,8 +113,15 @@
       const {error} = await c.rpc('reply_to_review', {p_review: Number(f.dataset.reply), p_reply: f.elements.reply.value});
       refresh(error ? cleanError(error) : 'Reply posted.', !!error);
     });
+    root.querySelectorAll('[data-rfilter]').forEach(b => b.onclick = () => { reviewFilter = b.dataset.rfilter; refresh('', false, true); });
     root.querySelectorAll('.review-mod-form').forEach(f => f.onsubmit = async e => {
       e.preventDefault();
+      if (e.submitter?.value === 'remove') {
+        if (!await UI.confirm({title: 'Remove this review for good?', body: 'Its text and the seller’s reply are deleted, it leaves the rating, and it can’t be restored or posted again. The buyer is told the reason.', confirm: 'Remove review', danger: true})) return;
+        const {error} = await c.rpc('admin_remove_review', {p_review: Number(f.dataset.mod), p_reason: f.elements.reason.value});
+        refresh(error ? cleanError(error) : 'Review removed.', !!error);
+        return;
+      }
       const hide = f.dataset.hide === 'true';
       if (hide && !await UI.confirm({title: 'Hide this review?', body: 'It leaves the shop page and the rating. The buyer is told the reason.', confirm: 'Hide review', danger: true})) return;
       const {error} = await c.rpc('moderate_review', {p_review: Number(f.dataset.mod), p_hide: hide, p_reason: f.elements.reason.value});
@@ -131,5 +151,5 @@
     });
   }
 
-  window.FINDS_REVIEWS = {stars, verifiedBadge, verifiedNote, trustList, reviewsSection, bindShopReviews, accountReviews, dashboardPage, bindDashboard, verifyPanel, bindVerify};
+  window.FINDS_REVIEWS = {stars, verifiedBadge, verifiedMark, verifiedNote, trustList, reviewsSection, bindShopReviews, accountReviews, dashboardPage, bindDashboard, verifyPanel, bindVerify};
 })();

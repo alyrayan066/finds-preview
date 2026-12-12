@@ -39,7 +39,7 @@ SHOPS = [
 
 # shop, name, price, size, condition, style, type, photo number, publish?
 PIECES = [
-    ('test-velvet-loop', 'TEST Plaid wool mini skirt', 450, 'M', 'Like new', '90s Vintage', 'Skirts', 1, True),
+    ('test-velvet-loop', 'TEST Plaid wool mini skirt', 450, 'M', 'Like new', 'Retro', 'Skirts', 1, True),
     ('test-velvet-loop', 'TEST Black mesh long-sleeve top', 300, 'S', 'Good', 'Y2K', 'Tops', 2, True),
     ('test-velvet-loop', 'TEST Cream cable-knit cardigan', 650, 'L', 'Good', 'Old Money', 'Knitwear', 3, True),
     ('test-velvet-loop', 'TEST Washed denim jacket', 900, 'M', 'Worn', 'Streetwear', 'Blazers', 4, True),

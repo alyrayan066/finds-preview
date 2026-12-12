@@ -33,7 +33,7 @@ const go = async (p, hash) => { await p.goto(SITE + hash); await p.waitForTimeou
 // English words left in the interface, ignoring what people wrote and brand or style names.
 const leftover = p => p.evaluate(() => {
   const keep = '[translate=no],[dir=auto],script,style,.product-name,.product-shop,.shop-name,.store-identity h1,.detail-copy h1,.detail-description,.store-description,.rail-label,.detail-shop,.sticky-order-copy span,.summary-name,.order-detail-meta,.dash-review p,.review-body,.review-who,.saved-name,.saved-shop,.account-order-name,.product-style,.notification-title,.notification-body,strong,code,.stage-table td,.chip,option,.dash-piece-meta,.ticker-copy';
-  const allowed = /^(finds|Finds|@finds\.egypt|OpenStreetMap|Esc|InstaPay|EGP|FN-\d+|[A-Z0-9]{1,4}|Y2K|Grunge|Coquette|Streetwear|90s Vintage|Old Money|TEST.*|seller@example\.com)$/;
+  const allowed = /^(finds|Finds|@finds\.egypt|OpenStreetMap|Esc|InstaPay|EGP|FN-\d+|[A-Z0-9]{1,4}|Y2K|Grunge|Coquette|Streetwear|90s Vintage|Retro|Modest|Minimal|Sporty|Old Money|TEST.*|seller@example\.com)$/;
   const brand = /^(finds|Finds|EGP|InstaPay|OpenStreetMap|Esc|Importer|TEST|Y2K|Grunge|Coquette|Streetwear|Vintage|Old|Money|WhatsApp|Instagram|Facebook|egypt|Leaflet)$/;
   const out = [], w = document.createTreeWalker(document.querySelector('main') || document.body, NodeFilter.SHOW_TEXT);
   let n;
@@ -54,7 +54,7 @@ const shop = sql(`select shop_id from public.buyer_products where id = '${pid}'`
 const m = await page({width: 390, height: 844});
 await go(m, '#/home');
 ok(await m.evaluate(() => document.documentElement.dir) === 'rtl' && await m.evaluate(() => document.documentElement.lang) === 'ar', 'Arabic sets lang="ar" and right-to-left');
-ok(/أسلوبك/.test(await m.locator('main').innerText()), 'the home page is in Arabic');
+ok(/ستايلك/.test(await m.locator('main').innerText()), 'the home page is in Arabic');
 ok(await m.evaluate(() => getComputedStyle(document.body).fontFamily.startsWith('Cairo') || getComputedStyle(document.body).fontFamily.startsWith('"Cairo"')), 'Arabic text uses the Cairo font');
 ok(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scrolling on a phone in Arabic');
 for (const [name, url] of [['all pieces', '#/items'], ['shops', '#/shops'], ['a piece', `p/${pid}/`], ['a shop', `s/${shop}/`], ['checkout', `#/order/${pid}`], ['tracking', '#/track'], ['sign in', '#/account'], ['sign up', '#/account/signup'], ['saved', '#/saved'], ['how Finds works', '#/policy'], ['legal pages', '#/legal'], ['the privacy draft', '#/legal/privacy'], ['the seller agreement draft', '#/legal/sellers'], ['for sellers', '#/for-sellers'], ['seller sign in', '#/dashboard'], ['a missing page', '#/nope']]) {
@@ -73,16 +73,16 @@ const phone = '015' + String(Date.now()).slice(-8);
 sql('delete from public.order_request_limits');
 await go(m, `#/order/${pid}`);
 const f = m.locator('#order-form');
-ok(/اختر المدينة/.test(await f.locator('[name=city]').innerText()), 'the city list is in Arabic');
+ok(/اختار المدينة/.test(await f.locator('[name=city]').innerText()), 'the city list is in Arabic');
 await f.locator('[name=name]').fill('سارة Test');
 await f.locator('[name=phone]').fill(phone);
 await f.locator('[name=email]').fill(`ar-guest-${run}@example.com`);
-await f.locator('[name=city]').selectOption({label: 'الإسكندرية'});
+await f.locator('[name=city]').selectOption({label: 'إسكندرية'});
 for (const k of ['area', 'street', 'building']) await f.locator(`[name=${k}]`).fill(k === 'street' ? 'شارع فؤاد' : '12');
 await f.locator('[name=consent]').check();
 await f.evaluate(form => form.requestSubmit()); await m.waitForTimeout(3500);
 ok(m.url().includes('order-confirmation'), 'a guest places an order in Arabic');
-ok(/تم تأكيد الطلب/.test(await m.locator('main').innerText()), 'the confirmation is in Arabic');
+ok(/الطلب اتأكد/.test(await m.locator('main').innerText()), 'the confirmation is in Arabic');
 ok(sql(`select city || '|' || buyer_name from public.orders where phone like '%${phone.slice(1)}' order by created_at desc limit 1`) === 'Alexandria|سارة Test', 'the order is saved with the city in English and the name exactly as typed');
 
 // ---------- Switching back ----------

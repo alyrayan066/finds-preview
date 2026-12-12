@@ -121,12 +121,12 @@ await ap.fill('#verify-form input[name=note]', 'ID checked and met in person in 
 await ap.click('#verify-form button[type=submit]'); await ap.waitForTimeout(2500);
 ok(sql(`select note from public.shop_verifications where shop_id = '${SHOP}'`) === 'ID checked and met in person in Alexandria', 'an admin marks the shop verified with a note');
 await go(v, `s/${SHOP}/`); await v.reload(); await v.waitForTimeout(2500);
-ok(await v.locator('.store-identity .verified-badge').count() === 1, 'the shop page shows Verified by Finds');
+ok(await v.locator('.store-identity .verified-mark').count() === 1, 'the shop page shows Verified by Finds');
 ok(/ID checked and met in person/.test(await v.locator('.verified-note').innerText()), 'buyers see exactly what Finds checked');
 await go(ap, '#/dashboard/reviews'); await ap.waitForTimeout(1500);
 const card = ap.locator(`.dash-review[data-review="${rid}"]`);
 await card.locator('input[name=reason]').fill('Contains a phone number');
-await card.locator('button[type=submit]').click();
+await card.locator('button[type=submit][value=moderate]').click();
 await ap.waitForSelector('dialog[open]'); await ap.click('dialog[open] [data-confirm-yes]'); await ap.waitForTimeout(2500);
 ok(sql(`select status from public.shop_reviews where id = ${rid}`) === 'hidden', 'an admin hides a review with a reason');
 ok(sql(`select count(*) from public.finds_activity where entity_id = 'review:${rid}'`) === '1', 'hiding is logged');

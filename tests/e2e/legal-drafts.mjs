@@ -35,7 +35,7 @@ for (const [key, title] of Object.entries(pages)) {
   const text = await d.locator('.legal-body').innerText();
   ok(/@finds\.egypt/.test(text) && !/\[YOUR CONTACT/.test(text), `${title}: shows the real Finds contact`);
   ok(!/guarantee|compliant|certified|refund guarantee|money-back/i.test(text), `${title}: makes no guarantee or compliance claims`);
-  ok(new RegExp(`${title} — Finds`).test(await d.title()), `${title}: sets the page title`);
+  ok(new RegExp(`${title} \\| Finds Egypt`).test(await d.title()), `${title}: sets the page title`);
 }
 await go(d, '#/legal/sellers');
 const sellers = await d.locator('.legal-body').innerText();
@@ -63,7 +63,7 @@ for (const key of Object.keys(pages)) {
 const ar = await pageFor({width: 390, height: 844}, 'ar');
 await go(ar, '#/legal/privacy');
 ok((await ar.locator('main h1').innerText()).trim() === 'سياسة الخصوصية', 'Arabic: the title is translated');
-ok(/مسودة قيد المراجعة/.test(await ar.locator('.legal-draft').innerText()), 'Arabic: the draft label is translated');
+ok(/مسودة، تحت المراجعة/.test(await ar.locator('.legal-draft').innerText()), 'Arabic: the draft label is translated');
 ok(await ar.locator('.legal-lang-note').isVisible(), 'Arabic: says the Arabic text is being prepared');
 ok(await ar.locator('.legal-body').getAttribute('dir') === 'ltr' && /Who runs Finds/.test(await ar.locator('.legal-body').innerText()), 'Arabic: the English text is shown unchanged, left to right');
 
