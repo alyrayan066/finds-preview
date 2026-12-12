@@ -2,10 +2,12 @@
    Idea: the rail and the tag. Every piece is one of a kind, so it hangs on a rail and wears a
    kraft hang tag with its price. Everything around that stays quiet: mist paper, ink type. */
 
-@font-face{font-family:"Fraunces";src:url("fonts/Fraunces-Latin-Variable.woff2") format("woff2");font-style:normal;font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:"Fraunces";src:url("fonts/Fraunces-LatinExt-Variable.woff2") format("woff2");font-style:normal;font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
-@font-face{font-family:"DM Sans";src:url("fonts/DMSans-Latin-Variable.woff2") format("woff2");font-style:normal;font-weight:100 1000;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:"DM Sans";src:url("fonts/DMSans-LatinExt-Variable.woff2") format("woff2");font-style:normal;font-weight:100 1000;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Archivo";src:url("fonts/Archivo-Latin-Variable.woff2") format("woff2");font-style:normal;font-weight:100 900;font-stretch:62% 125%;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Archivo";src:url("fonts/Archivo-LatinExt-Variable.woff2") format("woff2");font-style:normal;font-weight:100 900;font-stretch:62% 125%;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Instrument Sans";src:url("fonts/InstrumentSans-Latin-Variable.woff2") format("woff2");font-style:normal;font-weight:400 700;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Instrument Sans";src:url("fonts/InstrumentSans-LatinExt-Variable.woff2") format("woff2");font-style:normal;font-weight:400 700;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Space Mono";src:url("fonts/SpaceMono-Latin-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Space Mono";src:url("fonts/SpaceMono-LatinExt-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:"Cairo";src:url("fonts/Cairo-Arabic-400.woff2") format("woff2");font-weight:400 500;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200E,U+2010-2011,U+FB50-FDFF,U+FE70-FEFC}
 @font-face{font-family:"Cairo";src:url("fonts/Cairo-Arabic-700.woff2") format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200E,U+2010-2011,U+FB50-FDFF,U+FE70-FEFC}
 
@@ -16,9 +18,12 @@
   --blue:#72A0C1; --blue-ink:#2D5B7C; --blue-deep:#22475F;
   --kraft:#D9C4A0; --kraft-edge:#BFA57B; --kraft-ink:#3B2F1E;
   --stamp:#C2362C; --stamp-wash:#F6E1DE; --ok:#2C7652; --ok-wash:#DDEFE5; --warn:#94600F; --warn-wash:#F4E7CF;
-  --display:"DM Sans","Cairo",system-ui,sans-serif;
-  --heading:"Fraunces","Cairo",Georgia,"Times New Roman",serif;
-  --sans:"DM Sans","Cairo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  /* Fonts picked to sit beside the script logo without competing: a sturdy semi-condensed grotesk for headings,
+     a crisp neutral sans for everything people read and tap, and a monospace only for tiny tag-style labels. */
+  --display:"Instrument Sans","Cairo",system-ui,sans-serif;
+  --heading:"Archivo","Cairo",system-ui,sans-serif;
+  --sans:"Instrument Sans","Cairo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Space Mono","Cairo",ui-monospace,monospace;
   --fs-xs:.75rem; --fs-s:.875rem; --fs-m:1rem; --fs-l:1.25rem; --fs-xl:1.5625rem; --fs-2xl:1.953rem; --fs-3xl:2.441rem; --fs-4xl:3.052rem;
   --r-photo:4px; --r-card:14px; --r-field:10px; --r-pill:999px;
   --lift:0 22px 44px -26px rgba(31,34,38,.55);
@@ -40,9 +45,9 @@ a:hover{color:var(--ink)}
 h1,h2,h3,h4{margin:0;font-family:var(--display);font-weight:600;line-height:1.02;letter-spacing:-.01em;color:var(--ink);text-wrap:balance;overflow-wrap:break-word}
 h1{font-size:clamp(2.5rem,6vw,4.75rem);letter-spacing:-.025em}
 h2{font-size:clamp(1.75rem,3.4vw,2.6rem)}
-/* Main and section headings are Fraunces, regular weight. Headings that are a shop or piece name stay DM Sans. */
-h1,h2{font-family:var(--heading);font-weight:400}
-.store-identity h1,.detail-copy h1,.order-detail-head h2,.msg-title{font-family:var(--display);font-weight:600}
+/* Main and section headings: Archivo, semi-condensed. Headings that are a shop or piece name use the body sans. */
+h1,h2{font-family:var(--heading);font-weight:700;font-stretch:87.5%;letter-spacing:-.02em}
+.store-identity h1,.detail-copy h1,.order-detail-head h2,.msg-title{font-family:var(--display);font-weight:600;font-stretch:normal}
 h3{font-size:var(--fs-xl)}
 p{margin:0 0 .9em;max-width:68ch}
 p:last-child{margin-bottom:0}
@@ -177,7 +182,7 @@ body.menu-visible .mobile-scrim{opacity:1}
 .section-heading p{color:var(--ink-2);margin:10px 0 0}
 .section-heading>.text-link{white-space:nowrap;flex:none}
 .page-intro{margin-bottom:28px}
-.page-intro h1{max-width:16ch;font-size:clamp(2.5rem,6vw,4.5rem);font-weight:400}
+.page-intro h1{max-width:16ch;font-size:clamp(2.5rem,6vw,4.5rem);font-weight:700}
 .page-intro>p:not(.eyebrow){margin-top:14px;font-size:var(--fs-l);color:var(--ink-2);max-width:52ch}
 .eyebrow{margin:0 0 12px;font-size:var(--fs-s);font-weight:600;color:var(--blue-ink)}
 .back-link{display:inline-flex;align-items:center;gap:8px;margin-bottom:20px;font-size:var(--fs-s);font-weight:600;color:var(--ink-2);text-decoration:none}
@@ -238,7 +243,7 @@ img.is-loaded.product-image-primary,img.is-loaded.shop-cover,img.is-loaded.store
 /* ---------- Home: hero and rail ---------- */
 .home-hero{position:relative;padding:clamp(40px,6vw,84px) 0 0;overflow:hidden}
 .hero-copy{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px 48px;align-items:end;max-width:var(--max);margin:0 auto;padding:0 var(--gutter)}
-.hero-tagline{font-size:clamp(3rem,7.8vw,6.8rem);font-weight:400;line-height:.86;letter-spacing:-.035em;max-width:none}
+.hero-tagline{font-size:clamp(3rem,7.8vw,6.8rem);font-weight:700;line-height:.86;letter-spacing:-.012em;max-width:none}
 .hero-tagline span{display:block}
 .hero-tagline .hero-line-2{color:var(--blue-ink)}
 .hero-head{display:grid;gap:clamp(18px,2.4vw,28px);justify-items:start;min-width:0}
@@ -1103,7 +1108,10 @@ a.saved-name:hover{color:var(--blue-ink)}
 .lang-switch:focus-visible{outline:2px solid var(--blue-ink);outline-offset:2px}
 .lang-switch[lang="en"]{font-family:var(--sans)}
 .lang-switch.is-footer{height:auto;padding:4px 10px;color:inherit}
-html[lang="ar"]{--sans:"Cairo","DM Sans",system-ui,sans-serif;--display:"Cairo","DM Sans",system-ui,sans-serif;--heading:"Cairo","Fraunces",system-ui,serif}
+/* Tag-style labels: small uppercase monospace, like a price tag. */
+.announcement,.eyebrow,.cover-label,.seller-count,.tag small,.seller-count b{font-family:var(--mono);font-weight:400;text-transform:uppercase;letter-spacing:.04em}
+html[lang="ar"] :is(.announcement,.eyebrow,.cover-label,.seller-count,.tag small){letter-spacing:0}
+html[lang="ar"]{--sans:"Cairo","Instrument Sans",system-ui,sans-serif;--display:"Cairo","Instrument Sans",system-ui,sans-serif;--heading:"Cairo","Archivo",system-ui,sans-serif;--mono:"Cairo","Space Mono",monospace}
 html[lang="ar"] body{line-height:1.7}
 html[lang="ar"] h1,html[lang="ar"] h2,html[lang="ar"] h3{font-stretch:normal;letter-spacing:0;line-height:1.25;font-weight:700}
 html[lang="ar"] .ticker,html[lang="ar"] .eyebrow,html[lang="ar"] .sold-stamp{letter-spacing:0}
