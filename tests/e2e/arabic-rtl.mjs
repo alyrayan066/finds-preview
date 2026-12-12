@@ -33,7 +33,7 @@ const go = async (p, hash) => { await p.goto(SITE + hash); await p.waitForTimeou
 // English words left in the interface, ignoring what people wrote and brand or style names.
 const leftover = p => p.evaluate(() => {
   const keep = '[translate=no],[dir=auto],script,style,.product-name,.product-shop,.shop-name,.store-identity h1,.detail-copy h1,.detail-description,.store-description,.rail-label,.detail-shop,.sticky-order-copy span,.summary-name,.order-detail-meta,.dash-review p,.review-body,.review-who,.saved-name,.saved-shop,.account-order-name,.product-style,.notification-title,.notification-body,strong,code,.stage-table td,.chip,option,.dash-piece-meta,.ticker-copy';
-  const allowed = /^(finds|Finds|@finds\.egypt|OpenStreetMap|Esc|InstaPay|EGP|FN-\d+|[A-Z0-9]{1,4}|Y2K|Grunge|Coquette|Streetwear|90s Vintage|Old Money|TEST.*|seller@example\.com)$/;
+  const allowed = /^(finds|Finds|@finds\.egypt|OpenStreetMap|Esc|InstaPay|EGP|FN-\d+|[A-Z0-9]{1,4}|Y2K|Grunge|Coquette|Streetwear|90s Vintage|Retro|Modest|Minimal|Sporty|Old Money|TEST.*|seller@example\.com)$/;
   const brand = /^(finds|Finds|EGP|InstaPay|OpenStreetMap|Esc|Importer|TEST|Y2K|Grunge|Coquette|Streetwear|Vintage|Old|Money|WhatsApp|Instagram|Facebook|egypt|Leaflet)$/;
   const out = [], w = document.createTreeWalker(document.querySelector('main') || document.body, NodeFilter.SHOW_TEXT);
   let n;

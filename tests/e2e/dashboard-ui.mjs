@@ -102,7 +102,7 @@ ok(!await p.locator('#invite-form').isVisible(), 'the invite form is folded away
 await p.click('details.dash-invite > summary'); await p.waitForTimeout(400);
 ok(await p.locator('#invite-form [name=email]').isVisible(), 'opening "Invite a seller" shows the form');
 await p.click(`button[data-manage="${SHOP}"]`); await p.waitForTimeout(2000);
-ok(p.url().endsWith('#/dashboard/shop') && await p.locator('.dash-kicker a[href="#/dashboard/sellers"]').count() === 1, 'a shop page has a link back to all sellers');
+ok(p.url().endsWith(`#/dashboard/shop/${SHOP}`) && await p.locator('.dash-kicker a[href="#/dashboard/sellers"]').count() === 1, 'a shop page has a link back to all sellers');
 ok(await p.locator('.dash-tabs a[aria-current][href="#/dashboard/sellers"]').count() === 1 && (await p.locator('.dash-head h1').innerText()).includes('Velvet Loop'), 'the shop page is titled with the shop and keeps Sellers selected');
 ok(!(await p.locator('main').innerText()).includes('every shop is reviewed'), 'no leftover text about shop reviews');
 await go(p, '#/dashboard/commissions');

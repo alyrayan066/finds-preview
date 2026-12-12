@@ -544,4 +544,9 @@ window.FINDS_AR = {
 "Old Money": "Old Money",
 "Coquette": "Coquette",
 "Sporty": "Sporty",
+"removed": "اتشالت",
+"optional": "اختياري",
+"required for “Other”": "مطلوب لو اخترت «حاجة تانية»",
+"Seller’s reply": "رد البياع",
+"Returns:": "الإرجاع:",
 };

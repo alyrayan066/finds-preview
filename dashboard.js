@@ -533,10 +533,11 @@
 
   // ---------- Data and routing ----------
   // The dashboard's data is kept for the session, one copy per signed-in person. Switching pages paints
-  // straight from it. It is fetched again after any change made from the site (FINDS_WRITES counts them),
-  // and refreshed in the background once it is over 20 seconds old; the page is repainted only if something
-  // changed and nobody is typing or editing. "Loading your dashboard…" shows only on the very first load.
-  const FRESH_MS = 20000;
+  // straight from it, then checks for changes made elsewhere (the Importer, another tab, a buyer) in the
+  // background. It is fetched again after any change made from the site (FINDS_WRITES counts them). The page
+  // is repainted only if something changed and nobody is typing or editing. "Loading your dashboard…" shows
+  // only on the very first load.
+  const FRESH_MS = 2000;
   let cache = null, seq = 0, typing = false, bodies = new Map();
   async function load(session) {
     const uid = session.user.id;

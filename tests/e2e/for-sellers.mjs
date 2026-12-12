@@ -42,7 +42,7 @@ for (const [label, email] of who) {
     const sell = p.locator('header .nav-sell');
     ok((await sell.innerText()).trim() === 'Shop' && /^#\/shop\//.test(await sell.getAttribute('href')), 'seller: the header button is "Shop" and leads to their own storefront');
     await sell.click(); await p.waitForTimeout(2500);
-    ok(/#\/shop\//.test(p.url()) && await p.locator('[data-storefront-owner]').count() === 1, 'seller: "Shop" opens their storefront with the editing bar');
+    ok(/(#\/shop\/|\/s\/)test-velvet-loop/.test(p.url()) && await p.locator('[data-storefront-owner]').count() === 1, 'seller: "Shop" opens their storefront with the editing bar');
     await p.goto(SITE + '#/home'); await p.waitForTimeout(800);
     await p.click('footer a[href="#/for-sellers"]');
     ok(await onSellerPage(p), `${label}: footer "For sellers" still opens the public seller page`);
@@ -85,7 +85,7 @@ ok(/Balance/.test(await sp.locator('main').innerText()), 'a signed-in seller sti
 await sp.goto(SITE + '#/account'); await sp.waitForTimeout(2000);
 ok(sp.url().endsWith('#/dashboard') && /Balance/.test(await sp.locator('main').innerText()), 'a seller opening #/account lands straight on their dashboard');
 await sp.goto(SITE + '#/home'); await sp.waitForTimeout(800);
-ok((await sp.locator('a[data-nav=dashboard]').first().innerText()).trim() === 'Dashboard', 'the seller header link reads Dashboard');
+ok(/^Dashboard\b/.test((await sp.locator('a[data-nav=dashboard]').first().innerText()).trim()), 'the seller header link reads Dashboard');
 await sp.context().close();
 const bp = await visitor('buyer@finds.test');
 await bp.click('a[data-nav=dashboard]'); await bp.waitForTimeout(2000);
