@@ -17,8 +17,7 @@
   <link rel="icon" href="images/icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="images/icon-180.png">
   <link rel="manifest" href="site.webmanifest">
-  <link rel="preload" as="font" href="fonts/BricolageGrotesque-Latin-Variable.woff2" type="font/woff2" crossorigin>
-  <link rel="preload" as="font" href="fonts/Inter-Latin-Variable.woff2" type="font/woff2" crossorigin>
+  <link rel="preload" as="font" href="fonts/DMSans-Latin-Variable.woff2" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="finds.css?v=storefront-20261211">
   <script src="i18n-ar.js?v=storefront-20261211"></script>
   <script src="i18n.js?v=storefront-20261211"></script>
@@ -35,10 +34,10 @@
         </div>
       </div>
       <header class="site-header">
-        <a class="brand" href="#/home" aria-label="Finds Egypt home"><svg class="logo-mark" viewBox="156 306 766 461" aria-hidden="true" focusable="false"><use class="logo-letters" href="images/finds-logo-parts.svg#letters"/><use class="logo-star" href="images/finds-logo-parts.svg#star"/></svg></a>
+        <a class="brand" href="#/home" aria-label="Finds Egypt home"><svg class="logo-mark" viewBox="156 306 766 461" aria-hidden="true" focusable="false"><defs><filter id="logo-soft-h" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="5"/></filter><mask id="logo-trail-h" maskUnits="userSpaceOnUse" x="156" y="306" width="766" height="461"><path class="logo-trail" d="M742 372C746 368 758 356 768 351C778 346 795 341 805 341C815 341 821 347 826 352C831 357 834 365 833 371C832 377 829 386 822 390C815 394 804 398 792 398C780 398 767 394 752 391C737 388 717 385 700 381C683 377 667 372 650 368C633 364 618 359 600 358C582 357 562 359 545 362C528 365 512 373 500 378C488 383 475 391 470 394" fill="none" stroke="#fff" stroke-width="56" stroke-linecap="round" stroke-linejoin="round" filter="url(#logo-soft-h)"/></mask><clipPath id="logo-star-clip-h"><path d="M330 330H446L449 388L472 402L516 408V444L440 500H330Z"/></clipPath></defs><use class="logo-letters" href="images/finds-logo-parts.svg#letters"/><use class="logo-swoosh" href="images/finds-logo-parts.svg#star" mask="url(#logo-trail-h)"/><g class="logo-star"><use href="images/finds-logo-parts.svg#star" clip-path="url(#logo-star-clip-h)"/></g></svg></a>
         <nav class="sidebar" id="site-menu" aria-label="Main navigation">
           <div class="sidebar-brand-row">
-            <a class="sidebar-brand" href="#/home" aria-label="Finds Egypt home"><svg class="logo-mark" viewBox="156 306 766 461" aria-hidden="true" focusable="false"><use class="logo-letters" href="images/finds-logo-parts.svg#letters"/><use class="logo-star" href="images/finds-logo-parts.svg#star"/></svg></a>
+            <a class="sidebar-brand" href="#/home" aria-label="Finds Egypt home"><svg class="logo-mark" viewBox="156 306 766 461" aria-hidden="true" focusable="false"><defs><filter id="logo-soft-s" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="5"/></filter><mask id="logo-trail-s" maskUnits="userSpaceOnUse" x="156" y="306" width="766" height="461"><path class="logo-trail" d="M742 372C746 368 758 356 768 351C778 346 795 341 805 341C815 341 821 347 826 352C831 357 834 365 833 371C832 377 829 386 822 390C815 394 804 398 792 398C780 398 767 394 752 391C737 388 717 385 700 381C683 377 667 372 650 368C633 364 618 359 600 358C582 357 562 359 545 362C528 365 512 373 500 378C488 383 475 391 470 394" fill="none" stroke="#fff" stroke-width="56" stroke-linecap="round" stroke-linejoin="round" filter="url(#logo-soft-s)"/></mask><clipPath id="logo-star-clip-s"><path d="M330 330H446L449 388L472 402L516 408V444L440 500H330Z"/></clipPath></defs><use class="logo-letters" href="images/finds-logo-parts.svg#letters"/><use class="logo-swoosh" href="images/finds-logo-parts.svg#star" mask="url(#logo-trail-s)"/><g class="logo-star"><use href="images/finds-logo-parts.svg#star" clip-path="url(#logo-star-clip-s)"/></g></svg></a>
             <button class="drawer-close" id="drawer-close" type="button" aria-label="Close menu">×</button>
           </div>
           <div class="sidebar-nav">
@@ -73,7 +72,6 @@
           <div class="footer-brand">
             <img class="footer-logo" src="images/finds-logo-blue.svg" alt="Finds">
             <span>Your style. All in one place.</span>
-            <small>Discover a curated selection of independent Egyptian shops, including unique finds from sellers you won’t easily find elsewhere.</small>
             <small class="stage-contact" id="seller-contact"></small>
           </div>
           <nav class="footer-column" aria-label="Shop">

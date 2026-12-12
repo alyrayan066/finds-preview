@@ -8,5 +8,7 @@ window.FINDS_CONFIG = {
   // Admin highlights only; these do not change the 48-hour expiry rule.
   adminOverdueHours: { ordered: 72, inTransit: 72 },
   styles: ['Streetwear', 'Y2K', 'Retro', 'Modest', 'Old Money', 'Coquette', 'Grunge', 'Minimal', 'Sporty'],
+  // Clothing sizes a seller can choose for a piece. "Not specified" is saved but never shown to buyers.
+  sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'One Size', 'Not specified'],
   itemTypes: ['Skirts', 'Tops', 'Blouses', 'Dresses', 'Hoodies', 'Trousers', 'T-shirts', 'Jeans', 'Shirts', 'Knitwear', 'Blazers']
 };

@@ -84,6 +84,14 @@ class Prepare(unittest.TestCase):
         self.assertTrue(it.ref.startswith('photo:'))
         self.assertIn('Price read from the caption', it.notes)
 
+    def test_sizes_use_the_finds_list(self):
+        size = lambda v: self.prep({'name': 'Skirt', 'price': 400, 'size': v, 'images': ['a.jpg']})
+        self.assertEqual([size(v).data['size'] for v in ('xs', 'xl', '2XL', 'one size', 'Free size', 'not specified')],
+                         ['XS', 'XL', 'XXL', 'One Size', 'One Size', 'Not specified'])
+        odd = size('38')
+        self.assertEqual(odd.data['size'], '')
+        self.assertIn('Size “38” is not one of the sizes on Finds: choose one', odd.notes)
+
     def test_skips(self):
         self.assertEqual(self.prep({'caption': 'Skirt 400 EGP SOLD', 'images': ['a.jpg']}).status, 'skipped')
         self.assertEqual(self.prep({'name': 'Skirt', 'price': 400, 'sold': True, 'images': ['a.jpg']}).status, 'skipped')

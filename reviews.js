@@ -30,7 +30,6 @@
     if (!s) return '';
     const items = [];
     if (s.reviews) items.push(`<li><a href="#shop-reviews" class="trust-rating">${stars(s.rating)}<b>${s.rating.toFixed(1)}</b> <span>(${s.reviews} ${s.reviews === 1 ? 'review' : 'reviews'})</span></a></li>`);
-    if (s.completed) items.push(`<li><b>${s.completed}</b> completed ${s.completed === 1 ? 'order' : 'orders'}</li>`);
     if (s.dispatchHours != null) items.push(`<li>${dispatchText(s.dispatchHours)}</li>`);
     return items.join('');
   }

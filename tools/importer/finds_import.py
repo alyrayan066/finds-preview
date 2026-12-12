@@ -32,6 +32,10 @@ MAX_UPLOAD = 3 * 1024 * 1024
 MAX_DOWNLOAD = 15 * 1024 * 1024
 MIN_PRICE, MAX_PRICE = 20, 100_000
 CONDITIONS = ['New with tags', 'Like new', 'Good', 'Worn']
+# Same list as sizes in config.js. Other spellings sellers use are matched to it.
+SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'One Size', 'Not specified']
+SIZE_ALIASES = {'xsmall': 'XS', 'extrasmall': 'XS', 'small': 'S', 'medium': 'M', 'large': 'L', 'xlarge': 'XL', 'extralarge': 'XL',
+                '2xl': 'XXL', 'xxlarge': 'XXL', 'os': 'One Size', 'freesize': 'One Size', 'onesizefitsall': 'One Size', 'osfa': 'One Size'}
 
 SOLD_WORDS = re.compile(
     r'(?<![a-z])(sold|sold\s*out|reserved|on\s*hold)(?![a-z])|مباع|اتباع|تم\s*البيع|محجوز|خلص',
@@ -316,7 +320,12 @@ def prepare(index: int, raw, base: Path, options: dict, max_age_days: int | None
         if m:
             size = m.group(1).strip()
             item.notes.append('Size read from the caption')
-    if not size:
+    if size:
+        standard = match_option(size, SIZES) or SIZE_ALIASES.get(re.sub(r'[^a-z0-9]', '', size.lower()))
+        if not standard:
+            item.notes.append(f'Size “{size}” is not one of the sizes on Finds: choose one')
+        size = standard or ''
+    else:
         item.notes.append('No size')
 
     cond_raw = str(pick(raw, 'condition') or '')

@@ -60,7 +60,7 @@
   }
 
   const mapShop = s => ({id: s.id, name: s.name, description: s.description, logo: s.logo, cover: s.cover, instagram: s.instagram, deliveryTimes: s.delivery_times, otherCitiesDays: s.other_cities_days, paymentNote: s.payment_note || '', acceptsReturns: s.accepts_returns ?? null, status: s.status});
-  const mapProduct = p => ({id: p.id, shop: p.shop_id, name: p.name, price: p.price, size: p.size, condition: p.condition, style: p.style, itemType: p.item_type, status: p.status, image: p.image, alternateImage: p.alternate_image, description: p.description || '', photos: Array.isArray(p.photos) && p.photos.length ? p.photos : [p.image, p.alternate_image].filter(Boolean)});
+  const mapProduct = p => ({id: p.id, shop: p.shop_id, name: p.name, price: p.price, size: p.size === 'Not specified' ? '' : p.size, condition: p.condition, style: p.style, itemType: p.item_type, status: p.status, image: p.image, alternateImage: p.alternate_image, description: p.description || '', photos: Array.isArray(p.photos) && p.photos.length ? p.photos : [p.image, p.alternate_image].filter(Boolean)});
   // A shop that isn't public yet (draft or suspended), loaded for its own seller or an admin.
   async function privateShop(id) {
     await who();
