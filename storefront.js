@@ -34,6 +34,8 @@
   // The header shows "Dashboard" to sellers and admins only. Buyers get "Account" (their orders and
   // addresses); signed-out visitors get neither, just Sign up. A seller's "For sellers" button becomes
   // "Shop", their own storefront.
+  const ICON_DASHBOARD = '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect>';
+  const ICON_ACCOUNT = '<circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path>';
   function paintNav() {
     const dash = document.querySelector('[data-nav="dashboard"]');
     if (dash) {
@@ -42,6 +44,8 @@
       dash.setAttribute('href', staff ? '#/dashboard' : '#/account');
       const label = dash.querySelector('.nav-label'), text = t(staff ? 'Dashboard' : 'Account');
       if (label && label.textContent !== text) label.textContent = text;
+      const icon = dash.querySelector('.nav-icon'), shape = staff ? ICON_DASHBOARD : ICON_ACCOUNT;
+      if (icon && icon.innerHTML !== shape) icon.innerHTML = shape;
     }
     document.querySelectorAll('[data-own-dashboard]').forEach(a => a.setAttribute('href', me && ['seller', 'admin'].includes(me.role) ? '#/dashboard' : '#/account'));
     const sell = document.querySelector('.nav-sell');
