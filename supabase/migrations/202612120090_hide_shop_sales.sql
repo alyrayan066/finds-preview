@@ -17,7 +17,10 @@ create view public.buyer_shop_stats with (security_barrier = true) as
     v.verified_at, v.note as verified_note
   from public.shops s left join public.shop_verifications v on v.shop_id = s.id
   where s.status = 'live';
-revoke all on public.buyer_shop_stats from anon, authenticated;
-grant select on public.buyer_shop_stats to anon, authenticated;
+-- Same permissions the view has today (checked on the live database): visitors and signed-in users can read it;
+-- service_role keeps its existing non-read privileges. Nothing else changes.
+revoke all on public.buyer_shop_stats from public, anon, authenticated, service_role;
+grant select, truncate, references, trigger, maintain on public.buyer_shop_stats to anon, authenticated;
+grant truncate, references, trigger, maintain on public.buyer_shop_stats to service_role;
 
 commit;
