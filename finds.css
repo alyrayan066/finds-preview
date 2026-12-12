@@ -23,7 +23,7 @@
   --ease:cubic-bezier(.2,.7,.2,1); --ease-spring:cubic-bezier(.34,1.4,.64,1);
   --t1:160ms; --t2:280ms; --t3:520ms;
   --gutter:clamp(16px,4vw,48px); --max:1360px; --header:68px;
-  color-scheme:light;
+  color-scheme:only light;
 }
 
 /* ---------- Base ---------- */
