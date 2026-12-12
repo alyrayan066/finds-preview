@@ -50,7 +50,7 @@ order(piece('E'), null, 'completed', 40);
 const v = await page({width: 390, height: 844});
 await go(v, `s/${SHOP}/`);
 let stats = await v.locator('.store-stats').innerText();
-ok(/4\s*completed orders/.test(stats), 'the shop shows completed orders from records');
+ok(!/completed|sold/i.test(stats), 'visitors do not see how many orders or pieces the shop has sold');
 ok(!/ships within/.test(stats), 'no dispatch time with fewer than 5 shipped orders');
 ok(!/review/.test(stats), 'no rating before any review');
 ok(await v.locator('.verified-badge').count() === 0, 'a shop is not shown as verified by default');

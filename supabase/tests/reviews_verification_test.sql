@@ -40,7 +40,7 @@ insert into public.orders(product_id, shop_id, product_name, price, buyer_name, 
   ('rv-p6', 'rv-shop', 'RV Piece 6', 100, 'S', '+201000000104', 'Alexandria', 'x', '1-2', 'completed', '72000000-0000-4000-8000-000000000001', now() - interval '8 days', null, now() - interval '3 days');
 
 -- Stats before any review, with 4 shipped orders (p1, p2, p4, p5): no dispatch time yet.
-select pg_temp.ok((select completed_orders from public.buyer_shop_stats where shop_id = 'rv-shop') = 5, 'completed orders are counted from records');
+select pg_temp.ok(not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'buyer_shop_stats' and column_name = 'completed_orders'), 'visitors cannot see how many orders a shop has completed');
 select pg_temp.ok((select dispatch_hours from public.buyer_shop_stats where shop_id = 'rv-shop') is null, 'no dispatch time with fewer than 5 shipped orders');
 select pg_temp.ok((select review_count from public.buyer_shop_stats where shop_id = 'rv-shop') = 0 and (select rating from public.buyer_shop_stats where shop_id = 'rv-shop') is null, 'no rating before any review');
 

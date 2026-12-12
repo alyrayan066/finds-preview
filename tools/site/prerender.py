@@ -232,13 +232,14 @@ HOME = {
 LOCALE = {'en': 'en_EG', 'ar': 'ar_EG'}
 INTRO = {
     'en': ('Finds: vintage, thrifted and independent Egyptian fashion',
-           'Finds is an Egyptian fashion marketplace for one-of-a-kind clothes. Independent sellers and local clothing brands '
-           'list vintage, preloved and second-hand pieces, streetwear and their own designs, each one a single piece. '
-           'We are starting in Alexandria and growing across Egypt.',
+           'Finds is a curated marketplace bringing together independent Egyptian brands and sellers in one place. '
+           'Discover distinctive pieces, explore unique collections, and find something that feels like you. '
+           'Every shop is carefully selected and invited by Finds. Starting in Alexandria, we’re building a community of independent sellers across Egypt.',
            'Shops on Finds', 'Pieces on Finds', 'pieces available'),
     'ar': ('Finds: ملابس فنتج ومستعملة وبراندات ملابس مصرية مستقلة',
-           'Finds سوق هدوم مصري لقطع مميزة مش بتتكرر. بياعين مستقلين وبراندات مصرية محلية بيعرضوا هدوم فينتج ومستعملة '
-           'وستريت وير وتصميماتهم الخاصة، وكل قطعة نسخة واحدة بس. بنبدأ من إسكندرية وهنكبر في كل مصر.',
+           'Finds سوق مختار بعناية بيجمع البراندات والبياعين المصريين المستقلين في مكان واحد. '
+           'اكتشف قطع مميزة وكولكشنز مختلفة، ولاقي حاجة شبهك. '
+           'كل محل على Finds مختار ومعزوم مننا بعناية. بنبدأ من إسكندرية، وبنبني مجتمع من البياعين المستقلين في كل مصر.',
            'محلات هدوم مصرية على Finds', 'قطع على Finds', 'قطع متاحة'),
 }
 
@@ -386,6 +387,9 @@ def main(argv=None):
     write(site / 'catalogue-version.txt', fingerprint_of(shops, products, open_for_orders) + '\n')
     shop_by_id = {s['id']: s for s in shops}
     products = [p for p in products if p.get('shop_id') in shop_by_id]
+    for p in products:
+        if p.get('size') == 'Not specified':  # saved by the seller, never shown to buyers
+            p['size'] = ''
     cards = None if args.no_cards else Cards(site, args.card_cache)
     org = {'@type': 'Organization', 'name': BRAND, 'alternateName': [BRAND_SEO, 'Finds Shop'], 'url': site_url,
            'logo': site_url + 'images/icon-512.png', 'sameAs': ['https://www.instagram.com/finds.egypt/'],

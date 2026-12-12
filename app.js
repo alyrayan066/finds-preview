@@ -80,7 +80,7 @@
   function shopCard(shop) {
     const all = productsFor(shop.id);
     const available = all.filter(product => !isSold(product)).length;
-    const label = available ? `${available} available now` : all.length ? 'All pieces sold' : 'New shop';
+    const label = available ? `${available} available now` : all.length ? 'Nothing available right now' : 'New shop';
     return `<article class="shop-card">
       <a class="shop-cover-link" href="#/shop/${encodeURIComponent(shop.id)}" tabindex="-1" aria-hidden="true">
         ${image(shop.cover, '', 'shop-cover')}
@@ -102,37 +102,10 @@
       <span class="rail-label">${escapeHTML(product.name)}<small>${escapeHTML(shopFor(product.shop)?.name || '')}${mark(product.shop)}</small></span></a>`;
   }
 
-  const SEGMENTS = {a: '8,6 13,1 43,1 48,6 43,11 13,11', b: '50,8 55,13 55,43 50,48 45,43 45,13', c: '50,52 55,57 55,87 50,92 45,87 45,57', d: '8,94 13,89 43,89 48,94 43,99 13,99', e: '6,52 11,57 11,87 6,92 1,87 1,57', f: '6,8 11,13 11,43 6,48 1,43 1,13', g: '8,50 13,45 43,45 48,50 43,55 13,55'};
-  const DIGITS = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg'];
-  const segDigit = () => `<svg class="seg-digit" viewBox="0 0 56 100" aria-hidden="true" focusable="false">${Object.entries(SEGMENTS).map(([k, pts]) => `<polygon data-seg="${k}" points="${pts}"/>`).join('')}</svg>`;
-  function showDigits(display, n) {
-    const text = String(n).padStart(display.children.length, ' ');
-    [...display.children].forEach((digit, i) => {
-      const lit = text[i] === ' ' ? '' : DIGITS[Number(text[i])];
-      digit.querySelectorAll('polygon').forEach(seg => seg.classList.toggle('is-on', lit.includes(seg.dataset.seg)));
-    });
-  }
+  // How many shops are on Finds: a small, quiet line under the tagline.
   function sellerCounter(count) {
     if (!count) return '';
-    const width = Math.max(2, String(count).length);
-    const label = count === 1 ? 'seller, invited by Finds' : 'sellers, each one invited by Finds';
-    return `<a class="seller-count" href="#/shops" aria-label="${count} ${count === 1 ? 'seller' : 'sellers'} on Finds. Meet the shops"><span class="seg-display" data-count="${count}">${segDigit().repeat(width)}</span><span class="seller-count-label" aria-hidden="true">${label}</span></a>`;
-  }
-  function bindSellerCounter() {
-    const display = root.querySelector('.seg-display');
-    if (!display) return;
-    const target = Number(display.dataset.count);
-    if (reducedMotion.matches) { showDigits(display, target); return; }
-    const steps = Math.min(target, 12);
-    let step = 0;
-    showDigits(display, 0);
-    const tick = () => {
-      if (!display.isConnected) return;
-      step += 1;
-      showDigits(display, Math.round(target * step / steps));
-      if (step < steps) setTimeout(tick, 70 + step * 12); else display.classList.add('is-settled');
-    };
-    setTimeout(tick, 450);
+    return `<a class="seller-count" href="#/shops" aria-label="${count} ${count === 1 ? 'seller' : 'sellers'} on Finds. Meet the shops"><span class="seller-count-dot" aria-hidden="true"></span><span aria-hidden="true"><b>${count}</b> <span>${count === 1 ? 'seller on Finds' : 'sellers on Finds'}</span></span></a>`;
   }
 
   function homePage() {
@@ -147,7 +120,7 @@
     return `<section class="home-hero" aria-labelledby="home-title">
       <div class="hero-copy">
         <div class="hero-head"><h1 id="home-title" class="hero-tagline"><span>Your style.</span><span class="hero-line-2">All in one place.</span></h1>${sellerCounter(data.shops.length)}</div>
-        <div class="hero-aside"><p>A collection of hard-to-find pieces from Egypt’s independent fashion scene. Find something that feels like you.</p>
+        <div class="hero-aside"><p>Find pieces that feel like you.</p>
           <div class="hero-actions"><a class="order-button" href="#/items">Shop all pieces</a><a class="button-secondary" href="#/shops">Meet the shops</a></div></div>
       </div>
       <div class="rail"><div class="rail-bar" aria-hidden="true"></div>${railMarkup}</div>
@@ -167,8 +140,9 @@
     </section>` : ''}
     <section class="content-section about-finds" aria-labelledby="about-title">
       <div class="section-heading"><div><h2 id="about-title">What is Finds?</h2>
-        <p>Finds is an Egyptian fashion marketplace for one-of-a-kind clothes. Independent sellers and local clothing brands list vintage, preloved and second-hand pieces, streetwear and their own designs, each one a single piece.</p>
-        <p>Every shop is invited by Finds, and you deal with the seller directly. We are starting in Alexandria and growing across Egypt.</p></div></div>
+        <p>Finds is a curated marketplace bringing together independent Egyptian brands and sellers in one place.</p>
+        <p>Discover distinctive pieces, explore unique collections, and find something that feels like you.</p>
+        <p>Every shop is carefully selected and invited by Finds. Starting in Alexandria, we’re building a community of independent sellers across Egypt.</p></div></div>
     </section>`;
   }
 
@@ -182,7 +156,7 @@
         <div class="shop-feature-name">${image(shop.logo, '', '')}<h3><a href="${href}">${escapeHTML(shop.name)}</a>${mark(shop.id)}</h3></div>
         ${shop.description ? `<p dir="auto">${escapeHTML(shop.description)}</p>` : ''}
         ${available.length ? `<div class="shop-feature-pieces">${available.slice(0, 4).map(p => `<a href="#/product/${encodeURIComponent(p.id)}" aria-label="${escapeHTML(p.name)}, ${money(p.price)}">${image(p.image, '', '', false, true)}</a>`).join('')}</div>` : ''}
-        <p class="shop-feature-meta">${available.length ? `${available.length} available` : all.length ? 'Everything sold' : 'No pieces yet'}${all.length - available.length ? `, ${all.length - available.length} sold` : ''}</p>
+        <p class="shop-feature-meta">${available.length ? `${available.length} available` : all.length ? 'Nothing available right now' : 'No pieces yet'}</p>
         <a class="text-link" href="${href}">Visit the shop <b aria-hidden="true">${arrowIcon()}</b></a>
       </div>
     </article>`;
@@ -191,6 +165,9 @@
   // ---------- Explore: all pieces, styles, item types, search ----------
   const explore = { q: '', size: '', sort: 'available', availableOnly: false };
   const sizeKey = size => String(size || '').trim().toUpperCase();
+  const SIZES = window.FINDS_CONFIG?.sizes || [];
+  const SIZE_KEYS = SIZES.map(sizeKey);
+  const sizeLabel = key => SIZES[SIZE_KEYS.indexOf(key)] || key;
   const sorters = {
     available: (a, b) => availableFirst(a, b),
     'price-asc': (a, b) => availableFirst(a, b) || a.price - b.price,
@@ -219,7 +196,10 @@
   }
   function filteredProductsPage(style = '', item = '') {
     const { base, list } = exploreResults(style, item);
-    const sizes = [...new Set(base.map(p => sizeKey(p.size)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+    // Standard sizes in their usual order (XS to XXL, One Size), then any older free-text size.
+    const order = SIZE_KEYS.filter(k => k !== 'NOT SPECIFIED');
+    const rank = k => order.includes(k) ? order.indexOf(k) : order.length;
+    const sizes = [...new Set(base.map(p => sizeKey(p.size)).filter(Boolean))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'en', { numeric: true }));
     if (explore.size && !sizes.includes(explore.size)) explore.size = '';
     const heading = explore.q && !style && !item ? `“${explore.q}”` : style && item ? `${style} ${item.toLowerCase()}` : style || item || 'All pieces';
     const description = style && item ? `${item} in the ${style} style, from every shop.`
@@ -234,7 +214,7 @@
           <label class="explore-search">${searchIcon}<span class="visually-hidden">Search these pieces</span><input id="explore-q" type="search" value="${escapeHTML(explore.q)}" placeholder="Search by name, shop, style…" autocomplete="off"></label>
           ${select('explore-style', 'Style', style, `<option value="">Any style</option>${data.styles.map(s => `<option value="${escapeHTML(s)}"${s === style ? ' selected' : ''}>${escapeHTML(s)}</option>`).join('')}`)}
           ${select('explore-item', 'Piece', item, `<option value="">Any piece</option>${data.productTypes.map(s => `<option value="${escapeHTML(s)}"${s === item ? ' selected' : ''}>${escapeHTML(s)}</option>`).join('')}`)}
-          ${sizes.length ? select('explore-size', 'Size', explore.size, `<option value="">Any size</option>${sizes.map(s => `<option value="${escapeHTML(s)}"${s === explore.size ? ' selected' : ''}>Size ${escapeHTML(s)}</option>`).join('')}`) : ''}
+          ${sizes.length ? select('explore-size', 'Size', explore.size, `<option value="">Any size</option>${sizes.map(s => `<option value="${escapeHTML(s)}"${s === explore.size ? ' selected' : ''}>Size ${escapeHTML(sizeLabel(s))}</option>`).join('')}`) : ''}
           ${select('explore-sort', 'Sort', '', [['available', 'Available first'], ['price-asc', 'Price, low to high'], ['price-desc', 'Price, high to low'], ['name', 'Name, A to Z']].map(([k, v]) => `<option value="${k}"${k === explore.sort ? ' selected' : ''}>${v}</option>`).join(''))}
           <label class="toggle-pill"><input type="checkbox" id="explore-available"${explore.availableOnly ? ' checked' : ''}>Available only</label>
         </div>
@@ -292,7 +272,7 @@
 
   // ---------- Shops ----------
   function shopsPage() {
-    return `<section class="page-intro"><h1>Meet the shops</h1><p>Independent sellers from Egypt. Each shop is run by one person or a small team, and every piece is one of a kind.</p></section>
+    return `<section class="page-intro"><h1>Meet the shops</h1></section>
       ${data.shops.length ? `<div class="shop-grid shop-grid-page">${data.shops.map(shopCard).join('')}</div>` : '<div class="empty-state"><h2>No shops yet</h2><p>The first sellers are being invited.</p></div>'}`;
   }
 
@@ -306,7 +286,7 @@
     return `<section class="storefront">
       <div class="store-cover-wrap">${image(shop.cover, '', 'store-cover', true)}</div>
       <div class="store-heading">${image(shop.logo, '', 'store-logo') || '<span></span>'}<div class="store-identity"><p class="eyebrow">Independent seller</p><h1>${escapeHTML(shop.name)}${mark(shop.id, false)}</h1>${shop.description ? `<p class="store-description">${escapeHTML(shop.description)}</p>` : ''}
-        <ul class="store-stats"><li><b>${available}</b> available</li><li><b>${products.length - available}</b> sold</li>${window.FINDS_REVIEWS ? window.FINDS_REVIEWS.trustList(shop.id) : ''}${window.FINDS_SAVED ? `<li class="store-share">${window.FINDS_SAVED.followButton(shop.id, shop.name)}</li>` : ''}<li class="store-share"><button type="button" class="share-button" data-share>${shareIcon}Share shop</button></li></ul></div></div>
+        <ul class="store-stats"><li><b>${available}</b> available</li>${window.FINDS_REVIEWS ? window.FINDS_REVIEWS.trustList(shop.id) : ''}${window.FINDS_SAVED ? `<li class="store-share">${window.FINDS_SAVED.followButton(shop.id, shop.name)}</li>` : ''}<li class="store-share"><button type="button" class="share-button" data-share>${shareIcon}Share shop</button></li></ul></div></div>
       <div class="store-body">
         <div>
           <div class="store-products-head"><h2>The collection <span>(${products.length})</span></h2>${types.length > 1 ? `<div class="store-filter" role="group" aria-label="Filter this shop’s pieces"><button type="button" class="chip" data-type="" aria-pressed="true">All</button>${types.map(t => `<button type="button" class="chip" data-type="${escapeHTML(t)}" aria-pressed="false">${escapeHTML(t)} <span>${products.filter(p => p.itemType === t).length}</span></button>`).join('')}</div>` : ''}</div>
@@ -708,7 +688,6 @@
     bindGallery();
     markLoaded(root);
     bindStickyOrder();
-    if (route === 'home') bindSellerCounter();
     if (['items', 'search', 'style', 'item'].includes(route)) bindExplore(route === 'style' ? data.styles.find(s => slug(s) === id) || '' : '', route === 'item' ? data.productTypes.find(t => slug(t) === id) || '' : '');
     if (route === 'browse') bindExplore(data.styles.find(s => slug(s) === id) || '', data.productTypes.find(t => slug(t) === (parts[2] || '')) || '');
     if (route === 'shop') {
@@ -817,7 +796,50 @@
     track.style.animationDuration = `${Math.max(20, first.getBoundingClientRect().width / TICKER_SPEED).toFixed(1)}s`;
   }
 
-  document.getElementById('seller-contact').innerHTML = `To add your store to Finds, contact us: <a href="${FINDS_INSTAGRAM}" target="_blank" rel="noopener noreferrer">@finds.egypt</a>`;
+  document.getElementById('seller-contact').innerHTML = `Want to join Finds? Contact us to add your store <a href="${FINDS_INSTAGRAM}" target="_blank" rel="noopener noreferrer">@finds.egypt</a>`;
+  // ---------- Logo animation ----------
+  // The swoosh pours out of the swirl over the d (a soft-edged mask that widens as it travels, so it spreads
+  // like ink in water) while the star rides its front, spinning in, and lands on the i with a small bounce.
+  // The last frame is the logo exactly as designed; nothing moves for visitors who prefer reduced motion.
+  const STAR_AT = {x: 425, y: 420};
+  function playLogo(svg) {
+    const trail = svg?.querySelector('.logo-trail');
+    const star = svg?.querySelector('.logo-star');
+    if (!trail || !star || !star.animate || reducedMotion.matches || svg.classList.contains('is-playing')) return;
+    let length = 0;
+    try { length = trail.getTotalLength(); } catch {}
+    if (!length) return;
+    const travel = 1150, ease = 'cubic-bezier(.45,.05,.25,1)', steps = 30;
+    svg.classList.add('is-playing');
+    trail.style.strokeDasharray = `${length} ${length + 100}`;
+    const pour = trail.animate([0, .08, .6, 1].map(t => ({offset: t, strokeDashoffset: length * (1 - t), opacity: t ? 1 : 0, strokeWidth: 14 + 42 * Math.min(1, t / .6)})),
+      {duration: travel, easing: ease, fill: 'forwards'});
+    const at = t => { const p = trail.getPointAtLength(length * t); return `translate(${(p.x - STAR_AT.x).toFixed(1)}px,${(p.y - STAR_AT.y).toFixed(1)}px)`; };
+    const ride = star.animate(Array.from({length: steps + 1}, (_, i) => {
+      const t = i / steps;
+      return {offset: t, transform: `${at(t)} rotate(${(150 * (1 - t)).toFixed(1)}deg) scale(${(.3 + .8 * t).toFixed(3)})`, opacity: Math.min(1, t * 5)};
+    }), {duration: travel, easing: ease, fill: 'forwards'});
+    const end = `${at(1)} rotate(0deg) scale(1.1)`;
+    ride.finished.then(() => star.animate([
+      {transform: end},
+      {offset: .4, transform: 'translate(0px,0px) rotate(-7deg) scale(1.16)'},
+      {offset: .72, transform: 'translate(0px,0px) rotate(2deg) scale(.95)'},
+      {transform: 'translate(0px,0px) rotate(0deg) scale(1)'}
+    ], {duration: 560, easing: 'ease-out', fill: 'forwards'}).finished).catch(() => {}).finally(() => {
+      star.getAnimations().forEach(a => a.cancel());
+      pour.cancel();
+      trail.style.strokeDasharray = '';
+      svg.classList.remove('is-playing');
+    });
+  }
+  document.querySelectorAll('.brand, .sidebar-brand').forEach(link => {
+    const svg = link.querySelector('.logo-mark');
+    link.addEventListener('mouseenter', () => playLogo(svg));
+    link.addEventListener('focus', () => { if (link.matches(':focus-visible')) playLogo(svg); });
+  });
+  menuToggle?.addEventListener('click', () => setTimeout(() => { if (menuToggle.getAttribute('aria-expanded') === 'true') playLogo(document.querySelector('.sidebar-brand .logo-mark')); }, 120));
+  playLogo(document.querySelector('.brand .logo-mark'));
+  document.documentElement.classList.add('logo-ready');
   fillTicker();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fillTicker(); moveIndicator(); });
   let resizeFrame = 0;
