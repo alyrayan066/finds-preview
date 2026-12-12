@@ -68,6 +68,7 @@ for (const [label, email] of who) {
 
 // Other entry points still go where their labels say
 const lo = await visitor(null);
+ok(!(await lo.locator('header a[data-nav=dashboard]').isVisible()), 'signed out: the header shows no Dashboard link');
 await lo.goto(SITE + '#/account'); await lo.waitForSelector('#signin', {state: 'attached'}); await lo.waitForTimeout(800);
 await lo.click('.account-seller-note a[href="#/for-sellers"]');
 ok(await onSellerPage(lo), 'account sign-in page "invited by the Finds team" link opens the seller page');
@@ -88,6 +89,7 @@ await sp.goto(SITE + '#/home'); await sp.waitForTimeout(800);
 ok(/^Dashboard\b/.test((await sp.locator('a[data-nav=dashboard]').first().innerText()).trim()), 'the seller header link reads Dashboard');
 await sp.context().close();
 const bp = await visitor('buyer@finds.test');
+ok((await bp.locator('header a[data-nav=dashboard] .nav-label').innerText()).trim() === 'Account', 'buyer: the header shows Account, not Dashboard');
 await bp.click('a[data-nav=dashboard]'); await bp.waitForTimeout(2000);
 ok(bp.url().endsWith('#/account') && /Your details/.test(await bp.locator('main').innerText()), 'buyer Dashboard link opens their account');
 await bp.context().close();

@@ -549,4 +549,9 @@ window.FINDS_AR = {
 "required for “Other”": "مطلوب لو اخترت «حاجة تانية»",
 "Seller’s reply": "رد البياع",
 "Returns:": "الإرجاع:",
+"Delivery & returns": "التوصيل والإرجاع",
+"Delivery": "التوصيل",
+"Accepted": "مقبول",
+"Not accepted": "مش مقبول",
+"Estimates from the seller, after payment.": "مواعيد تقريبية من البياع، بتبدأ بعد الدفع.",
 };

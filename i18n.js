@@ -18,7 +18,7 @@
     [/^, (\d+) available$/, m => `، ${m[1]} متاحة`],
     [/^(\d+) pieces? waiting for the right person\.$/, m => `${m[1]} قطعة مستنية الشخص المناسب.`],
     [/^See all (\d+)$/, m => `شوف الكل (${m[1]})`],
-    [/^(\d+)[–-](\d+) days$/, m => `${m[1]}–${m[2]} أيام`],
+    [/^(\d+)[–-](\d+) days$/, m => `\u2066${m[1]}–${m[2]}\u2069 أيام`],
     [/^(\d+) days$/, m => `${m[1]} أيام`],
     [/^We share your name, phone and address with the seller only to deliver your order\. The Finds admin can see order history\. For complaints or questions about your data, contact (.+)\.$/, m => `اسمك ورقم موبايلك وعنوانك بيوصلوا للبياع بس عشان يوصّل طلبك. أدمن Finds يقدر يشوف سجل الطلبات. لو عندك شكوى أو سؤال عن بياناتك كلّم ${m[1]}.`],
     [/^EGP ([\d,.]+)$/, m => `${m[1]} ج.م`],

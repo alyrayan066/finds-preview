@@ -1129,7 +1129,6 @@ html[lang="ar"] .ticker,html[lang="ar"] .eyebrow,html[lang="ar"] .sold-stamp{let
 .storefront-form button{min-height:44px;padding:0 18px;border-radius:var(--r-pill);border:1px solid var(--ink);background:var(--ink);color:var(--on-ink);font:600 var(--fs-s) var(--sans);cursor:pointer}
 .storefront-form button.danger{background:transparent;color:var(--ink)}
 .storefront-form .dash-note{margin:-6px 0 0;color:var(--ink-3);font-size:var(--fs-s)}
-.returns-block p{margin:0;color:var(--ink-2);font-size:var(--fs-s)}
 
 /* ---------- Verified by Finds: a blue check beside the shop's name ---------- */
 .verified-mark{display:inline-flex;vertical-align:-.15em;margin-inline-start:.3em;width:1em;height:1em;min-width:15px;min-height:15px;cursor:help}
@@ -1168,3 +1167,12 @@ html[lang="ar"] .ticker,html[lang="ar"] .eyebrow,html[lang="ar"] .sold-stamp{let
 .msg-inbox-last{grid-column:1/-1;font-size:var(--fs-s);color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .msg-inbox-row .dash-count{grid-column:2}
 @media (max-width:560px){.storefront-delivery .stage-delivery-row{grid-template-columns:1fr 90px}.storefront-delivery .stage-delivery-row button{grid-column:1/-1}.msg{max-width:94%}}
+
+/* ---------- Delivery and returns: one quiet list ---------- */
+.info-block{padding:16px 0 0;border-top:1px solid var(--line)}
+.info-title{margin:0 0 8px;font:600 var(--fs-s)/1.3 var(--sans);color:var(--ink)}
+.info-list{margin:0;display:grid;gap:6px}
+.info-list div{display:flex;justify-content:space-between;gap:16px;font-size:var(--fs-s)}
+.info-list dt{color:var(--ink-2)}
+.info-list dd{margin:0;font-weight:600;color:var(--ink)}
+.info-note{margin:10px 0 0;color:var(--ink-3);font-size:var(--fs-xs, .78rem)}

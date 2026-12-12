@@ -48,14 +48,12 @@
   }
 
   function deliveryList(shop) {
-    const rows = (shop.deliveryTimes || []).filter(row => row && row.city && row.days);
-    if (!rows.length && !shop.otherCitiesDays) return '';
-    return `<div class="delivery-block"><h2 class="block-title">Delivery times</h2><dl class="delivery-list">${rows.map(row => `<div><dt>${escapeHTML(row.city)}</dt><dd>${escapeHTML(dayRange(row.days))} days</dd></div>`).join('')}${shop.otherCitiesDays ? `<div><dt>Other cities</dt><dd>${escapeHTML(dayRange(shop.otherCitiesDays))} days</dd></div>` : ''}</dl><p class="block-note">Estimates from the seller, counted after payment.</p></div>`;
-  }
-
-  function returnsBlock(shop) {
-    if (shop.acceptsReturns == null) return '';
-    return `<div class="delivery-block returns-block"><h2 class="block-title">Returns</h2><p>${shop.acceptsReturns ? 'This seller accepts returns. Agree the details with them when they contact you.' : 'This seller doesn’t accept returns, so check the size and photos before you order.'}</p></div>`;
+    const rows = (shop.deliveryTimes || []).filter(row => row && row.city && row.days).map(row => [escapeHTML(row.city), `${escapeHTML(dayRange(row.days))} days`]);
+    if (shop.otherCitiesDays) rows.push(['Other cities', `${escapeHTML(dayRange(shop.otherCitiesDays))} days`]);
+    const delivery = rows.length > 0;
+    if (shop.acceptsReturns != null) rows.push(['Returns', shop.acceptsReturns ? 'Accepted' : 'Not accepted']);
+    if (!rows.length) return '';
+    return `<div class="info-block"><h2 class="info-title">${delivery ? (shop.acceptsReturns != null ? 'Delivery &amp; returns' : 'Delivery') : 'Returns'}</h2><dl class="info-list">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${delivery ? '<p class="info-note">Estimates from the seller, after payment.</p>' : ''}</div>`;
   }
   const mark = (shopId, small = true) => window.FINDS_REVIEWS ? window.FINDS_REVIEWS.verifiedMark(shopId, small) : '';
 
@@ -314,7 +312,7 @@
           <div class="store-products-head"><h2>The collection <span>(${products.length})</span></h2>${types.length > 1 ? `<div class="store-filter" role="group" aria-label="Filter this shop’s pieces"><button type="button" class="chip" data-type="" aria-pressed="true">All</button>${types.map(t => `<button type="button" class="chip" data-type="${escapeHTML(t)}" aria-pressed="false">${escapeHTML(t)} <span>${products.filter(p => p.itemType === t).length}</span></button>`).join('')}</div>` : ''}</div>
           ${products.length ? `<div class="product-grid" id="store-grid" style="--cols:3">${products.map(productCard).join('')}</div>` : `<div class="empty-state" role="status"><h2>Nothing listed yet</h2><p>${escapeHTML(shop.name)} hasn’t added any pieces. Browse other shops in the meantime.</p><a class="text-link" href="#/items">See all pieces</a></div>`}
         </div>
-        <aside class="store-side">${window.FINDS_REVIEWS ? window.FINDS_REVIEWS.verifiedNote(shop.id) : ''}${deliveryList(shop)}${returnsBlock(shop)}${shop.paymentNote ? `<div class="delivery-block payment-block"><h2>Paying the seller</h2><p dir="auto">${escapeHTML(shop.paymentNote)}</p></div>` : ''}</aside>
+        <aside class="store-side">${window.FINDS_REVIEWS ? window.FINDS_REVIEWS.verifiedNote(shop.id) : ''}${deliveryList(shop)}${shop.paymentNote ? `<div class="delivery-block payment-block"><h2>Paying the seller</h2><p dir="auto">${escapeHTML(shop.paymentNote)}</p></div>` : ''}</aside>
       </div>
       ${window.FINDS_REVIEWS ? window.FINDS_REVIEWS.reviewsSection() : ''}
       ${handle ? `<footer class="store-footer"><p>For contact and issues: <a href="https://www.instagram.com/${encodeURIComponent(handle)}" target="_blank" rel="noopener noreferrer">@${escapeHTML(handle)}</a></p></footer>` : ''}
@@ -369,7 +367,7 @@
           <dl class="product-facts">${product.size ? `<div><dt>Size</dt><dd>${escapeHTML(product.size)}</dd></div>` : ''}${product.condition ? `<div><dt>Condition</dt><dd>${escapeHTML(product.condition)}</dd></div>` : ''}${product.style ? `<div><dt>Style</dt><dd><a href="${stylePath(product.style)}">${escapeHTML(product.style)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${product.itemType ? `<div><dt>Piece</dt><dd><a href="${itemPath(product.itemType)}">${escapeHTML(product.itemType)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}${code ? `<div><dt>Product code</dt><dd class="tabular">${escapeHTML(code)}</dd></div>` : ''}</dl>
           <div class="order-area" id="order-area">${order}</div>
           <div class="detail-actions">${window.FINDS_SAVED ? window.FINDS_SAVED.saveButton(product.id, product.name, true) : ''}<button type="button" class="share-button" data-share>${shareIcon}Share this piece</button></div>
-          ${shop ? deliveryList(shop) + returnsBlock(shop) : ''}
+          ${shop ? deliveryList(shop) : ''}
           ${shop && shop.paymentNote ? `<div class="delivery-block payment-block"><h2>Paying the seller</h2><p dir="auto">${escapeHTML(shop.paymentNote)}</p></div>` : ''}
         </div>
       </section>

@@ -31,11 +31,18 @@
   }
   const canEdit = shopId => !!me && (me.role === 'admin' || (me.role === 'seller' && me.shops.includes(shopId)));
 
-  // "Account" is "Dashboard" for everyone; sellers and admins go straight to theirs.
-  // A seller's "For sellers" button becomes "Shop", their own storefront.
+  // The header shows "Dashboard" to sellers and admins only. Buyers get "Account" (their orders and
+  // addresses); signed-out visitors get neither, just Sign up. A seller's "For sellers" button becomes
+  // "Shop", their own storefront.
   function paintNav() {
     const dash = document.querySelector('[data-nav="dashboard"]');
-    if (dash) dash.setAttribute('href', me && ['seller', 'admin'].includes(me.role) ? '#/dashboard' : '#/account');
+    if (dash) {
+      const staff = !!me && ['seller', 'admin'].includes(me.role);
+      dash.hidden = !me;
+      dash.setAttribute('href', staff ? '#/dashboard' : '#/account');
+      const label = dash.querySelector('.nav-label'), text = t(staff ? 'Dashboard' : 'Account');
+      if (label && label.textContent !== text) label.textContent = text;
+    }
     document.querySelectorAll('[data-own-dashboard]').forEach(a => a.setAttribute('href', me && ['seller', 'admin'].includes(me.role) ? '#/dashboard' : '#/account'));
     const sell = document.querySelector('.nav-sell');
     if (!sell) return;
