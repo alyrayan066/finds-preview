@@ -103,6 +103,7 @@ const sp = await site.newPage();
 await sp.goto(link); await sp.waitForSelector('#password-form', {timeout: 15000});
 await sp.fill('#password-form input[name=password]', 'SecondAdmin-2026'); await sp.click('#password-form button');
 await sp.waitForTimeout(3000);
+if (await sp.locator('.welcome-dialog').count()) await sp.click('.welcome-dialog button');
 ok(/Admin|Review|Commissions/.test(await sp.locator('main, body').first().innerText()) && sp.url().includes('#/dashboard'), 'invite link: admin sets a password on the website and lands on the admin dashboard');
 await sp.screenshot({path: '/tmp/claude-0/s/652922073666/scratchpad/con/site-admin.png'});
 const {data: users} = await admin.auth.admin.listUsers();

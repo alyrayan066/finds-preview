@@ -30,7 +30,7 @@ async function onSellerPage(p) {
   const links = await p.locator('main [data-sell-instagram]').evaluateAll(as => as.map(a => [a.getAttribute('href'), a.target, a.rel]));
   return p.url().endsWith('#/for-sellers')
     && (await p.locator('main h1').innerText()).includes('Your pieces deserve a better shop window')
-    && /invite-only/.test(await p.locator('main').innerText())
+    && /invite only/.test(await p.locator('main').innerText())
     && links.length === 2 && links.every(([h, t, r]) => h === IG && t === '_blank' && /noopener/.test(r))
     && await p.locator('main #login-form, main #signin, main .stage-dashboard').count() === 0;
 }
