@@ -1006,6 +1006,10 @@ input:user-invalid,select:user-invalid,textarea:user-invalid{border-color:var(--
 .share-button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .detail-copy>.share-button{justify-self:start}
 .store-stats li.store-share{padding:0;border:0;background:none}
+/* The pre-rendered text is for search engines and visitors without JavaScript. The app replaces it, so
+   visitors never see it flash; it shows anyway if the app hasn't started after 4 seconds. */
+.js .prerender{visibility:hidden;animation:prerender-fallback 0s 4s forwards}
+@keyframes prerender-fallback{to{visibility:visible}}
 .prerender{max-width:720px;margin:0 auto;padding:24px 20px;font-size:var(--fs-s);color:var(--ink-2)}
 .prerender h1{color:var(--ink)}
 .prerender img{display:block;max-width:100%;height:auto;margin:12px 0;border-radius:var(--r-field)}

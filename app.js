@@ -658,7 +658,8 @@
       window.scrollTo(0, 0);
       return;
     }
-    if (!window.FINDS_DATA.loadedAt && !root.hasAttribute('data-prerendered')) {
+    if (!window.FINDS_DATA.loadedAt) {
+      root.removeAttribute('data-prerendered');
       document.body.classList.toggle('home-view', route === 'home');
       root.innerHTML = loadingState(route);
       root.setAttribute('aria-busy', 'true');
