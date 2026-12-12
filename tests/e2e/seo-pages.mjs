@@ -46,7 +46,7 @@ if (sold) {
   ok(ld(s.text).find(x => x['@type'] === 'Product')?.offers?.availability === 'https://schema.org/SoldOut' && /\(sold\)/.test(s.text.match(/<title>(.*?)<\/title>/)[1]), 'a sold piece says sold in its title and structured data');
 }
 const shop = await get(`s/${SID}/`);
-ok(shop.status === 200 && shop.text.includes(`<link rel="canonical" href="${SITE}s/${SID}/">`) && meta(shop.text, 'og:title') === `${SNAME} | Egyptian fashion shop on Finds`, 'a live shop has its own page with its name as the preview title');
+ok(shop.status === 200 && shop.text.includes(`<link rel="canonical" href="${SITE}s/${SID}/">`) && meta(shop.text, 'og:title') === `${SNAME} | Finds Egypt`, 'a live shop has its own page with its name as the preview title');
 ok(shop.text.includes(`href="p/${PID}/"`), 'the shop page links to its pieces, so crawlers find them');
 ok((await get(meta(shop.text, 'og:image').replace(SITE, ''))).type === 'image/jpeg', 'the shop has its own preview card');
 const home = await get('');
@@ -84,7 +84,7 @@ ok(home.text.includes(`<link rel="alternate" hreflang="ar" href="${SITE}ar/">`) 
 ok(home.text.includes('rel="manifest"') && home.text.includes('rel="apple-touch-icon"'), 'the home page has app icon and manifest metadata');
 const arHome = await get('ar/');
 ok(arHome.status === 200 && /<html lang="ar" dir="rtl">/.test(arHome.text) && arHome.text.includes(`<link rel="canonical" href="${SITE}ar/">`), 'the Arabic home page is right to left with its own canonical address');
-ok(/[؀-ۿ]/.test(arHome.text.match(/<title>(.*?)<\/title>/)[1]) && /[؀-ۿ]/.test(meta(arHome.text, 'description')) && meta(arHome.text, 'og:locale') === 'ar_EG', 'the Arabic home page has an Arabic title, description and locale');
+ok(arHome.text.match(/<title>(.*?)<\/title>/)[1] === 'Finds Egypt' && /[؀-ۿ]/.test(meta(arHome.text, 'description')) && meta(arHome.text, 'og:locale') === 'ar_EG', 'the Arabic home page is titled Finds Egypt with an Arabic description and locale');
 const arPage = await get(`ar/p/${PID}/`);
 ok(arPage.status === 200 && arPage.text.includes(`<link rel="canonical" href="${SITE}ar/p/${PID}/">`) && arPage.text.includes(`<link rel="alternate" hreflang="en" href="${SITE}p/${PID}/">`), 'each piece has an Arabic page linked to its English one');
 ok(page.text.includes(`<link rel="alternate" hreflang="ar" href="${SITE}ar/p/${PID}/">`), 'the English piece page points to its Arabic version');
@@ -92,7 +92,7 @@ const arTitle = arPage.text.match(/<title>(.*?)<\/title>/)[1];
 ok(arTitle.includes('ج.م') && arTitle.endsWith('| Finds Egypt') && /[؀-ۿ]/.test(meta(arPage.text, 'description')), `the Arabic piece page has an Arabic title and description (${arTitle})`);
 ok(ld(arPage.text).some(x => x['@type'] === 'BreadcrumbList') && ld(page.text).some(x => x['@type'] === 'BreadcrumbList'), 'piece pages have breadcrumb data');
 const arShop = await get(`ar/s/${SID}/`);
-ok(arShop.status === 200 && arShop.text.includes(`href="ar/p/${PID}/"`) && /متجر ملابس مصري/.test(arShop.text), 'the Arabic shop page links to Arabic piece pages');
+ok(arShop.status === 200 && arShop.text.includes(`href="ar/p/${PID}/"`) && /محل هدوم مصري/.test(arShop.text), 'the Arabic shop page links to Arabic piece pages');
 ok(!ld(page.text).concat(ld(arPage.text), ld(home.text)).some(x => x.review || x.aggregateRating), 'no review or rating data is claimed in structured data');
 
 // ---------- People using the site ----------
@@ -169,9 +169,9 @@ await a.goto(`${SITE}ar/p/${PID}/`); await a.waitForSelector('.product-detail h1
 ok(await a.evaluate(() => document.documentElement.dir) === 'rtl' && (await a.locator('.product-detail h1').innerText()) === PNAME && apath() === `${sitePath}ar/p/${PID}/`, 'an Arabic piece address opens in Arabic and keeps its address');
 ok(/ج\.م/.test(await a.title()) && await a.evaluate(() => document.querySelector('link[rel=canonical]').href) === `${SITE}ar/p/${PID}/`, 'the Arabic piece keeps an Arabic title and its own canonical after loading');
 await a.click('.detail-shop'); await a.waitForSelector('.storefront h1');
-ok(apath() === `${sitePath}ar/s/${SID}/` && /متجر ملابس مصري/.test(await a.title()), 'in Arabic, the shop link opens the Arabic shop address');
+ok(apath() === `${sitePath}ar/s/${SID}/` && (await a.title()).endsWith('| Finds Egypt') && a.url().includes('/ar/'), 'in Arabic, the shop link opens the Arabic shop address');
 await a.locator('[data-lang-toggle]').first().click(); await a.waitForSelector('.storefront h1'); await a.waitForTimeout(800);
-ok(apath() === `${sitePath}s/${SID}/` && await a.evaluate(() => document.documentElement.dir) !== 'rtl' && (await a.title()).includes('Egyptian fashion shop on Finds'), 'switching to English moves to the English shop address');
+ok(apath() === `${sitePath}s/${SID}/` && await a.evaluate(() => document.documentElement.dir) !== 'rtl' && (await a.title()).endsWith(`${SNAME} | Finds Egypt`.slice(-14)), 'switching to English moves to the English shop address');
 await a.goto(`${SITE}p/${PID}/`); await a.waitForSelector('.product-detail h1');
 await a.locator('[data-lang-toggle]').first().click(); await a.waitForSelector('.product-detail h1'); await a.waitForTimeout(800);
 ok(apath() === `${sitePath}ar/p/${PID}/` && await a.evaluate(() => document.documentElement.dir) === 'rtl', 'switching to Arabic moves to the Arabic piece address');
@@ -191,7 +191,7 @@ await r.goto(`${SITE}p/${PID}/`); await r.waitForSelector('.product-detail h1');
 const liveDesc = await r.evaluate(() => document.querySelector('meta[name="description"]').content);
 ok(liveDesc === desc, `the piece description after loading matches the built page (${liveDesc})`);
 await r.goto(`${SITE}ar/`); await r.waitForSelector('#about-title'); await r.waitForTimeout(800);
-ok(/ما هو Finds/.test(await r.locator('#about-title').innerText()) && /سوق أزياء مصري/.test(await r.locator('.about-finds').innerText()), 'the Arabic home page explains Finds in Arabic');
+ok(/يعني إيه Finds/.test(await r.locator('#about-title').innerText()) && /سوق موضة مصري/.test(await r.locator('.about-finds').innerText()), 'the Arabic home page explains Finds in Arabic');
 await r.close();
 const version = await get('catalogue-version.txt');
 ok(version.status === 200 && /^[0-9a-f]{64}\s*$/.test(version.text), 'the site publishes the catalogue version it was built from, for the hourly rebuild check');

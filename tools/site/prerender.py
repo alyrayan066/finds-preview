@@ -223,10 +223,10 @@ class Cards:
 
 BRAND, BRAND_SEO = 'Finds', 'Finds Egypt'
 HOME = {
-    'en': ('Finds Egypt | Vintage, thrift and independent Egyptian fashion',
+    'en': ('Finds Egypt',
            'One-of-a-kind vintage, thrifted and locally made clothes from independent Egyptian brands and boutiques. '
            'Online fashion shopping in Egypt, starting in Alexandria.'),
-    'ar': ('Finds Egypt | ملابس مصرية فينتاج ومستعملة وبراندات محلية',
+    'ar': ('Finds Egypt',
            'تسوق ملابس أونلاين في مصر: قطع فريدة فينتاج ومستعملة وملابس محلية من براندات ملابس مصرية ومتاجر مستقلة. نبدأ من الإسكندرية.'),
 }
 LOCALE = {'en': 'en_EG', 'ar': 'ar_EG'}
@@ -237,9 +237,9 @@ INTRO = {
            'We are starting in Alexandria and growing across Egypt.',
            'Shops on Finds', 'Pieces on Finds', 'pieces available'),
     'ar': ('Finds: ملابس فنتج ومستعملة وبراندات ملابس مصرية مستقلة',
-           'Finds سوق أزياء مصري لملابس مميزة لا تتكرر. بائعون مستقلون وبراندات محلية مصرية يعرضون ملابس فنتج ومستعملة '
-           'وستريت وير وتصاميمهم الخاصة، وكل قطعة نسخة واحدة فقط. نبدأ من الإسكندرية ونكبر في كل مصر.',
-           'متاجر ملابس مصرية على Finds', 'قطع على Finds', 'قطع متاحة'),
+           'Finds سوق هدوم مصري لقطع مميزة مش بتتكرر. بياعين مستقلين وبراندات مصرية محلية بيعرضوا هدوم فينتج ومستعملة '
+           'وستريت وير وتصميماتهم الخاصة، وكل قطعة نسخة واحدة بس. بنبدأ من إسكندرية وهنكبر في كل مصر.',
+           'محلات هدوم مصرية على Finds', 'قطع على Finds', 'قطع متاحة'),
 }
 
 
@@ -317,7 +317,7 @@ def product_summary_ar(p, shop_name, ar):
     lead = ' · '.join(f for f in facts if f)
     body = clip(p.get('description'), 110)
     sold = p.get('status') != 'available'
-    tail = f'قطعة فريدة من {shop_name}، متجر مصري مستقل على Finds.' if not sold else f'مُباعة. المزيد من {shop_name} على Finds.'
+    tail = f'قطعة فريدة من {shop_name}، محل مصري مستقل على Finds.' if not sold else f'اتباعت. حاجات تانية من {shop_name} على Finds.'
     return clip(' '.join(x for x in [f'{money_ar(p["price"])}.', f'{lead}.' if lead else '', body, tail] if x), 200)
 
 
@@ -453,15 +453,15 @@ def main(argv=None):
             if lang == 'en':
                 offer = (f' {", ".join(k.lower() for k in kinds)}' if kinds else '') + (f' in {", ".join(styles)} style' if styles else '')
                 offer_line = f'Shop{offer} from {shop["name"]}, an independent Egyptian seller on Finds.' if offer else ''
-                title = f'{shop["name"]} | Egyptian fashion shop on Finds'
+                title = f'{shop["name"]} | Finds Egypt'
                 description = clip(' '.join(x for x in [shop.get('description') or f'{shop["name"]}: independent Egyptian fashion shop on Finds.', offer_line] if x), 150) + f' {available} piece{"" if available == 1 else "s"} available.'
                 labels = ('Shops', 'Pieces', 'Sold', 'Finds', 'Home')
             else:
-                title = f'{shop["name"]} | متجر ملابس مصري على Finds'
+                title = f'{shop["name"]} | Finds Egypt'
                 offer = '، '.join(ar.get(k, k) for k in kinds)
-                offer_line = f'تسوق {offer} من {shop["name"]}، متجر ملابس مصري مستقل على Finds.' if offer else ''
-                description = clip(' '.join(x for x in [shop.get('description') or f'{shop["name"]}: متجر ملابس مصري مستقل على Finds.', offer_line] if x), 150) + f' {available} {"قطعة متاحة" if available == 1 else "قطع متاحة"}.'
-                labels = ('المتاجر', 'القطع', 'مُباعة', 'Finds', 'الرئيسية')
+                offer_line = f'اتسوّق {offer} من {shop["name"]}، محل هدوم مصري مستقل على Finds.' if offer else ''
+                description = clip(' '.join(x for x in [shop.get('description') or f'{shop["name"]}: محل هدوم مصري مستقل على Finds.', offer_line] if x), 150) + f' {available} {"قطعة متاحة" if available == 1 else "قطع متاحة"}.'
+                labels = ('المحلات', 'القطع', 'اتباعت', 'Finds', 'الرئيسية')
             listing = ''.join(f'<li><a href="{prefix}p/{esc(urllib.parse.quote(p["id"]))}/">{esc(p["name"])}</a> · {esc(money(p["price"]) if lang == "en" else money_ar(p["price"]))}{" · " + labels[2] if p.get("status") != "available" else ""}</li>'
                               for p in items if SAFE_ID.match(str(p['id'])))
             content = (f'<article class="prerender"><p><a href="{prefix}#/shops">{labels[0]}</a></p><h1>{esc(shop["name"])}</h1>'
@@ -503,9 +503,9 @@ def main(argv=None):
                 alt = f'{p["name"]} from {shop["name"]}, {money(p["price"])}'
                 home_label, price_text = 'Home', money(p['price'])
             else:
-                title = f'{p["name"]} · {money_ar(p["price"])} · {shop["name"]}{" (مُباعة)" if sold else ""} | Finds Egypt'
+                title = f'{p["name"]} · {money_ar(p["price"])} · {shop["name"]}{" (اتباعت)" if sold else ""} | Finds Egypt'
                 description = product_summary_ar(p, shop['name'], ar)
-                state = 'مُباعة' if sold else 'متاحة، قطعة فريدة'
+                state = 'اتباعت' if sold else 'متاحة، قطعة فريدة'
                 keys = [('المقاس', p.get('size')), ('الحالة', ar.get(p.get('condition') or '', p.get('condition'))),
                         ('الستايل', p.get('style')), ('النوع', ar.get(p.get('item_type') or '', p.get('item_type')))]
                 alt = f'{p["name"]} من {shop["name"]}، {money_ar(p["price"])}'

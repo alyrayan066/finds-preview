@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#EEF1F2">
   <meta name="description" content="One-of-a-kind vintage, thrifted and locally made clothes from independent Egyptian brands and boutiques. Online fashion shopping in Egypt, starting in Alexandria.">
-  <meta name="application-name" content="Finds">
-  <meta name="apple-mobile-web-app-title" content="Finds">
+  <meta name="application-name" content="Finds Egypt">
+  <meta name="apple-mobile-web-app-title" content="Finds Egypt">
   <meta name="view-transition" content="same-origin">
   <script>try{localStorage.removeItem('finds-theme');localStorage.removeItem('finds-sidebar');localStorage.removeItem('finds-sidebar-collapsed')}catch{}</script>
-  <title>Finds Egypt | Vintage, thrift and independent Egyptian fashion</title>
+  <title>Finds Egypt</title>
   <link rel="icon" href="images/finds-logo-blue.svg" type="image/svg+xml">
   <link rel="icon" href="images/icon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="images/icon-192.png" type="image/png" sizes="192x192">
@@ -17,9 +17,9 @@
   <link rel="manifest" href="site.webmanifest">
   <link rel="preload" as="font" href="fonts/BricolageGrotesque-Latin-Variable.woff2" type="font/woff2" crossorigin>
   <link rel="preload" as="font" href="fonts/Inter-Latin-Variable.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="finds.css?v=saved-20261208">
-  <script src="i18n-ar.js?v=saved-20261208"></script>
-  <script src="i18n.js?v=saved-20261208"></script>
+  <link rel="stylesheet" href="finds.css?v=storefront-20261211">
+  <script src="i18n-ar.js?v=storefront-20261211"></script>
+  <script src="i18n.js?v=storefront-20261211"></script>
 </head>
 <body>
   <a class="skip-link" href="#page-content">Skip to content</a>
@@ -33,10 +33,10 @@
         </div>
       </div>
       <header class="site-header">
-        <a class="brand" href="#/home" aria-label="Finds home"><img src="images/finds-logo-blue.svg" alt="" width="88" height="53"></a>
+        <a class="brand" href="#/home" aria-label="Finds Egypt home"><svg class="logo-mark" viewBox="156 306 766 461" aria-hidden="true" focusable="false"><use class="logo-letters" href="images/finds-logo-parts.svg#letters"/><use class="logo-star" href="images/finds-logo-parts.svg#star"/></svg></a>
         <nav class="sidebar" id="site-menu" aria-label="Main navigation">
           <div class="sidebar-brand-row">
-            <a class="sidebar-brand" href="#/home" aria-label="Finds home"><img src="images/finds-logo-blue.svg" alt=""></a>
+            <a class="sidebar-brand" href="#/home" aria-label="Finds Egypt home"><svg class="logo-mark" viewBox="156 306 766 461" aria-hidden="true" focusable="false"><use class="logo-letters" href="images/finds-logo-parts.svg#letters"/><use class="logo-star" href="images/finds-logo-parts.svg#star"/></svg></a>
             <button class="drawer-close" id="drawer-close" type="button" aria-label="Close menu">×</button>
           </div>
           <div class="sidebar-nav">
@@ -49,7 +49,7 @@
           <div class="nav-aside">
             <a href="#/saved" data-nav="saved"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.4C1.4 7.6 3.6 4 7.2 4c2 0 3.6 1.1 4.8 2.8C13.2 5.1 14.8 4 16.8 4c3.6 0 5.8 3.6 4.5 7.1-1.8 4.8-9.3 9.4-9.3 9.4z"/></svg><span class="nav-label">Saved</span></a>
             <a href="#/notifications" data-nav="notifications" hidden><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20a2.2 2.2 0 0 0 4 0"/></svg><span class="nav-label">Notifications</span></a>
-            <a href="#/account" data-nav="account"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span class="nav-label">Account</span></a>
+            <a href="#/account" data-nav="dashboard"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span class="nav-label">Dashboard</span></a>
             <button type="button" class="lang-switch" data-lang-toggle translate="no" lang="ar">العربية</button>
             <a href="#/for-sellers" data-nav="for-sellers" class="nav-sell">For sellers</a>
             <a href="#/account/signup" data-nav="signup" class="nav-signup" hidden>Sign up</a>
@@ -71,7 +71,7 @@
           <div class="footer-brand">
             <img class="footer-logo" src="images/finds-logo-blue.svg" alt="Finds">
             <span>Your style. All in one place.</span>
-            <small>Vintage, preloved and locally made pieces from independent Egyptian sellers and brands.</small>
+            <small>Discover a curated selection of independent Egyptian shops, including unique finds from sellers you won’t easily find elsewhere.</small>
             <small class="stage-contact" id="seller-contact"></small>
           </div>
           <nav class="footer-column" aria-label="Shop">
@@ -107,18 +107,20 @@
     <div class="search-results" id="search-results" aria-live="polite"></div>
   </dialog>
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="config.js?v=stage4-20261130"></script>
+  <script src="config.js?v=storefront-20261211"></script>
   <script src="supabase-client.js"></script>
-  <script src="bootstrap.js?v=saved-20261208"></script>
-  <script src="stage4.js?v=saved-20261208"></script>
-  <script src="dashboard.js?v=saved-20261208"></script>
-  <script src="account.js?v=saved-20261208"></script>
-  <script src="orders.js?v=saved-20261208"></script>
-  <script src="notifications.js?v=saved-20261208"></script>
-  <script src="reviews.js?v=saved-20261208"></script>
-  <script src="saved.js?v=saved-20261208"></script>
-  <script src="legal.js?v=saved-20261208"></script>
-  <script src="stats.js?v=saved-20261208"></script>
-  <script src="app.js?v=saved-20261208"></script>
+  <script src="bootstrap.js?v=storefront-20261211"></script>
+  <script src="stage4.js?v=storefront-20261211"></script>
+  <script src="dashboard.js?v=storefront-20261211"></script>
+  <script src="storefront.js?v=storefront-20261211"></script>
+  <script src="messages.js?v=storefront-20261211"></script>
+  <script src="account.js?v=storefront-20261211"></script>
+  <script src="orders.js?v=storefront-20261211"></script>
+  <script src="notifications.js?v=storefront-20261211"></script>
+  <script src="reviews.js?v=storefront-20261211"></script>
+  <script src="saved.js?v=storefront-20261211"></script>
+  <script src="legal.js?v=storefront-20261211"></script>
+  <script src="stats.js?v=storefront-20261211"></script>
+  <script src="app.js?v=storefront-20261211"></script>
 </body>
 </html>

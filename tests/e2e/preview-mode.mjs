@@ -85,7 +85,7 @@ const ar = await ctxPage({}, 'ar');
 await ar.goto(SITE + `#/product/${P1}`); await settle(ar);
 const arStrip = await ar.locator('.preview-strip').innerText();
 ok(/تجريبية/.test(arStrip) && !/Early preview/.test(arStrip), 'the strip is translated into Arabic');
-ok(/الطلب متاح قريبًا/.test(await ar.locator('.order-button').first().innerText()), 'the paused order button is translated into Arabic');
+ok(/الطلب هيفتح قريب/.test(await ar.locator('.order-button').first().innerText()), 'the paused order button is translated into Arabic');
 
 // Phone
 const m = await ctxPage({viewport: {width: 390, height: 844}});

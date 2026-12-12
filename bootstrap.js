@@ -27,20 +27,33 @@
     }
     return result;
   }
-  const CACHE_MS=60000; let pending=null;
-  window.FINDS_INVALIDATE = () => { window.FINDS_DATA.loadedAt=0; };
+  // The catalogue is kept for the whole visit. A page renders from it straight away; once it is
+  // over 30 seconds old it is refreshed in the background and 'finds:catalogue' fires if anything changed.
+  // Any write (an RPC that isn't a read, or an Edge Function call) makes the next load wait for fresh data.
+  const FRESH_MS=30000; let pending=null, stale=false;
+  const READS=new Set(['finds_commission_balances','buyer_orders','site_stats','shop_stats','shop_audience','record_view','my_saved_pieces','my_reviewable_orders','my_followed_shops','finds_system_check','finds_ordering_open','ensure_buyer_profile','admin_status_log','admin_list_admins','admin_accounts']);
+  window.FINDS_WRITES=0;
+  const wrote=()=>{ stale=true; window.FINDS_WRITES+=1; };
+  const client=window.findsClient, rpc=client.rpc.bind(client);
+  client.rpc=(fn,...rest)=>{ if(!READS.has(fn)) wrote(); return rpc(fn,...rest); };
+  const fnProto=Object.getPrototypeOf(client.functions), invoke=fnProto.invoke;
+  fnProto.invoke=function(...args){ wrote(); return invoke.apply(this,args); };
+  window.FINDS_INVALIDATE = () => { stale=true; };
+  const signature=()=>{ const d=window.FINDS_DATA; return JSON.stringify([d.shops,d.products,d.stats,d.orderingOpen]); };
+  const load=()=>{ if(pending) return pending; stale=false; pending=fetchCatalogue().finally(()=>{pending=null}); return pending; };
   window.FINDS_LOAD = async ({force=false}={}) => {
-    const cached=window.FINDS_DATA;
-    if(!force && cached.loadedAt && Date.now()-cached.loadedAt<CACHE_MS) return;
-    if(pending) return pending;
-    pending=fetchCatalogue().finally(()=>{pending=null});
-    return pending;
+    const d=window.FINDS_DATA;
+    if(force || !d.loadedAt || stale) return load();
+    if(Date.now()-d.loadedAt>FRESH_MS && !pending){
+      const before=signature();
+      load().then(()=>{ if(signature()!==before) window.dispatchEvent(new CustomEvent('finds:catalogue')); },()=>{});
+    }
   };
   async function fetchCatalogue() {
     const [shops,products,stats,open] = await Promise.all([allRows('buyer_shops','id'),allRows('buyer_products','id'),allRows('buyer_shop_stats','shop_id').catch(()=>[]),window.findsClient.rpc('finds_ordering_open').then(r=>r.error?true:r.data!==false,()=>true)]);
     shops.sort((a,b)=>a.sort_order-b.sort_order || a.id.localeCompare(b.id));
     const d=window.FINDS_DATA;
-    d.shops=shops.map(s=>({id:s.id,name:s.name,description:s.description,logo:s.logo,cover:s.cover,instagram:s.instagram,deliveryTimes:s.delivery_times,otherCitiesDays:s.other_cities_days,paymentNote:s.payment_note||''}));
+    d.shops=shops.map(s=>({id:s.id,name:s.name,description:s.description,logo:s.logo,cover:s.cover,instagram:s.instagram,deliveryTimes:s.delivery_times,otherCitiesDays:s.other_cities_days,paymentNote:s.payment_note||'',acceptsReturns:s.accepts_returns??null}));
     d.products=products.map(p=>({id:p.id,shop:p.shop_id,name:p.name,price:p.price,size:p.size,condition:p.condition,style:p.style,itemType:p.item_type,status:p.status,image:p.image,alternateImage:p.alternate_image,description:p.description||'',photos:Array.isArray(p.photos)&&p.photos.length?p.photos:[p.image,p.alternate_image].filter(Boolean)}));
     // Both public browsing and seller forms use these same editable lists.
     d.styles=[...config.styles]; d.productTypes=[...config.itemTypes];

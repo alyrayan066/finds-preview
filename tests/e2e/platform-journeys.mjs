@@ -266,14 +266,15 @@ await p.locator('button:has-text("Sign out")').click(); await p.waitForTimeout(1
 ok(await p.locator('#login-form').count() === 1, 'seller signs out');
 await dashboardSignIn(p, sellerEmail, 'SellerPassw0rd!');
 ok(await p.locator('.dash-tabs a[href="#/dashboard/products"]').count() === 1 && await p.locator('.dash-tabs a[href="#/dashboard/sellers"]').count() === 0, 'seller signs back in to a seller-only dashboard');
-// Shop details
-await go(p, '#/dashboard/shop');
-ok(/draft/i.test(await p.locator('main').innerText()), 'the shop page says the shop is a draft');
-const shopForm = p.locator('main form').filter({has: p.locator('[name=description]')}).first();
+// Storefront, edited where buyers see it
+await go(p, `#/shop/${shopId}`, 2500);
+ok(/draft/i.test(await p.locator('.storefront-owner').innerText()), 'the seller’s own storefront says it is a draft');
+await p.click('[data-edit-storefront]'); await p.waitForTimeout(400);
+const shopForm = p.locator('form.storefront-form');
 await shopForm.locator('[name=description]').fill(`Vintage pieces ${stamp}`);
 const insta = shopForm.locator('[name=instagram]'); if (await insta.count()) await insta.fill('journeyshop');
-await shopForm.locator('button:not([type])').last().click(); await confirmDialog(p); await p.waitForTimeout(2500);
-ok(sql(`select description from public.shops where id='${shopId}'`) === `Vintage pieces ${stamp}`, 'seller edits the shop description');
+await shopForm.locator('button[type=submit]').click(); await confirmDialog(p); await p.waitForTimeout(2500);
+ok(sql(`select description from public.shops where id='${shopId}'`) === `Vintage pieces ${stamp}`, 'seller edits the shop description on the storefront');
 // Add a piece with a photo
 await go(p, '#/dashboard/products');
 await p.click('#add-product'); await p.waitForTimeout(800);

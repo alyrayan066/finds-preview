@@ -38,6 +38,17 @@ async function onSellerPage(p) {
 const who = [['logged-out visitor', null], ['buyer', 'buyer@finds.test'], ['seller', 'seller.loop@finds.test'], ['admin', helperEmail], ['owner', 'admin@finds.test']];
 for (const [label, email] of who) {
   const p = await visitor(email);
+  if (label === 'seller') {
+    const sell = p.locator('header .nav-sell');
+    ok((await sell.innerText()).trim() === 'Shop' && /^#\/shop\//.test(await sell.getAttribute('href')), 'seller: the header button is "Shop" and leads to their own storefront');
+    await sell.click(); await p.waitForTimeout(2500);
+    ok(/#\/shop\//.test(p.url()) && await p.locator('[data-storefront-owner]').count() === 1, 'seller: "Shop" opens their storefront with the editing bar');
+    await p.goto(SITE + '#/home'); await p.waitForTimeout(800);
+    await p.click('footer a[href="#/for-sellers"]');
+    ok(await onSellerPage(p), `${label}: footer "For sellers" still opens the public seller page`);
+    await p.context().close();
+    continue;
+  }
   await p.click('header .nav-sell');
   ok(await onSellerPage(p), `${label}: header "For sellers" opens the public seller page and stays there`);
   ok(await p.locator('header .nav-sell[aria-current=page]').count() === 1, `${label}: "For sellers" is marked as the current page`);
@@ -72,15 +83,17 @@ await sp.goto(SITE + '#/for-sellers'); await sp.waitForTimeout(1200);
 await sp.click('main .sell-already a'); await sp.waitForTimeout(2500);
 ok(/Balance/.test(await sp.locator('main').innerText()), 'a signed-in seller still reaches their dashboard from the page');
 await sp.goto(SITE + '#/account'); await sp.waitForTimeout(2000);
-ok(/Seller account/.test(await sp.locator('main').innerText()), 'seller Account link unchanged');
+ok(sp.url().endsWith('#/dashboard') && /Balance/.test(await sp.locator('main').innerText()), 'a seller opening #/account lands straight on their dashboard');
+await sp.goto(SITE + '#/home'); await sp.waitForTimeout(800);
+ok((await sp.locator('a[data-nav=dashboard]').first().innerText()).trim() === 'Dashboard', 'the seller header link reads Dashboard');
 await sp.context().close();
 const bp = await visitor('buyer@finds.test');
-await bp.click('a[data-nav=account]'); await bp.waitForTimeout(2000);
-ok(bp.url().endsWith('#/account') && /Your details/.test(await bp.locator('main').innerText()), 'buyer Account link unchanged');
+await bp.click('a[data-nav=dashboard]'); await bp.waitForTimeout(2000);
+ok(bp.url().endsWith('#/account') && /Your details/.test(await bp.locator('main').innerText()), 'buyer Dashboard link opens their account');
 await bp.context().close();
 const ap = await visitor('admin@finds.test');
-await ap.click('a[data-nav=account]'); await ap.waitForTimeout(2500);
-ok(ap.url().endsWith('#/dashboard') && /Commissions/.test(await ap.locator('main').innerText()), 'admin Account link still opens the admin dashboard');
+await ap.click('a[data-nav=dashboard]'); await ap.waitForTimeout(2500);
+ok(ap.url().endsWith('#/dashboard') && /Commissions/.test(await ap.locator('main').innerText()), 'admin Dashboard link opens the admin dashboard');
 await ap.context().close();
 
 await db.auth.admin.deleteUser(made.user.id);
