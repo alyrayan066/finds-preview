@@ -281,6 +281,7 @@
       <p class="dash-note">Up to 6 photos. The first is the cover. Photos are compressed before upload.</p><p id="photo-status" role="status"></p>
       <div class="rows"><label>Name<input name="name" required maxlength="120" value="${esc(val('name'))}"></label><label>Price (EGP)<input name="price" type="number" min="0" step="1" required value="${esc(val('price'))}"></label><label>Size<select name="size">${sizeOptions(val('size'))}</select></label><label>Condition<select name="condition">${listOptions(conditions, val('condition') || 'Good')}</select></label><label>Style<select name="style">${listOptions(cfg.styles, val('style'), true)}</select></label><label>Item type<select name="item_type">${listOptions(cfg.itemTypes, val('item_type'), true)}</select></label></div>
       <label>Description<textarea name="description" maxlength="2000" rows="4" placeholder="Fabric, fit, measurements, any flaws">${esc(val('description'))}</textarea></label>
+      <label class="dash-check"><input type="checkbox" name="is_thrifted" ${(editing.form?.is_thrifted ?? p.is_thrifted) ? 'checked' : ''}> Thrifted</label>
       <div class="dash-row">${live || p.listing_status === 'archived' ? '' : '<button type="button" class="danger" data-save="draft">Save draft</button>'}<button type="button" data-save="submit">${submitLabel}</button><button type="button" class="danger" data-cancel-edit>Cancel</button></div><p id="save-status" role="status"></p></form>`;
   }
   function bindProducts(root, ctx, page) {
@@ -295,7 +296,7 @@
       if (question && !await ask(...question)) { if (control.tagName === 'SELECT') control.value = ''; return; }
       control.disabled = true;
       const {error} = act === 'publish'
-        ? await c.rpc('seller_save_product', {p: {id: p.id, shop_id: p.shop_id, name: p.name, description: p.description, price: Number(p.price), size: p.size, condition: p.condition, style: p.style, item_type: p.item_type, photos: p.photos || [], submit: true}})
+        ? await c.rpc('seller_save_product', {p: {id: p.id, shop_id: p.shop_id, name: p.name, description: p.description, price: Number(p.price), size: p.size, condition: p.condition, style: p.style, item_type: p.item_type, is_thrifted: p.is_thrifted === true, photos: p.photos || [], submit: true}})
         : await c.rpc('seller_product_action', {p_id: p.id, p_action: act});
       if (error) fail(error); else { say(`“${p.name}” ${done[act] || 'updated'}.`); if (act === 'delete') await removePhotos(p.photos || []); }
       render(root, 'dashboard', page);
@@ -304,7 +305,7 @@
     root.querySelectorAll('[data-status-change]').forEach(sel => sel.onchange = () => { if (sel.value) change(ctx.products.find(x => x.id === sel.dataset.id), sel.value, sel); });
     const form = root.querySelector('#product-form');
     if (!form) return;
-    const keep = () => { editing.form = Object.fromEntries(['name','price','size','condition','style','item_type','description'].map(k => [k, form.elements[k].value])); };
+    const keep = () => { editing.form = {...Object.fromEntries(['name','price','size','condition','style','item_type','description'].map(k => [k, form.elements[k].value])), is_thrifted: form.elements.is_thrifted.checked}; };
     form.querySelectorAll('[data-cancel-edit]').forEach(b => b.onclick = async e => { e.preventDefault(); await removePhotos(editing.uploaded); editing = null; render(root, 'dashboard', page); });
     form.querySelectorAll('[data-move]').forEach(b => b.onclick = () => { keep(); const i = Number(b.dataset.move), j = i + Number(b.dataset.dir); [editing.photos[i], editing.photos[j]] = [editing.photos[j], editing.photos[i]]; render(root, 'dashboard', page); });
     form.querySelectorAll('[data-remove-photo]').forEach(b => b.onclick = () => { keep(); editing.photos.splice(Number(b.dataset.removePhoto), 1); render(root, 'dashboard', page); });

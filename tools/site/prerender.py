@@ -503,7 +503,8 @@ def main(argv=None):
                 title = f'{p["name"]} · {money(p["price"])} · {shop["name"]}{" (sold)" if sold else ""} | Finds Egypt'
                 description = product_summary(p, shop['name'])
                 state = 'Sold' if sold else 'Available, one of a kind'
-                keys = [('Size', p.get('size')), ('Condition', p.get('condition')), ('Style', p.get('style')), ('Piece', p.get('item_type'))]
+                keys = [('Size', p.get('size')), ('Condition', p.get('condition')), ('Style', p.get('style')), ('Piece', p.get('item_type')),
+                        ('Thrifted', 'Yes' if p.get('is_thrifted') is True else None)]
                 alt = f'{p["name"]} from {shop["name"]}, {money(p["price"])}'
                 home_label, price_text = 'Home', money(p['price'])
             else:
@@ -511,7 +512,8 @@ def main(argv=None):
                 description = product_summary_ar(p, shop['name'], ar)
                 state = 'اتباعت' if sold else 'متاحة، قطعة فريدة'
                 keys = [('المقاس', p.get('size')), ('الحالة', ar.get(p.get('condition') or '', p.get('condition'))),
-                        ('الستايل', p.get('style')), ('النوع', ar.get(p.get('item_type') or '', p.get('item_type')))]
+                        ('الستايل', p.get('style')), ('النوع', ar.get(p.get('item_type') or '', p.get('item_type'))),
+                        ('ثريفت', 'أيوه' if p.get('is_thrifted') is True else None)]
                 alt = f'{p["name"]} من {shop["name"]}، {money_ar(p["price"])}'
                 home_label, price_text = 'الرئيسية', money_ar(p['price'])
             lds = [crumbs(lang, [(home_label, pair('')[lang]), (shop['name'], shop_alts[lang]), (p['name'], alts[lang])])]

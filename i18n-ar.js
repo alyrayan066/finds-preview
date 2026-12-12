@@ -571,4 +571,5 @@ window.FINDS_AR = {
 "You get an invite": "بتوصلك دعوة",
 "It's an honour to have you join the Finds team!": "شرف لينا إنك تنضم لفريق Finds!",
 "Thank you": "شكرًا",
+"Thrifted": "ثريفت",
 };
