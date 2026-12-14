@@ -78,3 +78,67 @@ Each role must have appropriate permissions and access restrictions.
 - Do not repeatedly ask for approval on routine, reversible development tasks.
 - Do not endlessly refine plans once implementation is approved.
 - Prioritize completing the agreed roadmap.
+
+---
+
+# Project status (last updated 2026-12-14)
+
+## What Finds is
+A curated marketplace for one-of-a-kind fashion pieces (vintage, thrifted and locally made) from independent Egyptian sellers, starting in Alexandria. Buyers browse every shop in one place, order a piece, and pay the seller directly. Finds takes 10% commission on completed orders after each shop's first 14 days.
+
+- **Live site:** https://shop.findsegypt.workers.dev (Cloudflare Workers, free plan). Every merge to `main` rebuilds and publishes automatically; a scheduled GitHub workflow also rebuilds hourly.
+- **Backend:** Supabase project `cztyzngwyzjnpltapqve` (Postgres 17, free tier): database, auth, photo storage, Edge Functions and pg_cron jobs.
+- **Repository:** `alyrayan066/finds-preview`. Feature work happens on a `claude/...` branch, then a pull request into `main`.
+
+## How the code is laid out
+- Static site, no framework: plain JS files built by `tools/site/build_site.py` into `_site/` (gitignored).
+  - `app.js`: public pages (home, Shop all, shops, product pages, For sellers).
+  - `dashboard.js`: seller and admin dashboards.
+  - `orders.js`: checkout and tracking. `account.js`: buyer accounts. `bootstrap.js`: data loading, auth links, shared UI (toast, confirm, notice dialogs).
+  - `storefront.js`, `reviews.js`, `saved.js`, `stats.js`, `messages.js`, `notifications.js`, `legal.js`.
+  - `finds.css`: all styling. `i18n.js` and `i18n-ar.js`: Arabic.
+- `tools/site/prerender.py`: writes real HTML pages per piece and shop (`/p/<id>/`, `/s/<id>/`), preview cards and the sitemap during the Cloudflare build.
+- `tools/importer/`: Python product importer (structured JSON in, pieces out) and a desktop console with finance views.
+- `supabase/migrations/`: every database change, each with an undo file in `supabase/rollback/`.
+- `tests/e2e/`: browser and API suites. They need a local Supabase stack (see `tests/e2e/README.md`) and must never run against production.
+
+## Key decisions
+- **Business:** sellers are invite only. They DM Finds on Instagram (@finds.egypt), and an admin sends the invitation; there is no public seller sign-up. Buyers pay sellers directly; Finds never handles buyer money. 10% commission, first 14 days free per shop, no subscriptions.
+- **Sellers publish straight away.** The approval step before publishing was removed (PR #18, "seller independence"); admins can still hide or edit anything.
+- **One piece per order.** The piece is reserved at checkout and released if the order expires or is cancelled.
+- **Security:** Row Level Security on every table. All writes go through `SECURITY DEFINER` functions that check ownership. The public only reads the `buyer_*` views, which hide drafts, archived pieces, non-live shops and sales counts (a shop's completed-order count is visible only to its owner and admins).
+- **Arabic** is a translation layer over the English UI (exact-phrase dictionary in `i18n-ar.js`), not separate templates. Egyptian Arabic, Cairo font. Names and descriptions sellers write stay as written.
+- **Fonts:** self-hosted. Manrope 750 for headings, DM Sans for everything else, logo unchanged.
+- **Thrifted** is an explicit yes/no per piece (`products.is_thrifted`), never guessed from names, descriptions, condition or style.
+- **Shop enquiries** go through Instagram DMs, not email.
+- **Emails** are sent through Gmail SMTP (about 500 a day), English only for now.
+- **Stats** are first-party and aggregate only: no cookies and no personal data kept.
+- **Free tiers only.** The one optional paid item is a custom domain (about 10–40 USD a year), still undecided.
+
+## Done (merged and live)
+- **Marketplace core:** shops, pieces, guest and registered checkout, inventory reservation, order tracking, cancellations, delivery confirmation, returns and reports.
+- **Money:** commission calculation and payment tracking, finance console in the importer.
+- **Accounts:** buyer accounts (addresses, order history, self-service account deletion for every role); seller invites with password setup and a welcome popup.
+- **Dashboards:**
+  - Seller: pieces, orders, storefront editing, stats, reviews, messages with admins.
+  - Admin: sellers, orders, commissions, reviews, stats, settings, including the ordering on/off switch.
+- **Buyer features:** saved pieces and followed shops with batched new-piece notifications; verified-buyer reviews with seller replies and admin moderation; "Verified by Finds" shops.
+- **Discovery:** shareable per-piece and per-shop pages with link previews, sitemap, Google Search Console.
+- **Site-wide:** full Arabic and right-to-left support; legal pages (published as drafts); HTTPS with HSTS.
+- **Recent (PRs #34–#41):** copy updates, logo animation, sizes list, hidden public sales counts, the new font system, the 7-segment seller counter, the Instagram-only contact section, removed dashboard tab descriptions, and the Thrifted badge.
+
+## In progress / known issues
+- **Ordering is switched off.** The site is a public preview and nobody can buy yet.
+- **The catalogue is demo content.** All 13 pieces use placeholder SVG images. Three live shops (Velvet Loop, Sunday Elsewhere, Cobalt Club) are demo shops with no owner. "alyshopss" is a test shop with one test piece. No real photos are uploaded yet.
+- **Security flaw:** `seller_save_shop` lets any signed-in user edit settings of a shop that has no owner (a null owner check). The same flaw was fixed in `seller_save_product` in migration `202612120100_thrifted.sql`. Deleting the demo shops removes the exposure, but the function should be fixed too.
+- **Legal pages** still show "Draft, under review". They need the owner's decisions: business entity and address, governing law, and data-retention periods (see `docs/LEGAL-DRAFTS.md`).
+- **The full e2e suites** (`tests/e2e/`) need a local Supabase stack and haven't been run recently. The importer (`cd tools/importer && python3 -m pytest -q test_finds_import.py`) and finance (`cd tools/importer/console && node --test`) tests are run on every change.
+
+## Next steps
+1. Fix the ownerless-shop check in `seller_save_shop` (small migration with a rollback).
+2. Hide or delete the demo shops and pieces, and clean up the test shop.
+3. Onboard the first real sellers with real photos, and mark thrifted pieces.
+4. Finalise the legal pages, then remove the draft labels.
+5. Run the full e2e suites once against a local Supabase stack before launch.
+6. Switch ordering on.
+7. Later, optional: a custom domain, Arabic order emails.
