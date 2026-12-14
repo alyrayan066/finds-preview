@@ -114,6 +114,15 @@ A curated marketplace for one-of-a-kind fashion pieces (vintage, thrifted and lo
 - **Emails** are sent through Gmail SMTP (about 500 a day), English only for now.
 - **Stats** are first-party and aggregate only: no cookies and no personal data kept.
 - **Free tiers only.** The one optional paid item is a custom domain (about 10–40 USD a year), still undecided.
+- **Header link by role:** signed-out visitors see no dashboard link. Buyers see "Account" (person icon), their only route to orders, addresses and sign-out. Sellers and admins see "Dashboard" (grid icon).
+- **Storefront editing lives on the shop page** (`#/shop/<id>`, "Edit storefront"), not in a dashboard tab. Shop details, delivery times and the returns yes/no are edited there.
+- **Delivery and returns** show as one compact "Delivery & returns" block on shop and piece pages.
+- **Style list:** "90s Vintage" was replaced by "Retro"; Modest, Minimal and Sporty were added.
+- **Admin–seller messaging** is in-app (`finds_messages`, RLS: a seller only sees their own thread), not email.
+- **Light theme only:** `color-scheme: only light` stops phone browsers from force-inverting colours.
+- **Pre-rendered SEO text is hidden from visitors** (`.js .prerender`) and replaced by the loading placeholder. It stays in the HTML for search engines and reappears after 4 s if the app fails to start.
+- **Dashboard cache:** stale-while-revalidate with `FRESH_MS = 2000` in `dashboard.js`. A longer window showed stale data after saves.
+- **Git:** never force-push. After a merge, recreate the working branch from `origin/main`.
 
 ## Done (merged and live)
 - **Marketplace core:** shops, pieces, guest and registered checkout, inventory reservation, order tracking, cancellations, delivery confirmation, returns and reports.
@@ -125,14 +134,22 @@ A curated marketplace for one-of-a-kind fashion pieces (vintage, thrifted and lo
 - **Buyer features:** saved pieces and followed shops with batched new-piece notifications; verified-buyer reviews with seller replies and admin moderation; "Verified by Finds" shops.
 - **Discovery:** shareable per-piece and per-shop pages with link previews, sitemap, Google Search Console.
 - **Site-wide:** full Arabic and right-to-left support; legal pages (published as drafts); HTTPS with HSTS.
+- **PRs #28–#33:**
+  - The improvements brief: storefront editing on the shop page, faster tab switches, hover fix, new style list, title and footer, admin–seller messaging, returns setting, verified mark, review moderation, dashboard clean-up, Egyptian Arabic rewrite.
+  - Header link by role and the Account icon.
+  - Minimal "Delivery & returns" block.
+  - Forced-dark-mode fix.
+  - HTTPS redirect plus HSTS `_headers`.
+  - No flash of the pre-rendered text on load.
 - **Recent (PRs #34–#41):** copy updates, logo animation, sizes list, hidden public sales counts, the new font system, the 7-segment seller counter, the Instagram-only contact section, removed dashboard tab descriptions, and the Thrifted badge.
 
 ## In progress / known issues
 - **Ordering is switched off.** The site is a public preview and nobody can buy yet.
+- **Custom domain:** the address still ends in `workers.dev`. Removing it needs a bought domain (about 10–12 USD a year, e.g. `findsegypt.com` via Cloudflare Registrar), waiting on the owner's decision. Switching means connecting the domain in Cloudflare, updating site links and Supabase auth redirect URLs.
 - **The catalogue is demo content.** All 13 pieces use placeholder SVG images. Three live shops (Velvet Loop, Sunday Elsewhere, Cobalt Club) are demo shops with no owner. "alyshopss" is a test shop with one test piece. No real photos are uploaded yet.
 - **Security flaw:** `seller_save_shop` lets any signed-in user edit settings of a shop that has no owner (a null owner check). The same flaw was fixed in `seller_save_product` in migration `202612120100_thrifted.sql`. Deleting the demo shops removes the exposure, but the function should be fixed too.
 - **Legal pages** still show "Draft, under review". They need the owner's decisions: business entity and address, governing law, and data-retention periods (see `docs/LEGAL-DRAFTS.md`).
-- **The full e2e suites** (`tests/e2e/`) need a local Supabase stack and haven't been run recently. The importer (`cd tools/importer && python3 -m pytest -q test_finds_import.py`) and finance (`cd tools/importer/console && node --test`) tests are run on every change.
+- **The full e2e suites** (`tests/e2e/`) need a local Supabase stack and haven't been run recently. Locally, the Edge Runtime can't fetch npm modules through a TLS-intercepting proxy; the workaround is to run the functions under Node and route `/functions/v1/*` to them. The importer (`cd tools/importer && python3 -m pytest -q test_finds_import.py`) and finance (`cd tools/importer/console && node --test`) tests are run on every change.
 
 ## Next steps
 1. Fix the ownerless-shop check in `seller_save_shop` (small migration with a rollback).
