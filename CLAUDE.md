@@ -86,7 +86,7 @@ Each role must have appropriate permissions and access restrictions.
 ## What Finds is
 A curated marketplace for one-of-a-kind fashion pieces (vintage, thrifted and locally made) from independent Egyptian sellers, starting in Alexandria. Buyers browse every shop in one place, order a piece, and pay the seller directly. Finds takes 10% commission on completed orders after each shop's first 14 days.
 
-- **Live site:** https://shop.findsegypt.workers.dev (Cloudflare Workers, free plan). Every merge to `main` rebuilds and publishes automatically; a scheduled GitHub workflow also rebuilds hourly.
+- **Live site:** https://shop.findsegypt.workers.dev (Cloudflare Workers, free plan). Every merge to `main` rebuilds and publishes automatically; an hourly GitHub workflow also rebuilds, but only when the public catalogue changed.
 - **Backend:** Supabase project `cztyzngwyzjnpltapqve` (Postgres 17, free tier): database, auth, photo storage, Edge Functions and pg_cron jobs.
 - **Repository:** `alyrayan066/finds-preview`. Feature work happens on a `claude/...` branch, then a pull request into `main`.
 
@@ -123,6 +123,30 @@ A curated marketplace for one-of-a-kind fashion pieces (vintage, thrifted and lo
 - **Pre-rendered SEO text is hidden from visitors** (`.js .prerender`) and replaced by the loading placeholder. It stays in the HTML for search engines and reappears after 4 s if the app fails to start.
 - **Dashboard cache:** stale-while-revalidate with `FRESH_MS = 2000` in `dashboard.js`. A longer window showed stale data after saves.
 - **Git:** never force-push. After a merge, recreate the working branch from `origin/main`.
+- **Hosting:** a Cloudflare Workers static-assets Worker named `shop` (`wrangler.jsonc`). Build command `bash tools/site/cloudflare-build.sh`, deploy command `npx wrangler deploy`. The old GitHub Pages address only forwards to the new one (`.github/workflows/pages.yml` + `tools/site/redirect_site.py`), keeping path, query and hash.
+- **Brand:** "Finds" in the interface, "Finds Egypt" in search titles. Never "Finds Preview".
+- **Search pages:** every home, shop and piece page has an English address and an Arabic `/ar/` twin, linked with `hreflang` (English is `x-default`).
+  - The sitemap lists only live shops and available pieces.
+  - Sold pieces are `noindex,follow`. Drafts and hidden shops return 404.
+  - `Product` structured data appears only when a piece is sold out or ordering is open, so Google is never shown a buyable offer that isn't real.
+  - No reviews or ratings in structured data.
+- **Search Console:** the HTML-tag token lives in `tools/site/google-site-verification.txt` and is emitted on the English home page only.
+- **Ordering switch:** `finds_order_settings.ordering_open` plus the trigger `finds_orders_require_open` on `orders`; admins flip it with "Take new orders". Pages show "Ordering opens soon" while it's off.
+- **Automatic rebuilds:**
+  - Each build publishes `catalogue-version.txt`, a hash of the public `buyer_shops` and `buyer_products` views plus the ordering flag.
+  - The workflow `.github/workflows/cloudflare-rebuild.yml` runs hourly, compares that hash with the live database, and calls the Cloudflare deploy hook (secret `CLOUDFLARE_DEPLOY_HOOK`) only when they differ. So new, edited, sold and removed pieces and shops reach the sitemap within about an hour, with no manual deploys.
+  - Don't add constantly changing columns (view counts, timestamps) to those views, or it will rebuild every hour.
+- **Instagram (@finds.egypt):**
+  - Positioning: a curated marketplace for independent sellers across Egypt, not "vintage and thrift".
+  - Name field "Finds Egypt | Curated Fashion".
+  - Bio:
+    ```
+    Your style. All in one place.
+    Curated independent sellers across Egypt
+    Invite-only · Ordering opens soon
+    بائعون مستقلون مختارون من كل مصر
+    ```
+  - Launch with at least 3 posts, so the first row is full.
 
 ## Done (merged and live)
 - **Marketplace core:** shops, pieces, guest and registered checkout, inventory reservation, order tracking, cancellations, delivery confirmation, returns and reports.
@@ -142,9 +166,26 @@ A curated marketplace for one-of-a-kind fashion pieces (vintage, thrifted and lo
   - HTTPS redirect plus HSTS `_headers`.
   - No flash of the pre-rendered text on load.
 - **Recent (PRs #34–#41):** copy updates, logo animation, sizes list, hidden public sales counts, the new font system, the 7-segment seller counter, the Instagram-only contact section, removed dashboard tab descriptions, and the Thrifted badge.
+- **Hosting and search launch (PRs #23–#27):**
+  - The move to Cloudflare Workers, with the old address forwarding.
+  - Preview mode (ordering paused).
+  - "Finds" branding, English and Arabic search pages, and the sitemap.
+  - A "What is Finds?" section on the home page.
+  - The hourly catalogue rebuild.
+  - The Search Console tag.
+- **Google Search Console:**
+  - Ownership verified and `sitemap.xml` submitted (2026-12-10).
+  - Google's live test of the sitemap passed.
+  - At launch the sitemap held 26 addresses (13 English, 13 Arabic), all returning 200.
+- **Automatic rebuilds are on:** the deploy hook secret is saved. The 2026-12-14 scheduled run logged "Live site is up to date".
 
 ## In progress / known issues
 - **Ordering is switched off.** The site is a public preview and nobody can buy yet.
+- **Google indexing is pending.**
+  - Submitted 2026-12-10, so `site:shop.findsegypt.workers.dev` may show nothing yet.
+  - Manual "Request indexing" hit Google's daily quota; the owner retries `/ar/` and the shop pages when allowed.
+  - Track it in Search Console → Pages. Investigate only if nothing is indexed after about 3 weeks.
+- **Cloudflare development-branch builds** used to fail at the deploy step while production builds from `main` succeeded. The fix is a dashboard setting: `shop` → Settings → Builds → Branch control → untick "Builds for non-production branches". It isn't confirmed whether this was done.
 - **Custom domain:** the address still ends in `workers.dev`. Removing it needs a bought domain (about 10–12 USD a year, e.g. `findsegypt.com` via Cloudflare Registrar), waiting on the owner's decision. Switching means connecting the domain in Cloudflare, updating site links and Supabase auth redirect URLs.
 - **The catalogue is demo content.** All 13 pieces use placeholder SVG images. Three live shops (Velvet Loop, Sunday Elsewhere, Cobalt Club) are demo shops with no owner. "alyshopss" is a test shop with one test piece. No real photos are uploaded yet.
 - **Security flaw:** `seller_save_shop` lets any signed-in user edit settings of a shop that has no owner (a null owner check). The same flaw was fixed in `seller_save_product` in migration `202612120100_thrifted.sql`. Deleting the demo shops removes the exposure, but the function should be fixed too.
@@ -158,4 +199,6 @@ A curated marketplace for one-of-a-kind fashion pieces (vintage, thrifted and lo
 4. Finalise the legal pages, then remove the draft labels.
 5. Run the full e2e suites once against a local Supabase stack before launch.
 6. Switch ordering on.
-7. Later, optional: a custom domain, Arabic order emails.
+   When switching ordering on, also check Search Console after the next rebuild: pieces then gain `Product` structured data.
+7. Instagram launch (owner): update the name and bio, then publish at least 3 posts (a pieces carousel, the intro slides, the video with the business partner) before sharing the account.
+8. Later, optional: a custom domain, Arabic order emails.
