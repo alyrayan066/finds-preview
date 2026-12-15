@@ -117,7 +117,7 @@
   const head = (title, text) => `<div class="checkout-head"><h1>${title}</h1><p>${text}</p></div>`;
 
   async function render(root, page = '') {
-    root.innerHTML = '<section class="checkout saved-page"><p class="loading-line" role="status">Loading…</p></section>';
+    root.innerHTML = `<section class="checkout saved-page">${window.FINDS_LOADER('Loading…')}</section>`;
     await whenReady();
     if (page === 'shops') return shopsPage(root);
     let rows;

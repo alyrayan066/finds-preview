@@ -37,9 +37,9 @@ class Captions(unittest.TestCase):
         self.assertIsNone(fi.SIZE.search('oversized fit'))
 
     def test_condition_and_type(self):
-        self.assertEqual(fi.condition_from('Worn once, like new'), 'Like new')
-        self.assertEqual(fi.condition_from('NWT never worn'), 'New with tags')
-        self.assertEqual(fi.condition_from('used, small stain'), 'Worn')
+        self.assertEqual(fi.condition_from('Worn once, like new'), 'Very Good')
+        self.assertEqual(fi.condition_from('NWT never worn'), 'New')
+        self.assertEqual(fi.condition_from('used, small stain'), 'OK')
         self.assertIsNone(fi.condition_from('cute'))
         self.assertEqual(fi.type_from('cute baby tee'), 'T-shirts')
         self.assertEqual(fi.type_from('mini skirt'), 'Skirts')
@@ -70,7 +70,7 @@ class Prepare(unittest.TestCase):
                         'condition': 'like new', 'type': 'skirts', 'style': '90s vintage', 'images': ['a.jpg', 'b.png']})
         self.assertEqual(it.status, 'ready')
         self.assertEqual(it.ref, 'ig:AAA111')
-        self.assertEqual(it.data['condition'], 'Like new')
+        self.assertEqual(it.data['condition'], 'Very Good')
         self.assertEqual(it.data['item_type'], 'Skirts')
         self.assertEqual(it.data['style'], '90s Vintage')
         self.assertEqual(len(it.images), 2)

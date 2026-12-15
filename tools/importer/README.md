@@ -84,8 +84,8 @@ See `example/velvet-loop.json` for a fuller file.
 | `price` | Yes, unless the caption has it | EGP. Prices outside 20 to 100,000 are rejected as likely mistakes. |
 | `name` | Yes, unless the caption has it | Otherwise taken from the first line of the caption. |
 | `caption` | No | Used to fill in anything missing (price, name, size, condition, type), and to skip sold posts. |
-| `size`, `condition`, `type`, `style`, `description` | No | `condition` is one of New with tags, Like new, Good, Worn; if missing it's read from the caption or set to Good (and flagged). `type` and `style` must match the site's lists in `config.js`. |
-| `is_thrifted` | No | `true` marks the piece as thrifted (it shows a Thrifted badge). Missing means not thrifted. It is never guessed from the caption; a value that isn't yes or no is left unmarked and flagged. |
+| `size`, `condition`, `type`, `style`, `description` | No | `condition` is one of New, Very Good, Good, OK (the older New with tags, Like new and Worn are still read, as New, Very Good and OK); if missing it's read from the caption or set to Good (and flagged). `type` and `style` must match the site's lists in `config.js`. |
+| `is_thrifted` | No | Kept for older files and stored, but no longer shown on the site: the condition tells buyers whether a piece is thrifted (New is not; Very Good, Good and OK are). A value that isn't yes or no is left unmarked and flagged. |
 | `sold`, `status` | No | `"sold": true` or `"status": "sold"` skips the entry. |
 | `posted_at` | No | Date of the post, used with `--max-age-days`. |
 

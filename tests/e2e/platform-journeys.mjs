@@ -283,8 +283,8 @@ await go(p, '#/dashboard/products');
 await p.click('#add-product'); await p.waitForTimeout(800);
 const ed = p.locator('main form').first();
 await ed.locator('[name=name]').fill(`Journey coat ${stamp}`); await ed.locator('[name=price]').fill('650');
-await ed.locator('[name=size]').fill('L');
-await ed.locator('[name=condition]').selectOption('Like new');
+await ed.locator('[name=size]').selectOption('L');
+await ed.locator('[name=condition]').selectOption('Very Good');
 const typeField = ed.locator('[name=item_type]'); if (await typeField.evaluate(e => e.tagName) === 'SELECT') await typeField.selectOption({index: 1}); else await typeField.fill('Coat');
 const jpeg = Buffer.from(execFileSync('python3', ['-c', `import sys,struct,zlib
 from io import BytesIO

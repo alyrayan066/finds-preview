@@ -73,7 +73,7 @@ const phone = '015' + String(Date.now()).slice(-8);
 sql('delete from public.order_request_limits');
 await go(m, `#/order/${pid}`);
 const f = m.locator('#order-form');
-ok(/اختار المدينة/.test(await f.locator('[name=city]').innerText()), 'the city list is in Arabic');
+ok(/اختار/.test(await f.locator('[name=city]').innerText()) && /إسكندرية/.test(await f.locator('[name=city]').innerText()), 'the city list is in Arabic');
 await f.locator('[name=name]').fill('سارة Test');
 await f.locator('[name=phone]').fill(phone);
 await f.locator('[name=email]').fill(`ar-guest-${run}@example.com`);

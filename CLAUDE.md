@@ -109,7 +109,9 @@ A curated marketplace for one-of-a-kind fashion pieces (vintage, thrifted and lo
 - **Security:** Row Level Security on every table. All writes go through `SECURITY DEFINER` functions that check ownership. The public only reads the `buyer_*` views, which hide drafts, archived pieces, non-live shops and sales counts (a shop's completed-order count is visible only to its owner and admins).
 - **Arabic** is a translation layer over the English UI (exact-phrase dictionary in `i18n-ar.js`), not separate templates. Egyptian Arabic, Cairo font. Names and descriptions sellers write stay as written.
 - **Fonts:** self-hosted. Manrope 750 for headings, DM Sans for everything else, logo unchanged.
-- **Thrifted** is an explicit yes/no per piece (`products.is_thrifted`), never guessed from names, descriptions, condition or style.
+- **Conditions** are New, Very Good, Good and OK, and the condition alone tells buyers whether a piece is thrifted (New = not thrifted; the rest = thrifted). There is no Thrifted badge. `products.is_thrifted` is kept in the database but nothing shows or edits it. Saves and imports still accept the old names (New with tags, Like new, Worn) and store the new ones.
+- **Product codes** (`products.code`, e.g. FN-013) are made by the database and shown only in seller and admin dashboards and in order emails. They are not in the public `buyer_products` view and never shown on public pages. Order numbers are FN- plus 5 digits; product codes are FN- plus 3.
+- **Product pages** don't show the style, the product code, an "Available" pill or a Thrifted badge. Styles stay on cards and in Shop all filters.
 - **Shop enquiries** go through Instagram DMs, not email.
 - **Emails** are sent through Gmail SMTP (about 500 a day), English only for now.
 - **Stats** are first-party and aggregate only: no cookies and no personal data kept.
@@ -121,6 +123,11 @@ A curated marketplace for one-of-a-kind fashion pieces (vintage, thrifted and lo
 - **Admin–seller messaging** is in-app (`finds_messages`, RLS: a seller only sees their own thread), not email.
 - **Light theme only:** `color-scheme: only light` stops phone browsers from force-inverting colours.
 - **Pre-rendered SEO text is hidden from visitors** (`.js .prerender`) and replaced by the loading placeholder. It stays in the HTML for search engines and reappears after 4 s if the app fails to start.
+- **Loading:** one treatment everywhere, `window.FINDS_LOADER` (bootstrap.js): the Finds logo fixed at the centre of the screen, fading in and out. `inline` keeps it inside a section (reviews).
+- **Phone numbers:** `window.FINDS_PHONE` (bootstrap.js) draws a fixed bold **+20** with the Egyptian flag in front of the box; people type 10 1234 5678 or 010…, and the site sends +2010…. The server (`finds_normalize_phone`) checks it again.
+- **Checkout** is one column of three groups (Contact, Delivery address, Place order) with the piece summary on the right (top on phones). Saved addresses are choosable cards; the map pin is an optional box.
+- **Commission wording:** "Commission Fees", never "Owed to Finds". Sellers pay on the Balance page: the InstaPay address and the exact amount each have a Copy button. `instaPayLink` in config.js (empty) can hold the owner's own payment link from the InstaPay app (https://ipn.eg/S/...); InstaPay publishes no way to pre-fill an amount, so none is invented.
+- **Account security:** password changes need the current password, checked on the server by `change_my_password` (5 tries per 15 minutes), and sign out every other session. Account deletion is a separate red section, folded away, needing the password, the typed word DELETE (checked on the server) and a tick; sellers can't delete with open orders or unpaid Commission Fees, and orders and finance records are kept.
 - **Dashboard cache:** stale-while-revalidate with `FRESH_MS = 2000` in `dashboard.js`. A longer window showed stale data after saves.
 - **Git:** never force-push. After a merge, recreate the working branch from `origin/main`.
 - **Hosting:** a Cloudflare Workers static-assets Worker named `shop` (`wrangler.jsonc`). Build command `bash tools/site/cloudflare-build.sh`, deploy command `npx wrangler deploy`. The old GitHub Pages address only forwards to the new one (`.github/workflows/pages.yml` + `tools/site/redirect_site.py`), keeping path, query and hash.
@@ -193,6 +200,7 @@ A curated marketplace for one-of-a-kind fashion pieces (vintage, thrifted and lo
 - **The full e2e suites** (`tests/e2e/`) need a local Supabase stack and haven't been run recently. Locally, the Edge Runtime can't fetch npm modules through a TLS-intercepting proxy; the workaround is to run the functions under Node and route `/functions/v1/*` to them. The importer (`cd tools/importer && python3 -m pytest -q test_finds_import.py`) and finance (`cd tools/importer/console && node --test`) tests are run on every change.
 
 ## Next steps
+0. Owner: turn on custom SMTP and the account security switches in the Supabase dashboard (docs/SUPABASE-AUTH-EMAIL.md). Until then buyer sign-up emails only reach Supabase team members.
 1. Fix the ownerless-shop check in `seller_save_shop` (small migration with a rollback).
 2. Hide or delete the demo shops and pieces, and clean up the test shop.
 3. Onboard the first real sellers with real photos, and mark thrifted pieces.

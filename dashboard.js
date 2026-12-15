@@ -2,7 +2,7 @@
   const c = window.findsClient, cfg = window.FINDS_CONFIG;
   const esc = x => String(x ?? '').replace(/[&<>"']/g, a => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
   const cities = ['Cairo','Giza','Alexandria','Dakahlia','Red Sea','Beheira','Fayoum','Gharbia','Ismailia','Menofia','Minya','Qalyubia','New Valley','Suez','Aswan','Assiut','Beni Suef','Port Said','Damietta','Sharkia','South Sinai','Kafr El Sheikh','Matrouh','Luxor','Qena','North Sinai','Sohag'];
-  const conditions = ['New with tags','Like new','Good','Worn'];
+  const conditions = ['New','Very Good','Good','OK'];
   const sampleDelivery = s => s.delivery_is_sample === true || (s.delivery_is_sample == null && ['velvet-loop','cobalt-club','sunday-elsewhere'].includes(s.id) && s.other_cities_days === '3-5' && Array.isArray(s.delivery_times) && s.delivery_times.length === 2 && s.delivery_times.some(d => d.city === 'Alexandria' && d.days === '1-2') && s.delivery_times.some(d => d.city === 'Cairo' && d.days === '2-3'));
   const cityOptions = value => cities.map(s => `<option ${s === value ? 'selected' : ''}>${esc(s)}</option>`).join('');
   // A piece saved before the size list existed keeps its old size as an extra choice until the seller picks a new one.
@@ -75,12 +75,15 @@
   }
   function passwordPage(root, session) {
     const link = window.FINDS_LINK;
+    // Setting a password without the current one is only for invitation and reset links (the email proves who it is).
+    if (!link && !window.FINDS_INVITE_RETURN && session) { location.replace('#/dashboard/account'); return; }
     const canSet = !!link || !!session;
-    root.innerHTML = `<section class="stage-dashboard is-solo"><p class="dash-kicker">Your Finds account</p><h1>Set your password</h1>${msg(true)}${canSet ? `${link ? '<p>Choose a password for your Finds account. You’ll use it to sign in on this website and in the Finds Importer app.</p>' : ''}<form id="password-form"><label>New password<input name="password" type="password" minlength="8" required autocomplete="new-password"></label><button>Save password</button></form>` : `${notice ? '' : '<p>This link has expired or is invalid. Ask for a new one.</p>'}<p>Already set your password? <a href="#/dashboard">Sign in to your dashboard</a>.</p>`}</section>`;
+    root.innerHTML = `<section class="stage-dashboard is-solo"><p class="dash-kicker">Your Finds account</p><h1>Set your password</h1>${msg(true)}${canSet ? `${link ? '<p>Choose a password for your Finds account. You’ll use it to sign in on this website and in the Finds Importer app.</p>' : ''}<form id="password-form"><label>New password<input name="password" type="password" minlength="8" maxlength="72" required autocomplete="new-password"></label><label>Confirm new password<input name="confirm" type="password" minlength="8" maxlength="72" required autocomplete="new-password"></label><button>Save password</button></form>` : `${notice ? '' : '<p>This link has expired or is invalid. Ask for a new one.</p>'}<p>Already set your password? <a href="#/dashboard">Sign in to your dashboard</a>.</p>`}</section>`;
     notice = '';
     const form = root.querySelector('#password-form');
     if (form) form.onsubmit = async e => {
       e.preventDefault();
+      if (form.password.value !== form.confirm.value) { window.FINDS_UI.toast('The two passwords don’t match.', 'error'); form.confirm.focus(); return; }
       const button = form.querySelector('button'); button.disabled = true;
       const joining = (link?.type || window.FINDS_INVITE_TYPE) === 'invite';
       if (link) {
@@ -179,6 +182,7 @@
   }
   function orderCard(o, ctx) {
     const shop = ctx.allShops.find(s => s.id === o.shop_id);
+    const code = ctx.products.find(p => p.id === o.product_id)?.code || '';
     const timeline = (ctx.events || []).filter(e => e.order_id === o.id);
     const flags = [];
     if (['confirmed', 'preparing'].includes(o.status) && ctx.settings && hoursSince(o.created_at) > ctx.settings.preparing_overdue_days * 24) flags.push(`<strong class="stage-warning">Ordered over ${ctx.settings.preparing_overdue_days} days ago and not in transit yet</strong>`);
@@ -186,7 +190,7 @@
     const reached = stepIndex(o.status);
     const progress = reached < 0 ? '' : `<ol class="mini-steps" aria-label="Step ${reached + 1} of ${steps.length}: ${esc(orderLabels[o.status] || o.status)}">${steps.map((k, i) => `<li class="${i <= reached ? 'is-done' : ''}"></li>`).join('')}</ol>`;
     return `<article class="dash-order" data-order="${o.id}" data-number="${esc(o.order_number)}" data-status="${esc(o.status)}">
-      <header><div><h3><small>${esc(o.order_number)}</small><span dir="auto">${esc(o.product_name)}</span></h3><p class="dash-meta">${ctx.admin ? `<span dir="auto">${esc(shop?.name || o.shop_id)}</span> · ` : ''}${money(o.price)} · ordered ${esc(when(o.created_at))}</p></div><span class="order-badge status-${esc(o.status)}">${esc(orderLabels[o.status] || o.status)}</span></header>
+      <header><div><h3><small>${esc(o.order_number)}</small><span dir="auto">${esc(o.product_name)}</span></h3><p class="dash-meta">${code ? `<span class="dash-code">${esc(code)}</span> · ` : ''}${ctx.admin ? `<span dir="auto">${esc(shop?.name || o.shop_id)}</span> · ` : ''}${money(o.price)} · ordered ${esc(when(o.created_at))}</p></div><span class="order-badge status-${esc(o.status)}">${esc(orderLabels[o.status] || o.status)}</span></header>
       ${progress}${flags.join('')}
       ${nextStep(o, ctx)}
       ${o.status === 'disputed' ? `<div class="dash-callout is-danger"><strong>Buyer reported: ${esc((o.dispute_reason || 'other').replace(/_/g, ' '))}</strong>${o.dispute_message ? `<p>“${esc(o.dispute_message)}”</p>` : ''}<p>${ctx.admin ? 'The buyer and the seller settle this between them: the buyer can withdraw the report, or the seller can accept the return.' : 'Contact the buyer to sort it out. If you take the piece back, accept the return. If the buyer is happy after all, they withdraw the report and the order completes.'}</p></div>` : ''}
@@ -257,7 +261,7 @@
     const control = moves.length
       ? `<label class="dash-status-menu"><span class="visually-hidden">Change status of ${esc(p.name)}</span><select data-status-change data-id="${esc(p.id)}"><option value="" selected>Change status…</option>${moves.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>`
       : '<small class="dash-locked">Locked while the order is in progress</small>';
-    return `<tr data-name="${esc(p.name.toLowerCase())}" data-state="${state}"><td>${thumb(p.photos?.[0] || p.image)}</td><td><strong>${esc(p.name)}</strong><br><small class="dash-piece-meta">${money(p.price)} · Size ${esc(p.size || '—')}${ctx.audience?.saves?.[p.id] ? ` · Saved by ${ctx.audience.saves[p.id]}` : ''}${ctx.admin && ctx.showShopCol ? ` · ${esc(ctx.allShops.find(s => s.id === p.shop_id)?.name || '')}` : ''}</small></td><td class="dash-state"><span class="piece-state is-${state}">${stateLabels[state]}</span><small class="dash-state-hint">${stateHints[state]}</small></td><td class="dash-actions">${control}<button type="button" data-edit="${esc(p.id)}">Edit</button>${canDelete ? `<button type="button" class="danger" data-product-act="delete" data-id="${esc(p.id)}">Delete</button>` : ''}</td></tr>`;
+    return `<tr data-name="${esc(`${p.name} ${p.code || ''}`.toLowerCase())}" data-state="${state}"><td>${thumb(p.photos?.[0] || p.image)}</td><td><strong>${esc(p.name)}</strong><br><small class="dash-piece-meta">${p.code ? `<span class="dash-code">${esc(p.code)}</span> · ` : ''}${money(p.price)} · Size ${esc(p.size || '—')}${ctx.audience?.saves?.[p.id] ? ` · Saved by ${ctx.audience.saves[p.id]}` : ''}${ctx.admin && ctx.showShopCol ? ` · ${esc(ctx.allShops.find(s => s.id === p.shop_id)?.name || '')}` : ''}</small></td><td class="dash-state"><span class="piece-state is-${state}">${stateLabels[state]}</span><small class="dash-state-hint">${stateHints[state]}</small></td><td class="dash-actions">${control}<button type="button" data-edit="${esc(p.id)}">Edit</button>${canDelete ? `<button type="button" class="danger" data-product-act="delete" data-id="${esc(p.id)}">Delete</button>` : ''}</td></tr>`;
   }
   function productsPage(ctx) {
     if (editing) return productEditor(ctx);
@@ -265,7 +269,7 @@
     const names = {all: 'All', forsale: 'For sale', sold: 'Sold', draft: 'Drafts', archived: 'Archived'};
     const list = ctx.products.filter(filters[productFilter] || filters.all);
     if (!ctx.shop) return '<p class="dash-empty">No shop assigned yet.</p>';
-    return `<div class="dash-toolbar"><button type="button" id="add-product">Add a piece</button><label class="dash-search"><span class="visually-hidden">Search pieces</span><input id="product-search" type="search" value="${esc(productSearch)}" placeholder="Search pieces"></label></div>
+    return `<div class="dash-toolbar"><button type="button" id="add-product">Add a piece</button><label class="dash-search"><span class="visually-hidden">Search pieces</span><input id="product-search" type="search" value="${esc(productSearch)}" placeholder="Search by name or code"></label></div>
       <div class="dash-chips" role="group" aria-label="Filter products">${Object.keys(names).map(k => `<button type="button" class="dash-chip" data-pfilter="${k}" aria-pressed="${k === productFilter}">${names[k]} <span>${ctx.products.filter(filters[k]).length}</span></button>`).join('')}</div>
       ${list.length ? `<div class="stage-table"><table class="products-table"><thead><tr><th><span class="visually-hidden">Photo</span></th><th>Piece</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>${list.map(p => productRow(p, ctx)).join('')}</tbody></table></div>` : `<p class="dash-empty">${productFilter === 'all' ? 'No pieces yet. Add your first piece to start selling.' : 'No pieces with this status.'}</p>`}`;
   }
@@ -275,13 +279,12 @@
     const val = k => editing.form?.[k] ?? p[k] ?? '';
     const photos = editing.photos;
     const submitLabel = live ? 'Save changes' : p.listing_status === 'archived' ? 'Save' : 'Publish';
-    return `<form id="product-form" class="dash-editor"><a href="#" data-cancel-edit><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 7-7m-7 7 7 7"/></svg> Back to products</a><h2>${p.id ? 'Edit piece' : 'Add a piece'}</h2>
+    return `<form id="product-form" class="dash-editor"><a href="#" data-cancel-edit><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 7-7m-7 7 7 7"/></svg> Back to products</a><h2>${p.id ? 'Edit piece' : 'Add a piece'}</h2>${p.code ? `<p class="dash-note">Product code <span class="dash-code">${esc(p.code)}</span></p>` : ''}
       <div class="dash-photos" aria-label="Photos">${photos.map((u, i) => `<figure><img src="${esc(window.FINDS_PREVIEW(u))}" data-full="${esc(u)}" onerror="this.onerror=null;this.src=this.dataset.full" alt="Photo ${i + 1}" loading="lazy">${i === 0 ? '<figcaption>Cover</figcaption>' : ''}<div class="dash-photo-tools"><button type="button" class="danger" data-move="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move photo ${i + 1} earlier">←</button><button type="button" class="danger" data-move="${i}" data-dir="1" ${i === photos.length - 1 ? 'disabled' : ''} aria-label="Move photo ${i + 1} later">→</button><button type="button" class="danger" data-remove-photo="${i}" aria-label="Remove photo ${i + 1}">×</button></div></figure>`).join('')}
         ${photos.length < 6 ? `<label class="dash-photo-add">Add photos<input type="file" id="photo-input" accept="image/*" multiple></label>` : ''}</div>
       <p class="dash-note">Up to 6 photos. The first is the cover. Photos are compressed before upload.</p><p id="photo-status" role="status"></p>
       <div class="rows"><label>Name<input name="name" required maxlength="120" value="${esc(val('name'))}"></label><label>Price (EGP)<input name="price" type="number" min="0" step="1" required value="${esc(val('price'))}"></label><label>Size<select name="size">${sizeOptions(val('size'))}</select></label><label>Condition<select name="condition">${listOptions(conditions, val('condition') || 'Good')}</select></label><label>Style<select name="style">${listOptions(cfg.styles, val('style'), true)}</select></label><label>Item type<select name="item_type">${listOptions(cfg.itemTypes, val('item_type'), true)}</select></label></div>
       <label>Description<textarea name="description" maxlength="2000" rows="4" placeholder="Fabric, fit, measurements, any flaws">${esc(val('description'))}</textarea></label>
-      <label class="dash-check"><input type="checkbox" name="is_thrifted" ${(editing.form?.is_thrifted ?? p.is_thrifted) ? 'checked' : ''}> Thrifted</label>
       <div class="dash-row">${live || p.listing_status === 'archived' ? '' : '<button type="button" class="danger" data-save="draft">Save draft</button>'}<button type="button" data-save="submit">${submitLabel}</button><button type="button" class="danger" data-cancel-edit>Cancel</button></div><p id="save-status" role="status"></p></form>`;
   }
   function bindProducts(root, ctx, page) {
@@ -296,7 +299,7 @@
       if (question && !await ask(...question)) { if (control.tagName === 'SELECT') control.value = ''; return; }
       control.disabled = true;
       const {error} = act === 'publish'
-        ? await c.rpc('seller_save_product', {p: {id: p.id, shop_id: p.shop_id, name: p.name, description: p.description, price: Number(p.price), size: p.size, condition: p.condition, style: p.style, item_type: p.item_type, is_thrifted: p.is_thrifted === true, photos: p.photos || [], submit: true}})
+        ? await c.rpc('seller_save_product', {p: {id: p.id, shop_id: p.shop_id, name: p.name, description: p.description, price: Number(p.price), size: p.size, condition: p.condition, style: p.style, item_type: p.item_type, photos: p.photos || [], submit: true}})
         : await c.rpc('seller_product_action', {p_id: p.id, p_action: act});
       if (error) fail(error); else { say(`“${p.name}” ${done[act] || 'updated'}.`); if (act === 'delete') await removePhotos(p.photos || []); }
       render(root, 'dashboard', page);
@@ -305,7 +308,7 @@
     root.querySelectorAll('[data-status-change]').forEach(sel => sel.onchange = () => { if (sel.value) change(ctx.products.find(x => x.id === sel.dataset.id), sel.value, sel); });
     const form = root.querySelector('#product-form');
     if (!form) return;
-    const keep = () => { editing.form = {...Object.fromEntries(['name','price','size','condition','style','item_type','description'].map(k => [k, form.elements[k].value])), is_thrifted: form.elements.is_thrifted.checked}; };
+    const keep = () => { editing.form = {...Object.fromEntries(['name','price','size','condition','style','item_type','description'].map(k => [k, form.elements[k].value]))}; };
     form.querySelectorAll('[data-cancel-edit]').forEach(b => b.onclick = async e => { e.preventDefault(); await removePhotos(editing.uploaded); editing = null; render(root, 'dashboard', page); });
     form.querySelectorAll('[data-move]').forEach(b => b.onclick = () => { keep(); const i = Number(b.dataset.move), j = i + Number(b.dataset.dir); [editing.photos[i], editing.photos[j]] = [editing.photos[j], editing.photos[i]]; render(root, 'dashboard', page); });
     form.querySelectorAll('[data-remove-photo]').forEach(b => b.onclick = () => { keep(); editing.photos.splice(Number(b.dataset.removePhoto), 1); render(root, 'dashboard', page); });
@@ -492,7 +495,7 @@
       const escalated = o.filter(x => x.cancel_request_status === 'open' && hoursSince(x.cancel_requested_at) > (ctx.settings?.cancel_request_escalate_hours || 24));
       const attention = o.filter(x => x.status === 'disputed' || escalated.includes(x));
       const totalOwed = (ctx.balances || []).reduce((t, b) => t + Math.max(0, Number(b.balance)), 0);
-      return `${unreadLine(ctx)}<div class="dash-stats">${stat(o.filter(x => x.status === 'disputed').length, 'problems reported', '#/dashboard/orders', true)}${stat(o.filter(x => activeStatuses.includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.paymentsToConfirm || 0, 'payments to confirm', '#/dashboard/commissions', true)}<a class="dash-stat${totalOwed ? '' : ' is-zero'}" href="#/dashboard/commissions"><strong class="is-money">${money(totalOwed)}</strong><span>owed to Finds</span></a>${stat(ctx.allShops.filter(s => s.status === 'live').length, 'live shops', '#/dashboard/sellers')}</div>
+      return `${unreadLine(ctx)}<div class="dash-stats">${stat(o.filter(x => x.status === 'disputed').length, 'problems reported', '#/dashboard/orders', true)}${stat(o.filter(x => activeStatuses.includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.paymentsToConfirm || 0, 'payments to confirm', '#/dashboard/commissions', true)}<a class="dash-stat${totalOwed ? '' : ' is-zero'}" href="#/dashboard/commissions"><strong class="is-money">${money(totalOwed)}</strong><span>Commission Fees</span></a>${stat(ctx.allShops.filter(s => s.status === 'live').length, 'live shops', '#/dashboard/sellers')}</div>
         ${liveNoStart.length ? `<p class="stage-warning">Live shops without a commission start date: <span dir="auto">${liveNoStart.map(s => esc(s.name)).join(', ')}</span>. Set it on the Commissions page.</p>` : ''}
         ${pipeline(o, 'Orders across Finds')}
         <h2>Orders to watch</h2><p class="dash-note">Reported problems and unanswered cancellation requests. The buyer and the seller settle these; you can follow along.</p>${attention.length ? attention.map(x => orderCard(x, ctx)).join('') : '<p class="dash-empty">Nothing to watch right now.</p>'}`;
@@ -501,35 +504,25 @@
     const bal = Number((ctx.balances || []).find(b => b.shop_id === ctx.shop?.id)?.balance || 0);
     const askReturns = ctx.shop && ctx.shop.accepts_returns == null ? `<div class="dash-callout returns-ask"><strong>Do you accept returns?</strong><p>Buyers see your answer on your storefront, next to the delivery times. You can change it any time when you edit your storefront.</p><div class="dash-row"><button type="button" data-returns="true">Yes, I accept returns</button><button type="button" class="danger" data-returns="false">No returns</button></div></div>` : '';
     return `${ctx.shop?.status === 'draft' ? '<p class="dash-note">Your shop is a draft and not visible to buyers yet. Add pieces now; Finds will set your shop live.</p>' : ''}${askReturns}${unreadLine(ctx)}
-      <div class="dash-stats">${stat(o.filter(x => x.status === 'confirmed').length, 'new orders to send', '#/dashboard/orders', true)}${stat(o.filter(x => ['preparing','shipped','delivered'].includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.products.filter(p => p.listing_status === 'published' && p.status === 'available').length, 'pieces for sale', '#/dashboard/products')}${stat(o.filter(x => x.status === 'completed').length, 'completed sales', '#/dashboard/balance')}${ctx.audience ? stat(ctx.audience.followers, ctx.audience.followers === 1 ? 'Follower' : 'Followers', '#/dashboard/stats') : ''}<a class="dash-stat${bal > 0 ? '' : ' is-zero'}" href="#/dashboard/balance"><strong class="is-money">${owed(bal)}</strong><span>${bal < 0 ? 'credit with Finds' : 'owed to Finds'}</span></a></div>
+      <div class="dash-stats">${stat(o.filter(x => x.status === 'confirmed').length, 'new orders to send', '#/dashboard/orders', true)}${stat(o.filter(x => ['preparing','shipped','delivered'].includes(x.status)).length, 'orders in progress', '#/dashboard/orders')}${stat(ctx.products.filter(p => p.listing_status === 'published' && p.status === 'available').length, 'pieces for sale', '#/dashboard/products')}${stat(o.filter(x => x.status === 'completed').length, 'completed sales', '#/dashboard/balance')}${ctx.audience ? stat(ctx.audience.followers, ctx.audience.followers === 1 ? 'Follower' : 'Followers', '#/dashboard/stats') : ''}<a class="dash-stat${bal > 0 ? '' : ' is-zero'}" href="#/dashboard/balance"><strong class="is-money">${owed(bal)}</strong><span>${bal < 0 ? 'credit with Finds' : 'Commission Fees'}</span></a></div>
       ${pipeline(o, 'Where your orders are')}
       <h2>To do</h2>${todo.length ? todo.map(x => orderCard(x, ctx)).join('') : '<p class="dash-empty">You’re all caught up.</p>'}`;
   }
 
   // ---------- Your account ----------
   function accountPage(ctx) {
-    const who = `<article class="stage-panel"><h2>Login</h2><p>Signed in as <strong>${esc(ctx.session.user.email)}</strong>, ${ctx.isOwner ? 'the Finds owner' : ctx.admin ? 'a Finds admin' : 'a seller'}.</p><p><a href="#/set-password">Change your password</a></p></article>`;
+    const role = ctx.admin ? 'admin' : 'seller';
+    const who = `<article class="stage-panel"><h2>Login</h2><p>Signed in as <strong>${esc(ctx.session.user.email)}</strong>, ${ctx.isOwner ? 'the Finds owner' : ctx.admin ? 'a Finds admin' : 'a seller'}.</p></article>
+      <article class="stage-panel"><h2>Change password</h2><form id="change-password" class="dash-password"><p class="dash-note">Enter your current password first. Your other signed-in devices, including the Finds Importer, are signed out.</p>${window.FINDS_SECURITY.passwordFields()}<button type="submit">Change password</button><p class="form-feedback" role="status"></p></form></article>`;
     if (ctx.isOwner) return who + '<article class="stage-panel"><h2>Delete account</h2><p>The owner account can’t be deleted. It is the only account that can add and remove admins.</p></article>';
     const open = ctx.admin ? [] : ctx.orders.filter(o => !['completed', 'returned', 'cancelled'].includes(o.status));
     const owed = ctx.admin ? 0 : ctx.balances.filter(b => ctx.shops.some(s => s.id === b.shop_id)).reduce((t, b) => t + Number(b.balance || 0), 0);
-    const blockers = [open.length ? `You have ${open.length} open order${open.length === 1 ? '' : 's'}. <a href="#/dashboard/orders">Finish or cancel ${open.length === 1 ? 'it' : 'them'}</a> first.` : '', owed > 0 ? `You owe Finds ${money(owed)} in commission. <a href="#/dashboard/balance">Pay it</a> and wait for Finds to confirm it.` : ''].filter(Boolean);
-    const what = ctx.admin
-      ? 'This deletes your admin login straight away. Records you made, like payments you confirmed, are kept and show as made by a deleted account.'
-      : 'This deletes your login straight away. Your shop is hidden from buyers and suspended. Its orders and commission history are kept for Finds’ records, and Finds admins are told.';
-    return who + `<article class="stage-panel account-delete"><h2>Delete account</h2><p>${what} You can’t undo this.</p>${blockers.length ? `<ul class="dash-callout is-danger">${blockers.map(b => `<li>${b}</li>`).join('')}</ul>` : ''}
-      <form id="delete-account"><label>Your password<input name="password" type="password" required autocomplete="current-password"></label><button class="is-danger" type="submit">Delete my account</button></form></article>`;
+    const blockers = [open.length ? `You have ${open.length} open order${open.length === 1 ? '' : 's'}. <a href="#/dashboard/orders">Finish or cancel ${open.length === 1 ? 'it' : 'them'}</a> first.` : '', owed > 0 ? `You have ${money(owed)} in Commission Fees to pay. <a href="#/dashboard/balance">Pay it</a> and wait for Finds to confirm it.` : ''].filter(Boolean);
+    return who + `<article class="stage-panel account-delete">${window.FINDS_SECURITY.deleteSection(role, blockers)}</article>`;
   }
   function bindAccount(root) {
-    const f = root.querySelector('#delete-account');
-    if (!f) return;
-    f.onsubmit = async e => {
-      e.preventDefault();
-      if (!await ask('Delete your account?', 'You can’t undo this. You’ll be signed out and your login stops working straight away.', 'Delete account', true)) return;
-      const b = f.querySelector('button'); b.disabled = true;
-      const {data, error} = await c.rpc('delete_my_account', {p_password: f.elements.password.value});
-      if (error || data?.error) { b.disabled = false; say(error ? cleanError(error) : data.error, true); flush(); return; }
-      await c.auth.signOut({scope: 'local'}); selectedShop = ''; say('Your account has been deleted.'); location.hash = '#/dashboard';
-    };
+    window.FINDS_SECURITY.bindPassword(root.querySelector('#change-password'));
+    window.FINDS_SECURITY.bindDelete(root, () => { selectedShop = ''; say('Your account has been deleted.'); location.hash = '#/dashboard'; });
   }
 
   // ---------- Data and routing ----------
@@ -649,7 +642,7 @@
     let body;
     if (asyncPages.includes(page) || (page === 'shop' && ctx.admin) || (page === 'products' && ctx.admin && !ctx.audience)) {
       const waiting = bodies.get(key);
-      root.innerHTML = shell(ctx, page, `<div class="dash-pending" inert aria-busy="true">${waiting || '<p class="loading-line" role="status">Loading…</p>'}</div>`);
+      root.innerHTML = shell(ctx, page, `<div class="dash-pending" inert aria-busy="true">${waiting || window.FINDS_LOADER('Loading…')}</div>`);
       body = await bodyFor(ctx, page, focus);
       if (my !== seq) return;
       bodies.set(key, body);
@@ -687,7 +680,7 @@
         }
         return;
       }
-      if (!showing) root.innerHTML = '<section class="stage-dashboard is-solo" aria-busy="true"><p class="loading-line" role="status">Loading your dashboard…</p></section>';
+      if (!showing) root.innerHTML = `<section class="stage-dashboard is-solo" aria-busy="true">${window.FINDS_LOADER('Loading your dashboard…')}</section>`;
       else root.querySelector('.stage-dashboard')?.setAttribute('aria-busy', 'true');
       const next = await load(session);
       if (my !== seq) return;

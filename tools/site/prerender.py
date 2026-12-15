@@ -502,24 +502,22 @@ def main(argv=None):
             if lang == 'en':
                 title = f'{p["name"]} · {money(p["price"])} · {shop["name"]}{" (sold)" if sold else ""} | Finds Egypt'
                 description = product_summary(p, shop['name'])
-                state = 'Sold' if sold else 'Available, one of a kind'
-                keys = [('Size', p.get('size')), ('Condition', p.get('condition')), ('Style', p.get('style')), ('Piece', p.get('item_type')),
-                        ('Thrifted', 'Yes' if p.get('is_thrifted') is True else None)]
+                state = 'Sold' if sold else 'Available'
+                keys = [('Size', p.get('size')), ('Condition', p.get('condition')), ('Piece', p.get('item_type'))]
                 alt = f'{p["name"]} from {shop["name"]}, {money(p["price"])}'
                 home_label, price_text = 'Home', money(p['price'])
             else:
                 title = f'{p["name"]} · {money_ar(p["price"])} · {shop["name"]}{" (اتباعت)" if sold else ""} | Finds Egypt'
                 description = product_summary_ar(p, shop['name'], ar)
-                state = 'اتباعت' if sold else 'متاحة، قطعة فريدة'
+                state = 'اتباعت' if sold else 'متاحة'
                 keys = [('المقاس', p.get('size')), ('الحالة', ar.get(p.get('condition') or '', p.get('condition'))),
-                        ('الستايل', p.get('style')), ('النوع', ar.get(p.get('item_type') or '', p.get('item_type'))),
-                        ('ثريفت', 'أيوه' if p.get('is_thrifted') is True else None)]
+                        ('النوع', ar.get(p.get('item_type') or '', p.get('item_type')))]
                 alt = f'{p["name"]} من {shop["name"]}، {money_ar(p["price"])}'
                 home_label, price_text = 'الرئيسية', money_ar(p['price'])
             lds = [crumbs(lang, [(home_label, pair('')[lang]), (shop['name'], shop_alts[lang]), (p['name'], alts[lang])])]
             # Product markup only where it is true: sold pieces say so; available ones only while ordering is open.
             if sold or open_for_orders:
-                ld = {'@context': 'https://schema.org', '@type': 'Product', 'name': p['name'], 'sku': pid,
+                ld = {'@context': 'https://schema.org', '@type': 'Product', 'name': p['name'],
                       'description': clip(p.get('description') or description, 500),
                       'image': [abs_url(site_url, x) for x in photos if not str(x).lower().endswith('.svg')] or [image],
                       'category': p.get('item_type') or None, 'itemCondition': condition_url(p.get('condition')),
