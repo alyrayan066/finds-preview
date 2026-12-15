@@ -35,7 +35,7 @@
       root.innerHTML = '<section class="checkout"><div class="state-panel"><h1>Your notifications</h1><p>Sign in to see updates about your orders.</p><a class="order-button inline-button" href="#/account">Sign in</a></div></section>';
       return;
     }
-    root.innerHTML = '<section class="checkout notifications-page"><p class="loading">Loading notifications…</p></section>';
+    root.innerHTML = `<section class="checkout notifications-page">${window.FINDS_LOADER('Loading notifications…')}</section>`;
     const {data, error} = await c.from('finds_notifications').select('*').order('id', {ascending: false}).limit(100);
     if (error) { root.innerHTML = `<section class="checkout"><p class="message is-error">Notifications couldn’t load. ${esc(error.message)}</p></section>`; return; }
     const unread = data.filter(n => !n.read_at).length;

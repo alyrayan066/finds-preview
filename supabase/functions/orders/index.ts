@@ -24,7 +24,7 @@ const problemText:Record<string,string>={not_received:'Not received',not_as_desc
 type Mail={id:number,kind:string,recipient:string,to:string,order:Record<string,any>};
 function compose(m:Mail,site:string){
  const o=m.order, track=`${site}#/track/${encodeURIComponent(o.number)}`, dash=`${site}#/dashboard/orders`;
- const piece:[string,string][]=[['Order',o.number],['Piece',o.product],['Shop',o.shop],['Price',egp(o.price)]];
+ const piece:[string,string][]=[['Order',o.number],['Piece',o.product],['Product code',o.productCode||''],['Shop',o.shop],['Price',egp(o.price)]];
  const buyer:[string,string][]=[['Buyer',o.buyerName],['Phone',o.phone],['Email',o.buyerEmail||''],['City',o.city],['Address',o.address],...(o.mapLink?[['Map pin',o.mapLink] as [string,string]]:[])];
  const c:Record<string,{subject:string,intro:string[],rows:[string,string][],link:[string,string]}>= {
   placed:{subject:`Order ${o.number} confirmed: ${o.product}`,intro:[`Hi ${o.buyerName}, your order is confirmed and the piece is reserved for you.`,`${o.shop} will contact you on ${o.phone} to arrange payment and delivery.`,'Changed your mind? You can cancel from the tracking page until the order is in transit.'],rows:[...piece,['Delivery to '+o.city,o.deliveryDays==='Not specified'?'The seller will confirm':`${o.deliveryDays} days after payment`],...(o.paymentNote?[['Paying the seller',o.paymentNote] as [string,string]]:[])],link:['Track your order',track]},

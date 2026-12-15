@@ -137,8 +137,8 @@
 
   async function track(root, number = '') {
     number = String(number || '').toUpperCase();
-    root.innerHTML = `<section class="checkout track-page"><div class="checkout-head"><h1>Track your order</h1><p>Enter the order number from your confirmation and the phone number you ordered with.</p></div><form id="track-form" class="finds-form form-narrow">${field('Order number', `<input name="number" value="${esc(number)}" placeholder="FN-00001" required pattern="[Ff][Nn]-[0-9]{5}" autocomplete="off" autocapitalize="characters" spellcheck="false">`)}${field('Phone number', `<input name="phone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="+20">`)}<button class="order-button">Check status</button><p role="status" id="feedback" class="form-feedback"></p></form><div id="order-result"></div></section>`;
-    const form = root.querySelector('#track-form'), output = root.querySelector('#order-result');
+    root.innerHTML = `<section class="checkout track-page"><div class="checkout-head"><h1>Track your order</h1><p>Enter the order number from your confirmation and the phone number you ordered with.</p></div><form id="track-form" class="finds-form form-narrow">${field('Order number', `<input name="number" value="${esc(number)}" placeholder="FN-00001" required pattern="[Ff][Nn]-[0-9]{5}" autocomplete="off" autocapitalize="characters" spellcheck="false">`)}${field('Mobile number', window.FINDS_PHONE.input({required: true}))}<button class="order-button">Check status</button><p role="status" id="feedback" class="form-feedback"></p></form><div id="order-result"></div></section>`;
+    const form = root.querySelector('#track-form'), output = root.querySelector('#order-result'); window.FINDS_PHONE.bind(form);
     const show = (o, act) => { form.hidden = true; output.innerHTML = `<div class="order-detail-wrap">${orderDetail(o)}</div><p class="track-again"><button type="button" class="text-button" id="track-another">Track another order</button></p>`; bindOrderDetail(output.querySelector('.order-detail-wrap'), o, act); root.querySelector('#track-another').onclick = () => { if (location.hash === '#/track') track(root); else location.hash = '#/track'; }; };
     if (number) {
       const mine = await buyerOrder(number);
@@ -149,7 +149,7 @@
       const b = form.querySelector('button'), fb = form.querySelector('#feedback');
       b.disabled = true; setFeedback(fb, 'Checking…', 'pending');
       try {
-        const num = form.elements.number.value.trim().toUpperCase(), phone = form.elements.phone.value;
+        const num = form.elements.number.value.trim().toUpperCase(), phone = window.FINDS_PHONE.value(form.elements.phone.value);
         const o = await call({action:'track', orderNumber:num, phone});
         guestPhone = phone;
         setFeedback(fb, '');
@@ -184,14 +184,47 @@
       const [pr, ad] = await Promise.all([c.from('profiles').select('role,full_name,phone').eq('id', s.user.id).maybeSingle(), c.from('buyer_addresses').select('*').order('is_default', {ascending:false}).order('created_at')]);
       profile = pr.data; addresses = ad.data || [];
     }
-    const localPhone = ph => ph ? ph.replace(/^\+2/, '') : '';
-    const addressFields = [['Area','address-level3'],['Street','address-line1'],['Building',''],['Floor',''],['Apartment',''],['Landmark','']];
-    const required = k => ['area','street','building'].includes(k);
-    root.innerHTML = `<section class="checkout"><a class="back-link" href="#/product/${encodeURIComponent(p.id)}">${back} Back to the piece</a><div class="checkout-head"><h1>Order this piece</h1><p>Tell the seller where it should go. Nothing is charged here: the seller contacts you to arrange payment and delivery.</p>${s ? '' : '<p class="field-hint">Ordering as a guest. <a href="#/account">Sign in</a> to save your details and see your orders in one place.</p>'}</div><div class="checkout-layout"><aside class="checkout-summary" aria-label="Your piece"><div class="summary-photo"><img src="${esc(window.FINDS_PREVIEW ? window.FINDS_PREVIEW(p.image) : p.image)}" data-full="${esc(p.image)}" onerror="this.onerror=null;this.src=this.dataset.full" onload="this.classList.add('is-loaded')" alt="" decoding="async"><span class="tag" aria-hidden="true"><b>${money(p.price)}</b>${p.size ? `<small>Size ${esc(p.size)}</small>` : ''}</span></div><div><p class="summary-shop" dir="auto">${esc(shop?.name || '')}</p><p class="summary-name">${esc(p.name)}</p><p class="summary-meta">${p.size ? `Size ${esc(p.size)}` : ''}</p><p class="summary-price">${money(p.price)}</p>${shop?.paymentNote ? `<p class="summary-meta"><strong>Payment:</strong> <span dir="auto">${esc(shop.paymentNote)}</span></p>` : ''}</div></aside><form id="order-form" class="finds-form"><fieldset><legend>Your details</legend><div class="form-grid">${field('Name', `<input name="name" required minlength="2" maxlength="120" autocomplete="name" value="${esc(profile?.full_name || '')}">`)}${field('Phone', `<input name="phone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="+20" value="${esc(localPhone(profile?.phone))}">`)}${field('Email <small>for your order confirmation</small>', `<input name="email" type="email" required maxlength="254" autocomplete="email" value="${esc(s?.user?.email || '')}">`, ' field-wide')}</div></fieldset><fieldset><legend>Delivery address</legend>${addresses.length ? field('Saved address', `<select id="saved-address"><option value="">Enter a new address</option>${addresses.map(a => `<option value="${a.id}">${esc(a.label || a.area)} · ${esc(a.street)}, ${esc(a.city)}</option>`).join('')}</select>`, ' field-wide') : ''}<div class="form-grid">${field('City / governorate', `<select name="city" required><option value="">Choose city</option>${cities.map(x => `<option>${esc(x)}</option>`).join('')}</select>`, ' field-wide')}${addressFields.map(([x, ac]) => field(`${x}${required(x.toLowerCase()) ? '' : ' <small>Optional</small>'}`, `<input name="${x.toLowerCase()}"${required(x.toLowerCase()) ? ' required' : ''} maxlength="150"${ac ? ` autocomplete="${ac}"` : ''}>`)).join('')}</div>${s ? '<label class="check-row"><input name="save" type="checkbox"><span>Save this address to my account</span></label>' : ''}</fieldset><fieldset><legend>Delivery location <small>Optional</small></legend><p class="field-hint">A map pin helps the courier find your door. It’s shared only with the seller of this piece. You can skip it and use the written address.</p><div class="pin-actions"><button type="button" id="location" class="button-secondary">Use my location</button><button type="button" id="pick-map" class="button-secondary">Choose on the map</button></div><div id="pin-panel" class="pin-panel" hidden><div id="pin-map" class="pin-map" aria-label="Map: drag the pin or tap the map to move it"></div><div class="pin-actions"><button type="button" id="pin-confirm" class="button-secondary">Confirm this location</button><button type="button" id="pin-remove" class="text-button">Remove pin</button></div></div><p id="location-message" class="field-hint" role="status"></p></fieldset><div class="order-rules"><p><strong>Before you order:</strong> you pay the seller directly. Your order is confirmed as soon as you place it. You can cancel it until it’s in transit. After the seller marks your order delivered, you have 3 days to confirm or report a problem.</p></div><label class="check-row"><input name="consent" type="checkbox" required><span>I agree that my name, phone and address are shared with the seller to deliver my order, and that Finds emails me about it.</span></label><button class="order-button">Place order</button><p id="feedback" role="status" class="form-feedback"></p></form></div></section>`;
+    const P = window.FINDS_PHONE;
+    const input = (name, {label, required = false, placeholder = '', ac = '', wide = false, max = 150} = {}) => field(`${label}${required ? '' : ' <small>Optional</small>'}`, `<input name="${name}"${required ? ' required' : ''} maxlength="${max}"${ac ? ` autocomplete="${ac}"` : ''}${placeholder ? ` placeholder="${esc(placeholder)}"` : ''}>`, wide ? ' field-wide' : '');
+    const savedList = addresses.length ? `<div class="saved-addresses" role="radiogroup" aria-label="Saved addresses">${addresses.map((a, i) => `<label class="saved-address"><input type="radio" name="saved-address" value="${a.id}"${i ? '' : ' checked'}><span><b>${esc(a.label || 'Address')}</b><small>${esc([a.area, a.street, a.building && `Bldg ${a.building}`].filter(Boolean).join(', '))} · ${esc(a.city)}</small></span></label>`).join('')}<label class="saved-address is-new"><input type="radio" name="saved-address" value=""><span><b>Use a new address</b></span></label></div>` : '';
+    root.innerHTML = `<section class="checkout checkout-order"><a class="back-link" href="#/product/${encodeURIComponent(p.id)}">${back} Back to the piece</a>
+      <div class="checkout-head"><h1>Checkout</h1><p>Nothing is charged here. The seller contacts you to arrange payment and delivery.</p></div>
+      <div class="checkout-layout">
+        <aside class="checkout-summary" aria-label="Your piece"><div class="summary-photo"><img src="${esc(window.FINDS_PREVIEW ? window.FINDS_PREVIEW(p.image) : p.image)}" data-full="${esc(p.image)}" onerror="this.onerror=null;this.src=this.dataset.full" onload="this.classList.add('is-loaded')" alt="" decoding="async"></div><div class="summary-copy"><p class="summary-shop" dir="auto">${esc(shop?.name || '')}</p><p class="summary-name" dir="auto">${esc(p.name)}</p>${p.size ? `<p class="summary-meta">Size ${esc(p.size)}</p>` : ''}<p class="summary-price">${money(p.price)}</p></div><dl class="summary-lines"><div><dt>Piece</dt><dd>${money(p.price)}</dd></div><div><dt>Delivery</dt><dd>Set by the seller</dd></div><div class="summary-total"><dt>Total, paid to the seller</dt><dd>${money(p.price)} + delivery</dd></div></dl>${shop?.paymentNote ? `<p class="summary-pay"><strong>Paying the seller:</strong> <span dir="auto">${esc(shop.paymentNote)}</span></p>` : ''}</aside>
+        <form id="order-form" class="finds-form checkout-form">
+          ${s ? '' : '<p class="checkout-guest">Ordering as a guest. <a href="#/account">Sign in</a> to use your saved details.</p>'}
+          <fieldset class="checkout-step"><legend>Contact</legend>
+            ${field('Full name', `<input name="name" required minlength="2" maxlength="120" autocomplete="name" placeholder="As the courier should ask for you" value="${esc(profile?.full_name || '')}">`)}
+            ${field('Mobile number', P.input({required: true, value: profile?.phone || ''}))}<p class="field-hint field-tight">The seller calls or messages you on this number to arrange delivery.</p>
+            ${field('Email', `<input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" value="${esc(s?.user?.email || '')}">`)}<p class="field-hint field-tight">Your order confirmation and updates go here.</p>
+          </fieldset>
+          <fieldset class="checkout-step"><legend>Delivery address</legend>
+            ${savedList}
+            <div class="address-fields" id="address-fields">
+              <div class="form-grid">${field('Governorate', `<select name="city" required autocomplete="address-level1"><option value="">Choose</option>${cities.map(x => `<option>${esc(x)}</option>`).join('')}</select>`)}${input('area', {label: 'Area / district', required: true, placeholder: 'e.g. Smouha', ac: 'address-level2'})}</div>
+              ${input('street', {label: 'Street', required: true, placeholder: 'Street name and number', ac: 'address-line1'})}
+              <div class="form-grid form-grid-3">${input('building', {label: 'Building', required: true, placeholder: 'No. or name'})}${input('floor', {label: 'Floor'})}${input('apartment', {label: 'Apartment'})}</div>
+              ${input('landmark', {label: 'Landmark', placeholder: 'e.g. next to the pharmacy'})}
+              ${s ? '<label class="check-row"><input name="save" type="checkbox"><span>Save this address to my account</span></label>' : ''}
+            </div>
+            <div class="pin-block"><div class="pin-head"><p><b>Map pin</b> <small>Optional</small></p><p class="field-hint">Helps the courier find your door. Shared only with this seller.</p></div><div class="pin-actions"><button type="button" id="location" class="button-secondary is-small">Use my location</button><button type="button" id="pick-map" class="button-secondary is-small">Choose on the map</button></div><div id="pin-panel" class="pin-panel" hidden><div id="pin-map" class="pin-map" aria-label="Map: drag the pin or tap the map to move it"></div><div class="pin-actions"><button type="button" id="pin-confirm" class="button-secondary is-small">Confirm this location</button><button type="button" id="pin-remove" class="text-button">Remove pin</button></div></div><p id="location-message" class="field-hint" role="status"></p></div>
+          </fieldset>
+          <div class="checkout-place">
+            <ul class="order-rules"><li>You pay the seller directly, when they contact you.</li><li>Your order is confirmed as soon as you place it. You can cancel until it’s in transit.</li><li>After delivery you have 3 days to confirm it or report a problem.</li></ul>
+            <label class="check-row"><input name="consent" type="checkbox" required><span>I agree that my name, phone and address are shared with the seller to deliver my order, and that Finds emails me about it.</span></label>
+            <button class="order-button">Place order</button><p id="feedback" role="status" class="form-feedback"></p>
+          </div>
+        </form>
+      </div></section>`;
     const f = root.querySelector('#order-form');
     const fill = a => { f.elements.city.value = a?.city || ''; addressKeys.forEach(k => { f.elements[k].value = a?.[k] || ''; }); if (f.elements.save) f.elements.save.checked = false; };
-    const saved = root.querySelector('#saved-address');
-    if (saved) { saved.onchange = () => fill(addresses.find(a => String(a.id) === saved.value)); saved.value = String(addresses[0].id); fill(addresses[0]); }
+    const fields = root.querySelector('#address-fields');
+    const choose = id => { const a = addresses.find(x => String(x.id) === id); fill(a); fields.hidden = !!a; if (!a) f.elements.city.focus(); };
+    root.querySelectorAll('input[name="saved-address"]').forEach(r => r.onchange = () => choose(r.value));
+    if (addresses.length) { fill(addresses[0]); fields.hidden = true; }
+    P.bind(f);
+    // A saved address missing a required detail opens the fields, so the browser can point at it.
+    f.querySelector('.order-button').addEventListener('click', () => { if (fields.hidden && [...fields.querySelectorAll('input,select')].some(x => !x.checkValidity())) fields.hidden = false; });
     let pin = null, map = null, marker = null;
     const requestKey = crypto.randomUUID();
     const panel = root.querySelector('#pin-panel'), msg = root.querySelector('#location-message');
@@ -240,14 +273,14 @@
       button.disabled = true; setFeedback(out, 'Placing order…', 'pending');
       try {
         const address = addressKeys.filter(k => f.elements[k].value.trim()).map(k => `${k[0].toUpperCase() + k.slice(1)}: ${f.elements[k].value.trim()}`).join(', ');
-        result = await call({action:'place', productId:id, name:f.elements.name.value, phone:f.elements.phone.value, email:f.elements.email.value.trim(), city:f.elements.city.value, address, mapLink:pin, requestKey, consent:f.elements.consent.checked});
+        result = await call({action:'place', productId:id, name:f.elements.name.value, phone:P.value(f.elements.phone.value), email:f.elements.email.value.trim(), city:f.elements.city.value, address, mapLink:pin, requestKey, consent:f.elements.consent.checked});
         result = {...result, productName:result.productName || p.name, shopName:result.shopName || shop?.name || '', price:result.price ?? p.price, city:result.city || f.elements.city.value, signedIn:!!s};
         if (s && f.elements.save?.checked) {
           const row = {city:f.elements.city.value}; addressKeys.forEach(k => { row[k] = f.elements[k].value.trim(); });
           row.is_default = !addresses.length;
           await c.from('buyer_addresses').insert(row);
         }
-        if (s && profile?.role === 'buyer' && (!profile.full_name || !profile.phone)) await c.rpc('buyer_save_profile', {p_name: profile.full_name || f.elements.name.value, p_phone: profile.phone || f.elements.phone.value});
+        if (s && profile?.role === 'buyer' && (!profile.full_name || !profile.phone)) await c.rpc('buyer_save_profile', {p_name: profile.full_name || f.elements.name.value, p_phone: profile.phone || P.value(f.elements.phone.value)});
         if (window.FINDS_INVALIDATE) window.FINDS_INVALIDATE();
         location.hash = '#/order-confirmation';
       } catch (err) { setFeedback(out, err.message, 'error'); button.disabled = false; }

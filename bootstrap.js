@@ -121,4 +121,89 @@
     return t.updateCallbackDone.catch(() => {});
   }
   window.FINDS_UI = {toast, confirm: confirmAction, notice, transition, esc};
+  // Sensitive account changes. Both run on the server (change_my_password, delete_my_account), which
+  // checks the current password (5 tries per 15 minutes) and every rule below again; the page only guides.
+  const field = (label, input) => `<label class="field"><span class="field-label">${label}</span>${input}</label>`;
+  const feedback = (el, text, state = '') => { el.textContent = text; el.className = `form-feedback${state ? ` is-${state}` : ''}`; };
+  const plain = e => String(e?.message || e || 'Something went wrong. Please try again.').replace(/^FINDS:/, '');
+  const consequences = {
+    buyer: ['Your login, name, phone and saved addresses are deleted straight away.', 'Saved pieces and followed shops are removed.', 'Orders you placed stay with their sellers so they can deliver them and handle returns. You can still track them with the order number and your phone.'],
+    seller: ['Your login is deleted straight away and you’re signed out everywhere.', 'Your shop is suspended and hidden from buyers. Finds admins are told.', 'Orders, Commission Fees and payment records are kept, as Finds must keep financial records.', 'You can’t delete your account while an order is open or Commission Fees are unpaid.'],
+    admin: ['Your admin login is deleted straight away and you’re signed out everywhere.', 'Records you made, like payments you confirmed, are kept and show as made by a deleted account.']
+  };
+  window.FINDS_SECURITY = {
+    passwordFields: () => `${field('Current password', '<input name="current" type="password" required autocomplete="current-password">')}${field('New password', '<input name="password" type="password" minlength="8" maxlength="72" required autocomplete="new-password">')}${field('Confirm new password', '<input name="confirm" type="password" minlength="8" maxlength="72" required autocomplete="new-password">')}`,
+    bindPassword(form, done) {
+      if (!form) return;
+      form.onsubmit = async e => {
+        e.preventDefault();
+        const out = form.querySelector('.form-feedback'), b = form.querySelector('button'), el = form.elements;
+        if (el.password.value !== el.confirm.value) { feedback(out, 'The two new passwords don’t match.', 'error'); el.confirm.focus(); return; }
+        if (el.password.value === el.current.value) { feedback(out, 'Choose a new password that’s different from your current one.', 'error'); el.password.focus(); return; }
+        b.disabled = true; feedback(out, 'Changing your password…', 'pending');
+        const {data, error} = await window.findsClient.rpc('change_my_password', {p_current: el.current.value, p_new: el.password.value});
+        b.disabled = false;
+        if (error || data?.error) { feedback(out, error ? plain(error) : data.error, 'error'); if (!error) el.current.focus(); return; }
+        form.reset();
+        feedback(out, data.signedOutSessions ? 'Password changed. Your other devices were signed out.' : 'Password changed.', 'success');
+        window.FINDS_UI?.toast('Password changed');
+        done?.();
+      };
+    },
+    // role: buyer, seller or admin. blockers: things to finish first (already HTML).
+    deleteSection(role, blockers = []) {
+      const list = consequences[role] || consequences.buyer;
+      return `<section class="danger-zone" aria-labelledby="delete-title"><h2 id="delete-title">Delete account</h2>
+        <p class="field-hint">Permanently deletes your Finds account. This can’t be undone.</p>
+        <ul class="danger-list">${list.map(x => `<li>${x}</li>`).join('')}</ul>
+        ${blockers.length ? `<ul class="dash-callout is-danger danger-blockers">${blockers.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
+        ${blockers.length ? '' : `<details class="danger-details"><summary>Continue to delete my account</summary>
+          <form id="delete-account" class="finds-form" autocomplete="off">
+            ${field('Your password', '<input name="password" type="password" required autocomplete="current-password">')}
+            ${field('Type DELETE to confirm', '<input name="confirm" required autocomplete="off" autocapitalize="characters" spellcheck="false" pattern="[Dd][Ee][Ll][Ee][Tt][Ee]" placeholder="DELETE">')}
+            <label class="check-row"><input name="understand" type="checkbox" required><span>I understand my account is deleted permanently.</span></label>
+            <button type="submit" class="finds-btn is-danger" disabled>Delete my account</button><p class="form-feedback" role="status"></p>
+          </form></details>`}</section>`;
+    },
+    bindDelete(root, done) {
+      const form = root.querySelector('#delete-account');
+      if (!form) return;
+      const b = form.querySelector('button'), el = form.elements;
+      const ready = () => { b.disabled = !(el.password.value && el.confirm.value.trim().toUpperCase() === 'DELETE' && el.understand.checked); };
+      form.addEventListener('input', ready); form.addEventListener('change', ready);
+      form.onsubmit = async e => {
+        e.preventDefault(); ready(); if (b.disabled) return;
+        const out = form.querySelector('.form-feedback');
+        const sure = window.FINDS_UI ? await window.FINDS_UI.confirm({title: 'Delete your account for good?', body: 'This is the last step. Your login stops working straight away and you’re signed out on every device.', confirm: 'Delete account', cancel: 'Keep my account', danger: true}) : window.confirm('Delete your account for good?');
+        if (!sure) return;
+        b.disabled = true; feedback(out, 'Deleting your account…', 'pending');
+        const {data, error} = await window.findsClient.rpc('delete_my_account', {p_password: el.password.value, p_confirm: el.confirm.value.trim()});
+        if (error || data?.error) { feedback(out, error ? plain(error) : data.error, 'error'); ready(); return; }
+        await window.findsClient.auth.signOut({scope: 'local'});
+        done?.();
+      };
+    }
+  };
+  // Egyptian mobile numbers. The +20 is shown in front of the box, so people type only their number,
+  // with or without the leading 0 (010…, 10…, or a pasted +20…). The server checks the number again.
+  const egDigits = v => { let d = String(v || '').replace(/[^0-9]/g, ''); if (d.startsWith('0020')) d = d.slice(4); else if (d.startsWith('20') && d.length === 12) d = d.slice(2); return d.replace(/^0/, ''); };
+  const egFlag = '<svg class="phone-flag" viewBox="0 0 18 12" aria-hidden="true" focusable="false"><rect width="18" height="4" fill="#CE1126"/><rect y="4" width="18" height="4" fill="#fff"/><rect y="8" width="18" height="4" fill="#000"/><circle cx="9" cy="6" r="1.2" fill="#C09300"/></svg>';
+  window.FINDS_PHONE = {
+    // The national part, grouped for reading: 10 1234 5678.
+    local: v => { const d = egDigits(v); return d.length === 10 ? `${d.slice(0, 2)} ${d.slice(2, 6)} ${d.slice(6)}` : d; },
+    // What the server receives: +201012345678, or '' when the box is empty.
+    value: v => { const d = egDigits(v); return d ? `+20${d}` : ''; },
+    valid: v => /^1[0125][0-9]{8}$/.test(egDigits(v)),
+    input: ({name = 'phone', value = '', required = false, id = ''} = {}) => `<span class="phone-field"><span class="phone-prefix" aria-hidden="true">${egFlag}<b>+20</b></span><input${id ? ` id="${esc(id)}"` : ''} name="${esc(name)}" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="10 1234 5678" maxlength="16" data-eg-phone${required ? ' required' : ''} value="${esc(window.FINDS_PHONE.local(value))}" aria-describedby="${esc(name)}-cc"></span><span class="visually-hidden" id="${esc(name)}-cc">Egypt, country code +20</span>`,
+    // Checks each phone box as people leave it, and tidies the spacing.
+    bind: root => root.querySelectorAll('input[data-eg-phone]').forEach(input => {
+      const check = () => { const empty = !input.value.trim(); input.setCustomValidity(empty || window.FINDS_PHONE.valid(input.value) ? '' : 'Enter an Egyptian mobile number, like 10 1234 5678.'); };
+      input.addEventListener('input', check);
+      input.addEventListener('blur', () => { if (window.FINDS_PHONE.valid(input.value)) input.value = window.FINDS_PHONE.local(input.value); check(); });
+      check();
+    })
+  };
+  // One loading treatment for the whole site: the Finds logo, centred on the screen, fading in and out.
+  // inline: true keeps it inside its own section (for a part of a page that loads on its own).
+  window.FINDS_LOADER = (label = 'Loading…', inline = false) => `<div class="finds-loader${inline ? ' is-inline' : ''}" role="status" aria-live="polite"><img class="finds-loader-logo" src="images/finds-logo-blue.svg" alt="" width="766" height="461" decoding="async"><span class="visually-hidden">${esc(label)}</span></div>`;
 })();

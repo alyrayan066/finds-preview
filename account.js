@@ -73,7 +73,7 @@
     currentRoot = root;
     const seq = ++renderSeq;
     const returning = window.FINDS_BUYER_RETURN, linkError = window.FINDS_AUTH_ERROR;
-    root.innerHTML = '<section class="checkout account-page"><p class="loading-line">Loading your account…</p></section>';
+    root.innerHTML = `<section class="checkout account-page">${window.FINDS_LOADER('Loading your account…')}</section>`;
     const {data: {session}} = await c.auth.getSession();
     if (seq !== renderSeq) return;
     if (returning) {
@@ -96,7 +96,7 @@
     root.innerHTML = `<section class="checkout account-page"><div class="checkout-head account-head"><div><h1>Hi${profile?.full_name ? `, ${esc(profile.full_name.split(' ')[0])}` : ' there'}</h1><p>${esc(session.user.email)}</p></div><button type="button" class="button-secondary" id="signout">Sign out</button></div>
       <nav class="account-tabs" aria-label="Account sections">${tabs.map(([k, v]) => `<a href="#/account${k ? '/' + k : ''}"${k === current ? ' aria-current="page"' : ''}>${v}</a>`).join('')}</nav>
       ${noticeHtml()}
-      <div id="account-body"><p class="loading-line">Loading…</p></div></section>`;
+      <div id="account-body">${window.FINDS_LOADER('Loading…')}</div></section>`;
     notice = ''; noticeError = false;
     root.querySelector('#signout').onclick = async () => { await c.auth.signOut(); notice = 'Signed out.'; go(''); };
     const body = root.querySelector('#account-body');
@@ -108,10 +108,11 @@
 
   function newPassword(root) {
     root.innerHTML = `<section class="checkout account-page account-auth-page"><div class="checkout-head"><h1>Choose a new password</h1><p>You’re signed in from the link in your email. Pick a new password to finish.</p></div>
-      <form id="new-password" class="finds-form">${field('New password', '<input name="password" type="password" minlength="8" required autocomplete="new-password">')}<p class="field-hint">At least 8 characters.</p><button class="order-button">Save password</button><p class="form-feedback" role="status"></p></form></section>`;
+      <form id="new-password" class="finds-form">${field('New password', '<input name="password" type="password" minlength="8" maxlength="72" required autocomplete="new-password">')}${field('Confirm new password', '<input name="confirm" type="password" minlength="8" maxlength="72" required autocomplete="new-password">')}<p class="field-hint">At least 8 characters.</p><button class="order-button">Save password</button><p class="form-feedback" role="status"></p></form></section>`;
     const f = root.querySelector('#new-password');
     f.onsubmit = async e => {
       e.preventDefault(); const out = f.querySelector('.form-feedback'), b = f.querySelector('.order-button');
+      if (f.elements.password.value !== f.elements.confirm.value) { setFeedback(out, 'The two passwords don’t match.', 'error'); f.elements.confirm.focus(); return; }
       b.disabled = true; setFeedback(out, 'Saving…', 'pending');
       const {error} = await c.auth.updateUser({password: f.elements.password.value});
       if (error) { setFeedback(out, cleanError(error), 'error'); b.disabled = false; return; }
@@ -131,24 +132,19 @@
 
   function details(body, profile, session) {
     const pendingEmail = session.user.new_email;
-    body.innerHTML = `<form id="details" class="finds-form form-narrow"><h2>Your details</h2>${field('Name', `<input name="name" maxlength="120" autocomplete="name" value="${esc(profile?.full_name || '')}">`)}${field('Phone', `<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+20" value="${esc((profile?.phone || '').replace(/^\+2/, ''))}">`)}<p class="field-hint">Used to fill in your orders. Your phone is only shared with the seller of an order you place.</p><button class="order-button">Save details</button><p class="form-feedback" role="status"></p></form>
+    body.innerHTML = `<form id="details" class="finds-form form-narrow"><h2>Your details</h2>${field('Name', `<input name="name" maxlength="120" autocomplete="name" value="${esc(profile?.full_name || '')}">`)}${field('Mobile number', window.FINDS_PHONE.input({value: profile?.phone || ''}))}<p class="field-hint">Used to fill in your orders. Your phone is only shared with the seller of an order you place.</p><button class="order-button">Save details</button><p class="form-feedback" role="status"></p></form>
       <form id="email" class="finds-form form-narrow"><h2>Email</h2>${field('Email address', `<input name="email" type="email" required autocomplete="email" value="${esc(session.user.email)}">`)}<p class="field-hint">${pendingEmail ? `Waiting for you to confirm ${esc(pendingEmail)}. Check that inbox for the link.` : 'We send order updates and sign-in links here.'}</p><button class="order-button">Change email</button><p class="form-feedback" role="status"></p></form>
-      <form id="password" class="finds-form form-narrow"><h2>Password</h2>${field('New password', '<input name="password" type="password" minlength="8" required autocomplete="new-password">')}<p class="field-hint">At least 8 characters.</p><button class="order-button">Change password</button><p class="form-feedback" role="status"></p></form>
-      <form id="delete-account" class="finds-form form-narrow account-delete"><h2>Delete account</h2><p class="field-hint">This deletes your login, saved details and addresses. Orders you’ve placed stay with their sellers so they can deliver them and handle returns, and you can still track them with the order number and your phone.</p>${field('Your password', '<input name="password" type="password" required autocomplete="current-password">')}<button class="finds-btn is-danger">Delete my account</button><p class="form-feedback" role="status"></p></form>`;
-    const f = body.querySelector('#details'), em = body.querySelector('#email'), pw = body.querySelector('#password'), del = body.querySelector('#delete-account');
-    del.onsubmit = async e => {
-      e.preventDefault(); const out = del.querySelector('.form-feedback'), b = del.querySelector('button');
-      const sure = window.FINDS_UI ? await window.FINDS_UI.confirm({title: 'Delete your account?', body: 'You can’t undo this. Your saved details and addresses are deleted straight away.', confirm: 'Delete account', cancel: 'Keep my account', danger: true}) : window.confirm('Delete your account? You can’t undo this.');
-      if (!sure) return;
-      b.disabled = true; setFeedback(out, 'Deleting…', 'pending');
-      const {data, error} = await c.rpc('delete_my_account', {p_password: del.elements.password.value});
-      if (error || data?.error) { setFeedback(out, error ? cleanError(error) : data.error, 'error'); b.disabled = false; return; }
-      await c.auth.signOut({scope: 'local'}); notice = 'Your account has been deleted.'; go('');
-    };
+      <section class="account-security form-narrow" aria-labelledby="security-title"><h2 id="security-title">Password</h2>
+        <form id="password" class="finds-form"><p class="field-hint">For your security, enter your current password first. Other devices signed in to your account are signed out.</p>${field('Current password', '<input name="current" type="password" required autocomplete="current-password">')}${field('New password', '<input name="password" type="password" minlength="8" maxlength="72" required autocomplete="new-password">')}${field('Confirm new password', '<input name="confirm" type="password" minlength="8" maxlength="72" required autocomplete="new-password">')}<p class="field-hint">At least 8 characters. Forgot your current password? Sign out and use “Forgot your password?”.</p><button class="order-button">Change password</button><p class="form-feedback" role="status"></p></form>
+      </section>
+      ${window.FINDS_SECURITY.deleteSection('buyer')}`;
+    const f = body.querySelector('#details'), em = body.querySelector('#email'), pw = body.querySelector('#password');
+    window.FINDS_SECURITY.bindDelete(body, async () => { notice = 'Your account has been deleted and you’ve been signed out.'; go(''); });
+    window.FINDS_PHONE.bind(f);
     f.onsubmit = async e => {
       e.preventDefault(); const out = f.querySelector('.form-feedback');
       setFeedback(out, 'Saving…', 'pending');
-      const {error} = await c.rpc('buyer_save_profile', {p_name: f.elements.name.value, p_phone: f.elements.phone.value});
+      const {error} = await c.rpc('buyer_save_profile', {p_name: f.elements.name.value, p_phone: window.FINDS_PHONE.value(f.elements.phone.value)});
       setFeedback(out, error ? cleanError(error) : 'Details saved.', error ? 'error' : 'success');
       if (!error) { const h = document.querySelector('.account-head h1'), first = f.elements.name.value.trim().split(' ')[0]; if (h) h.textContent = first ? `Hi, ${first}` : 'Hi there'; }
     };
@@ -161,13 +157,7 @@
       if (data?.user?.email?.toLowerCase() === value.toLowerCase()) { setFeedback(out, 'Email changed.', 'success'); const p = document.querySelector('.account-head p'); if (p) p.textContent = value; return; }
       setFeedback(out, `We sent a confirmation link to ${value}. Your email changes once you open it.`, 'success');
     };
-    pw.onsubmit = async e => {
-      e.preventDefault(); const out = pw.querySelector('.form-feedback');
-      setFeedback(out, 'Saving…', 'pending');
-      const {error} = await c.auth.updateUser({password: pw.elements.password.value});
-      setFeedback(out, error ? cleanError(error) : 'Password changed.', error ? 'error' : 'success');
-      if (!error) pw.reset();
-    };
+    window.FINDS_SECURITY.bindPassword(pw);
   }
 
   const addressText = a => [a.area, a.street, a.building && `Building ${a.building}`, a.floor && `Floor ${a.floor}`, a.apartment && `Apt ${a.apartment}`, a.landmark && `Near ${a.landmark}`].filter(Boolean).map(esc).join(', ');

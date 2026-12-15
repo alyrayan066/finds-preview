@@ -31,7 +31,10 @@ MAX_PHOTOS = 6
 MAX_UPLOAD = 3 * 1024 * 1024
 MAX_DOWNLOAD = 15 * 1024 * 1024
 MIN_PRICE, MAX_PRICE = 20, 100_000
-CONDITIONS = ['New with tags', 'Like new', 'Good', 'Worn']
+CONDITIONS = ['New', 'Very Good', 'Good', 'OK']
+# The condition tells buyers whether a piece is thrifted: New is not, Very Good, Good and OK are.
+# Older files may still use the earlier names; they map one to one.
+CONDITION_ALIASES = {'newwithtags': 'New', 'likenew': 'Very Good', 'worn': 'OK'}
 # Same list as sizes in config.js. Other spellings sellers use are matched to it.
 SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'One Size', 'Not specified']
 SIZE_ALIASES = {'xsmall': 'XS', 'extrasmall': 'XS', 'small': 'S', 'medium': 'M', 'large': 'L', 'xlarge': 'XL', 'extralarge': 'XL',
@@ -47,10 +50,10 @@ PRICE_BEFORE = re.compile(r'(?:' + CURRENCY + r'|price|السعر|بسعر)\s*[:
 SIZE = re.compile(r'(?<![a-z])(?:size|sz|مقاس)\s*[:=\-]?\s*([A-Za-z0-9/.]{1,8}(?:\s*-\s*[A-Za-z0-9/.]{1,8})?)', re.IGNORECASE)
 IG_POST = re.compile(r'instagram\.com/(?:[^/]+/)?(?:p|reel|tv)/([A-Za-z0-9_-]+)', re.IGNORECASE)
 CONDITION_WORDS = [
-    ('New with tags', r'new\s+with\s+tags|nwt|brand\s+new|جديد\s+بالتيكت'),
-    ('Like new', r'like\s+new|mint|excellent\s+condition|worn\s+once|كالجديد|زي\s+الجديد'),
-    ('Worn', r'(?<!like )worn|used|fair\s+condition|signs\s+of\s+wear|مستعمل'),
-    ('Good', r'good\s+condition|great\s+condition|very\s+good|حالة\s+(?:كويسة|ممتازة)'),
+    ('New', r'new\s+with\s+tags|nwt|brand\s+new|جديد\s+بالتيكت'),
+    ('Very Good', r'like\s+new|mint|excellent\s+condition|very\s+good|worn\s+once|كالجديد|زي\s+الجديد'),
+    ('OK', r'(?<!like )worn|used|fair\s+condition|signs\s+of\s+wear|مستعمل'),
+    ('Good', r'good\s+condition|great\s+condition|حالة\s+(?:كويسة|ممتازة)'),
 ]
 TYPE_WORDS = [
     ('T-shirts', r't-?shirts?|tees?\b'), ('Jeans', r'jeans|denim\s+pants'), ('Hoodies', r'hoodies?|sweatshirts?'),
@@ -343,7 +346,8 @@ def prepare(index: int, raw, base: Path, options: dict, max_age_days: int | None
         item.notes.append('No size')
 
     cond_raw = str(pick(raw, 'condition') or '')
-    condition = match_option(cond_raw, CONDITIONS) or condition_from(cond_raw) or condition_from(caption)
+    condition = (match_option(cond_raw, CONDITIONS) or CONDITION_ALIASES.get(re.sub(r'[^a-z0-9]', '', cond_raw.lower()))
+                 or condition_from(cond_raw) or condition_from(caption))
     if not condition:
         condition = 'Good'
         item.notes.append('Condition not stated; set to Good')

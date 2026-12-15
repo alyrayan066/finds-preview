@@ -39,19 +39,19 @@ SHOPS = [
 
 # shop, name, price, size, condition, style, type, photo number, publish?
 PIECES = [
-    ('test-velvet-loop', 'TEST Plaid wool mini skirt', 450, 'M', 'Like new', 'Retro', 'Skirts', 1, True),
+    ('test-velvet-loop', 'TEST Plaid wool mini skirt', 450, 'M', 'Very Good', 'Retro', 'Skirts', 1, True),
     ('test-velvet-loop', 'TEST Black mesh long-sleeve top', 300, 'S', 'Good', 'Y2K', 'Tops', 2, True),
     ('test-velvet-loop', 'TEST Cream cable-knit cardigan', 650, 'L', 'Good', 'Old Money', 'Knitwear', 3, True),
-    ('test-velvet-loop', 'TEST Washed denim jacket', 900, 'M', 'Worn', 'Streetwear', 'Blazers', 4, True),
-    ('test-velvet-loop', 'TEST Lace-trim slip dress', 700, 'S', 'Like new', 'Coquette', 'Dresses', 5, True),
-    ('test-velvet-loop', 'TEST Faded band tee', 250, 'L', 'Worn', 'Grunge', 'T-shirts', 6, True),
-    ('test-velvet-loop', 'TEST Pinstripe blazer (draft)', 1100, 'M', 'New with tags', 'Old Money', 'Blazers', 7, False),
+    ('test-velvet-loop', 'TEST Washed denim jacket', 900, 'M', 'OK', 'Streetwear', 'Blazers', 4, True),
+    ('test-velvet-loop', 'TEST Lace-trim slip dress', 700, 'S', 'Very Good', 'Coquette', 'Dresses', 5, True),
+    ('test-velvet-loop', 'TEST Faded band tee', 250, 'L', 'OK', 'Grunge', 'T-shirts', 6, True),
+    ('test-velvet-loop', 'TEST Pinstripe blazer (draft)', 1100, 'M', 'New', 'Old Money', 'Blazers', 7, False),
     ('test-sunday-elsewhere', 'TEST Linen button-up shirt', 400, 'M', 'Good', 'Old Money', 'Shirts', 8, True),
     ('test-sunday-elsewhere', 'TEST Baggy cargo trousers', 550, 'L', 'Good', 'Streetwear', 'Trousers', 9, True),
-    ('test-sunday-elsewhere', 'TEST Ruffle blouse', 350, 'S', 'Like new', 'Coquette', 'Blouses', 10, True),
+    ('test-sunday-elsewhere', 'TEST Ruffle blouse', 350, 'S', 'Very Good', 'Coquette', 'Blouses', 10, True),
     ('test-sunday-elsewhere', 'TEST Oversized grey hoodie', 480, 'XL', 'Good', 'Streetwear', 'Hoodies', 11, True),
     ('test-cobalt-club', 'TEST Low-rise flare jeans (draft)', 600, '28', 'Good', 'Y2K', 'Jeans', 12, False),
-    ('test-cobalt-club', 'TEST Corset top (draft)', 380, 'S', 'Like new', 'Y2K', 'Tops', 1, False),
+    ('test-cobalt-club', 'TEST Corset top (draft)', 380, 'S', 'Very Good', 'Y2K', 'Tops', 1, False),
 ]
 
 

@@ -192,7 +192,7 @@
     const ending = F.calendar(m, 30);
     shell('dashboard', top('Dashboard', `How Finds is doing, ${esc(p.label.toLowerCase())}. Everything here is actual recorded data.`, periodPicker() + updated()) + `
       <section class="hero">
-        <div class="tag-wrap"><div class="owed-tag"><div class="lbl">Owed to Finds right now</div><div class="amount">${esc(fmtW(k.outstanding))}</div>
+        <div class="tag-wrap"><div class="owed-tag"><div class="lbl">Commission Fees due now</div><div class="amount">${esc(fmtW(k.outstanding))}</div>
           <div class="meta">${owing.length ? `<b>${owing.length}</b> shop${owing.length === 1 ? '' : 's'} owe${owing.length === 1 ? 's' : ''} money${overdue.length ? `, <b>${overdue.length}</b> overdue` : ''}.` : 'Nobody owes Finds anything.'}<br>Collected so far: <b>${esc(fmt(k.collectedAll))}</b>${k.credits ? `<br>Credits held for shops: <b>${esc(fmt(-k.credits))}</b>` : ''}${k.pendingReported.length ? `<br><b>${k.pendingReported.length}</b> payment${k.pendingReported.length === 1 ? '' : 's'} reported, waiting for you` : ''}</div>
           <a class="btn small" href="#/collections">Open collections</a></div></div>
         <div class="right-stack">

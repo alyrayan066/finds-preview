@@ -186,12 +186,12 @@ await arc.close();
 // ---------- What a crawler sees after running the page (home explainer, piece description) ----------
 const r = await b.newPage();
 await r.goto(SITE); await r.waitForSelector('#about-title');
-ok(/Egyptian fashion marketplace/.test(await r.locator('.about-finds').innerText()), 'the home page explains what Finds is once the app has loaded');
+ok(/curated marketplace bringing together independent Egyptian brands/.test(await r.locator('.about-finds').innerText()), 'the home page explains what Finds is once the app has loaded');
 await r.goto(`${SITE}p/${PID}/`); await r.waitForSelector('.product-detail h1');
 const liveDesc = await r.evaluate(() => document.querySelector('meta[name="description"]').content);
 ok(liveDesc === desc, `the piece description after loading matches the built page (${liveDesc})`);
 await r.goto(`${SITE}ar/`); await r.waitForSelector('#about-title'); await r.waitForTimeout(800);
-ok(/يعني إيه Finds/.test(await r.locator('#about-title').innerText()) && /سوق موضة مصري/.test(await r.locator('.about-finds').innerText()), 'the Arabic home page explains Finds in Arabic');
+ok(/يعني إيه Finds/.test(await r.locator('#about-title').innerText()) && /سوق مختار بعناية/.test(await r.locator('.about-finds').innerText()), 'the Arabic home page explains Finds in Arabic');
 await r.close();
 const version = await get('catalogue-version.txt');
 ok(version.status === 200 && /^[0-9a-f]{64}\s*$/.test(version.text), 'the site publishes the catalogue version it was built from, for the hourly rebuild check');

@@ -51,7 +51,7 @@
     box.querySelector('.reviews-list').innerHTML = data.length ? data.map(reviewHtml).join('')
       : '<p class="block-note">No reviews yet. Buyers can review a shop once an order placed from their Finds account is completed.</p>';
   }
-  const reviewsSection = () => '<section class="content-section shop-reviews" id="shop-reviews" aria-labelledby="reviews-title" tabindex="-1"><h2 id="reviews-title">Reviews</h2><p class="block-note">Only buyers whose order from this shop was completed can leave a review.</p><div class="reviews-list"><p class="loading-line">Loading reviews…</p></div></section>';
+  const reviewsSection = () => '<section class="content-section shop-reviews" id="shop-reviews" aria-labelledby="reviews-title" tabindex="-1"><h2 id="reviews-title">Reviews</h2><p class="block-note">Only buyers whose order from this shop was completed can leave a review.</p><div class="reviews-list">' + window.FINDS_LOADER('Loading reviews…', true) + '</div></section>';
 
   // ---------- Buyer: account tab ----------
   async function accountReviews(body) {
