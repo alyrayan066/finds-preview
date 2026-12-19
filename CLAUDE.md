@@ -118,7 +118,7 @@ A curated marketplace for one-of-a-kind fashion pieces (vintage, thrifted and lo
 - **Free tiers only.** The one optional paid item is a custom domain (about 10–40 USD a year), still undecided.
 - **Header link by role:** signed-out visitors see no dashboard link. Buyers see "Account" (person icon), their only route to orders, addresses and sign-out. Sellers and admins see "Dashboard" (grid icon).
 - **Storefront editing lives on the shop page** (`#/shop/<id>`, "Edit storefront"), not in a dashboard tab. Shop details, delivery times and the returns yes/no are edited there.
-- **Delivery and returns** show as one compact "Delivery & returns" block on shop and piece pages.
+- **Delivery, returns and payment** show as one list on shop and piece pages: three groups (Delivery, Returns, Payment), each with a line icon and a label. Returns always shows: "Accepted" only when the seller said yes, otherwise "Not accepted" (a shop that never answered reads as not accepted, so buyers are never left to assume).
 - **Style list:** "90s Vintage" was replaced by "Retro"; Modest, Minimal and Sporty were added.
 - **Admin–seller messaging** is in-app (`finds_messages`, RLS: a seller only sees their own thread), not email.
 - **Light theme only:** `color-scheme: only light` stops phone browsers from force-inverting colours.
