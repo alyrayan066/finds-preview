@@ -58,6 +58,18 @@ def frame(n: int, body: str, label: str = '', cls: str = '', foot: bool = True) 
     return f'<section class="slide {cls}" id="s{n}">{top}{body}{bottom}</section>'
 
 
+
+def gathered() -> str:
+    """Slide 3: a few shops pulled out of the scatter into one Finds panel, each marked as a gem."""
+    outside = [(-60, 560, -9), (930, 640, 8), (-40, 1010, 6), (960, 1080, -7)]
+    ghosts = ''.join(f'<div class="tile ghost" style="left:{x}px;top:{y}px;transform:rotate({r}deg)"><i></i><b></b><b class="s"></b><span></span></div>' for x, y, r in outside)
+    tones = ['#DCE8F0', '#E9DCC4', '#C9DAE6', '#E2E7EA', '#E9DCC4', '#DCE8F0', '#D6E2EA', '#E7DDCB']
+    gems = ''.join(f'<div class="gem"><div class="gem-photo" style="background:{t}"></div><div class="gem-badge">{star()}</div>'
+                   f'<div class="gem-meta"><i></i><div><b></b><b class="s"></b></div></div></div>' for t in tones)
+    return (f'{ghosts}<div class="gathered"><div class="gathered-head"><img src="../../images/finds-logo-blue.svg" alt="">'
+            f'<span>Curated shops</span></div><div class="gem-grid">{gems}</div></div>')
+
+
 slides = []
 
 # 1. Cover
@@ -84,12 +96,12 @@ slides.append(frame(2, f'''
   <div class="scatter">{tile_html}{bubbles}</div>''', 'Why Finds'))
 
 # 3. What Finds does
-slides.append(frame(3, '''
+slides.append(frame(3, f'''
   <div class="copy">
     <h2 class="headline">The hidden gems,<br>in one place.</h2>
     <p class="body ink-2">Finds gathers Egypt’s hidden gems from across Instagram. We choose every shop for its pieces, and nobody joins just by signing up. So buyers browse a curated edit, not an endless feed.</p>
   </div>
-  <div class="feed"><img src="source/shop-all.png" alt=""></div>''', 'What Finds does'))
+  {gathered()}''', 'What Finds does', cls='mist'))
 
 # 4. Your shop
 slides.append(frame(4, '''
@@ -124,7 +136,7 @@ slides.append(frame(6, f'''
     <div class="figure"><span class="when">After 14 days</span><div class="num">{seg('10')}<span class="pct">%</span></div>
       <p><b>of the piece’s price,</b> only on completed orders.</p></div>
   </div>
-  <p class="nofees">No subscription. No listing fees. No commission on delivery fees, or on cancelled and returned orders.<br><span class="buyers-note">Buyers never pay Finds anything.</span></p>''',
+  <p class="nofees">No subscription. No listing fees. No commission on delivery fees, or on cancelled and returned orders.</p>''',
                      'What sellers pay', cls='dark'))
 
 # 7. Getting paid
@@ -149,7 +161,7 @@ slides.append(frame(7, f'''
 
 # 8. How to join
 steps = ['Send us a DM at @finds.egypt.', 'We review your shop and pieces. If it’s a fit, we send your invitation.',
-         'We set up your storefront and upload your first pieces with you.', 'From then on, you run your shop from your own dashboard.']
+         '<span class="gift">Our welcome gift:</span> we build your whole storefront and upload all your pieces for you.', 'From then on, you run your shop from your own dashboard.']
 st = ''.join(f'<li><span class="n">{i}</span><span class="t">{t}</span></li>' for i, t in enumerate(steps, 1))
 slides.append(frame(8, f'''
   <div class="copy">

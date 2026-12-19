@@ -130,4 +130,24 @@ body { background: #888; display: flex; flex-direction: column; gap: 40px; align
 
 #s4 .handle, #s5 .handle { display: none; }
 
-.buyers-note { display: inline-block; margin-top: 14px; color: var(--on-ink-2); }
+
+/* 3. Curated panel */
+.slide.mist { background: var(--mist); }
+.tile.ghost { opacity: .45; background: var(--sunk, #E2E7EA); }
+.gathered { position: absolute; left: var(--m); right: var(--m); top: 600px; height: 576px; background: var(--paper); border-radius: 22px; padding: 32px 36px; box-shadow: var(--lift), 0 0 0 1px var(--line); }
+.gathered-head { display: flex; align-items: center; gap: 16px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+.gathered-head img { width: 84px; }
+.gathered-head span { font-weight: 600; font-size: 20px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.gem-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-top: 26px; }
+.gem { position: relative; height: 200px; border-radius: 14px; background: var(--mist); border: 1.5px solid rgba(45,91,124,.35); padding: 14px; }
+.gem-photo { height: 92px; border-radius: 8px; background: var(--wash); }
+.gem-meta { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.gem-meta i { width: 32px; height: 32px; border-radius: 50%; background: #D5DADE; flex: none; }
+.gem-meta div { flex: 1; }
+.gem-meta b { display: block; height: 10px; width: 80%; border-radius: 5px; background: #D5DADE; }
+.gem-meta b.s { width: 50%; margin-top: 8px; }
+.gem-badge { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border-radius: 50%; background: var(--paper); display: grid; place-items: center; box-shadow: 0 6px 14px -8px rgba(31,34,38,.5); }
+.gem-badge .star { width: 22px; height: 22px; color: var(--blue-ink); }
+
+/* 8. Gift */
+.gift { color: var(--blue-ink); font-weight: 600; }
