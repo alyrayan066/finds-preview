@@ -188,6 +188,7 @@
       root.innerHTML = '<section class="checkout"><div class="state-panel"><h1>No order to show</h1><p>This page only shows right after placing an order. To check an existing order, use its order number and phone number.</p><a class="order-button inline-button" href="#/track">Track an order</a></div></section>';
       return;
     }
+    if (result.orders && (result.orders.length > 1 || result.failed?.length)) { confirmationMany(root); return; }
     const days = !result.deliveryDays || result.deliveryDays === 'Not specified' ? 'The seller will confirm your delivery time.' : `${esc(result.deliveryDays)} days`;
     const instapay = result.paymentMethod === 'instapay';
     const track = `#/track/${encodeURIComponent(result.orderNumber)}`;
@@ -198,16 +199,52 @@
     bindCopy(root);
   }
 
-  async function order(root, id) {
-    const p = window.FINDS_DATA.products.find(x => x.id === id);
+  // order(root, id) checks out one piece; order(root, ids) checks out pieces from the bag, all from one shop.
+  // Each piece is still its own order, placed through the same server checks and reservation.
+  // Several orders placed together from the bag (one per piece, all from one shop).
+  function confirmationMany(root) {
+    const list = result.orders, failed = result.failed || [], first = list[0];
+    const instapay = first.paymentMethod === 'instapay';
+    const days = !first.deliveryDays || first.deliveryDays === 'Not specified' ? 'The seller will confirm your delivery time.' : `${esc(first.deliveryDays)} days`;
+    const orders = list.map(o => `<li class="confirm-order">
+        <div class="confirm-order-head"><div><p class="order-detail-number">${esc(o.orderNumber)}</p><p class="confirm-order-name" dir="auto">${esc(o.productName)}</p></div><p class="confirm-order-price">${money(o.price)}</p></div>
+        ${instapay && o.instapayAddress ? `${payLines(o.instapayAddress, o.price)}<p class="pay-due"><span>Pay before</span> <strong>${esc(whenLong(o.paymentDueAt))}</strong></p>` : ''}
+        <a class="text-button" href="#/track/${encodeURIComponent(o.orderNumber)}">${instapay ? 'Open this order' : 'Track this order'}</a>
+      </li>`).join('');
+    const notPlaced = failed.length ? `<section class="confirm-failed" aria-label="Not ordered"><h3>${failed.length === 1 ? 'One piece wasn’t ordered' : `${failed.length} pieces weren’t ordered`}</h3><ul>${failed.map(x => `<li><b dir="auto">${esc(x.name)}</b> <span>${esc(x.message)}</span></li>`).join('')}</ul><p>Pieces that are still available stay in your bag.</p><a class="button-secondary inline-button" href="#/bag">Open your bag</a></section>` : '';
+    root.innerHTML = `<section class="checkout confirm-page"><div class="state-panel is-success"><p class="eyebrow">${list.length === 1 ? 'Order placed' : `${list.length} orders placed`}</p><h1>${list.length === 1 ? (instapay ? 'Piece reserved' : 'Order confirmed') : (instapay ? 'Pieces reserved' : 'Orders confirmed')}</h1>
+      <p>${list.length === 1 ? 'The piece is reserved for you.' : 'Your pieces are reserved for you. Each one is its own order with its own number.'} Confirmations are on their way to <strong>${esc(first.email)}</strong>.</p>
+      ${instapay ? `<p>Now pay each order by InstaPay: send the exact amount from your InstaPay app, then open the order and tap “I’ve paid”. The seller confirms each payment once the money arrives.</p><p class="pay-due-note">If the seller hasn’t confirmed a payment in time, that order is cancelled.</p>` : '<p>You pay cash on delivery. The seller will contact you to arrange delivery.</p>'}
+      <ul class="confirm-orders">${orders}</ul>
+      ${notPlaced}
+      <p>${first.signedIn ? 'You’ll find these orders in your account.' : 'Save your order numbers to track your orders.'}</p>
+      <dl class="confirm-list"><div><dt>Shop</dt><dd>${esc(first.shopName)}</dd></div><div><dt>Payment</dt><dd>${instapay ? 'InstaPay' : 'Cash on delivery'}</dd></div><div><dt>Delivery to ${esc(first.city)}</dt><dd>${days}</dd></div>${first.paymentNote ? `<div><dt>Note from the seller</dt><dd>${esc(first.paymentNote)}</dd></div>` : ''}</dl>
+      <p class="field-hint">${instapay ? 'Changed your mind? You can cancel an order from its page until the seller confirms your payment.' : 'Changed your mind? You can cancel an order from its tracking page until it’s in transit.'}</p>
+      ${first.signedIn ? '<div class="confirm-actions"><a class="order-button" href="#/account">Go to your orders</a></div>' : ''}</div></section>`;
+    bindCopy(root);
+  }
+
+  async function order(root, which) {
+    const fromBag = Array.isArray(which);
+    const find = id => window.FINDS_DATA.products.find(x => x.id === id);
+    const pieces = fromBag ? which.map(find).filter(x => x && x.status === 'available') : [find(which)];
+    const p = pieces[0];
+    const backHref = fromBag ? '#/bag' : `#/product/${encodeURIComponent(which)}`;
+    const backLink = `<a class="back-link" href="${backHref}">${back} ${fromBag ? 'Back to your bag' : 'Back to the piece'}</a>`;
+    if (fromBag && !p) {
+      root.innerHTML = `<section class="checkout">${backLink}<div class="state-panel"><h1>Nothing to order here</h1><p>The pieces from this shop in your bag are no longer available. Every piece on Finds is one of a kind.</p><a class="order-button inline-button" href="#/bag">Back to your bag</a></div></section>`;
+      return;
+    }
     if (!p || p.status !== 'available') {
       root.innerHTML = `<section class="checkout"><div class="state-panel"><h1>No longer available</h1><p>${p ? `${esc(p.name)} has already been ordered. Every piece on Finds is one of a kind.` : 'This piece isn’t listed any more.'}</p><a class="order-button inline-button" href="#/items">Browse available pieces</a></div></section>`;
       return;
     }
     if (window.FINDS_DATA.orderingOpen === false) {
-      root.innerHTML = `<section class="checkout"><a class="back-link" href="#/product/${encodeURIComponent(p.id)}">${back} Back to the piece</a><div class="state-panel"><h1>Ordering isn’t open yet</h1><p>Finds is in early preview. You can browse, save pieces and follow shops, and ordering opens soon.</p><a class="order-button inline-button" href="#/items">Browse available pieces</a></div></section>`;
+      root.innerHTML = `<section class="checkout">${backLink}<div class="state-panel"><h1>Ordering isn’t open yet</h1><p>Finds is in early preview. You can browse, save pieces and follow shops, and ordering opens soon.</p><a class="order-button inline-button" href="#/items">Browse available pieces</a></div></section>`;
       return;
     }
+    const many = pieces.length > 1;
+    const total = pieces.reduce((n, x) => n + Number(x.price || 0), 0);
     const shop = window.FINDS_DATA.shops.find(s => s.id === p.shop);
     // Ways to pay this shop takes. Cash on delivery comes first when both are offered.
     const ways = [shop?.acceptsCod !== false && 'cod', shop?.acceptsInstapay && 'instapay'].filter(Boolean);
@@ -221,10 +258,14 @@
     const P = window.FINDS_PHONE;
     const input = (name, {label, required = false, placeholder = '', ac = '', wide = false, max = 150} = {}) => field(`${label}${required ? '' : ' <small>Optional</small>'}`, `<input name="${name}"${required ? ' required' : ''} maxlength="${max}"${ac ? ` autocomplete="${ac}"` : ''}${placeholder ? ` placeholder="${esc(placeholder)}"` : ''}>`, wide ? ' field-wide' : '');
     const savedList = addresses.length ? `<div class="saved-addresses" role="radiogroup" aria-label="Saved addresses">${addresses.map((a, i) => `<label class="saved-address"><input type="radio" name="saved-address" value="${a.id}"${i ? '' : ' checked'}><span><b>${esc(a.label || 'Address')}</b><small>${esc([a.area, a.street, a.building && `Bldg ${a.building}`].filter(Boolean).join(', '))} · ${esc(a.city)}</small></span></label>`).join('')}<label class="saved-address is-new"><input type="radio" name="saved-address" value=""><span><b>Use a new address</b></span></label></div>` : '';
-    root.innerHTML = `<section class="checkout checkout-order"><a class="back-link" href="#/product/${encodeURIComponent(p.id)}">${back} Back to the piece</a>
+    const photo = x => `<img src="${esc(window.FINDS_PREVIEW ? window.FINDS_PREVIEW(x.image) : x.image)}" data-full="${esc(x.image)}" onerror="this.onerror=null;this.src=this.dataset.full" onload="this.classList.add('is-loaded')" alt="" decoding="async">`;
+    const summary = many
+      ? `<aside class="checkout-summary is-many" aria-label="Your pieces"><p class="summary-shop" dir="auto">${esc(shop?.name || '')}</p><ul class="summary-pieces">${pieces.map(x => `<li><span class="summary-thumb">${photo(x)}</span><span class="summary-piece"><span class="summary-name" dir="auto">${esc(x.name)}</span>${x.size ? `<span class="summary-meta">Size ${esc(x.size)}</span>` : ''}</span><span class="summary-piece-price">${money(x.price)}</span></li>`).join('')}</ul><dl class="summary-lines"><div><dt>${pieces.length} pieces</dt><dd>${money(total)}</dd></div><div><dt>Delivery</dt><dd>Set by the seller</dd></div><div class="summary-total"><dt>Total, paid to the seller</dt><dd>${money(total)} + delivery</dd></div></dl><p class="summary-pay">Each piece is placed as its own order, with its own order number.</p>${shop?.paymentNote ? `<p class="summary-pay"><strong>Note from the seller:</strong> <span dir="auto">${esc(shop.paymentNote)}</span></p>` : ''}</aside>`
+      : `<aside class="checkout-summary" aria-label="Your piece"><div class="summary-photo">${photo(p)}</div><div class="summary-copy"><p class="summary-shop" dir="auto">${esc(shop?.name || '')}</p><p class="summary-name" dir="auto">${esc(p.name)}</p>${p.size ? `<p class="summary-meta">Size ${esc(p.size)}</p>` : ''}<p class="summary-price">${money(p.price)}</p></div><dl class="summary-lines"><div><dt>Piece</dt><dd>${money(p.price)}</dd></div><div><dt>Delivery</dt><dd>Set by the seller</dd></div><div class="summary-total"><dt>Total, paid to the seller</dt><dd>${money(p.price)} + delivery</dd></div></dl>${shop?.paymentNote ? `<p class="summary-pay"><strong>Note from the seller:</strong> <span dir="auto">${esc(shop.paymentNote)}</span></p>` : ''}</aside>`;
+    root.innerHTML = `<section class="checkout checkout-order">${backLink}
       <div class="checkout-head"><h1>Checkout</h1><p>Nothing is charged here. You pay the seller directly, by ${ways.length > 1 ? 'cash on delivery or InstaPay' : ways[0] === 'instapay' ? 'InstaPay' : 'cash on delivery'}.</p></div>
       <div class="checkout-layout">
-        <aside class="checkout-summary" aria-label="Your piece"><div class="summary-photo"><img src="${esc(window.FINDS_PREVIEW ? window.FINDS_PREVIEW(p.image) : p.image)}" data-full="${esc(p.image)}" onerror="this.onerror=null;this.src=this.dataset.full" onload="this.classList.add('is-loaded')" alt="" decoding="async"></div><div class="summary-copy"><p class="summary-shop" dir="auto">${esc(shop?.name || '')}</p><p class="summary-name" dir="auto">${esc(p.name)}</p>${p.size ? `<p class="summary-meta">Size ${esc(p.size)}</p>` : ''}<p class="summary-price">${money(p.price)}</p></div><dl class="summary-lines"><div><dt>Piece</dt><dd>${money(p.price)}</dd></div><div><dt>Delivery</dt><dd>Set by the seller</dd></div><div class="summary-total"><dt>Total, paid to the seller</dt><dd>${money(p.price)} + delivery</dd></div></dl>${shop?.paymentNote ? `<p class="summary-pay"><strong>Note from the seller:</strong> <span dir="auto">${esc(shop.paymentNote)}</span></p>` : ''}</aside>
+        ${summary}
         <form id="order-form" class="finds-form checkout-form">
           ${s ? '' : '<p class="checkout-guest">Ordering as a guest. <a href="#/account">Sign in</a> to use your saved details.</p>'}
           <fieldset class="checkout-step"><legend>Contact</legend>
@@ -247,9 +288,9 @@
             <div class="saved-addresses pay-options" role="radiogroup" aria-label="How you’ll pay">${ways.map((w, i) => `<label class="saved-address"><input type="radio" name="payment" value="${w}"${i ? '' : ' checked'}><span>${w === 'instapay' ? '<b>InstaPay</b><small>Pay within 24 hours of ordering. You get the seller’s InstaPay address as soon as you place the order.</small>' : '<b>Cash on delivery</b><small>Pay when your order arrives.</small>'}</span></label>`).join('')}</div>
           </fieldset>
           <div class="checkout-place">
-            <ul class="order-rules"><li>You pay the seller directly. Finds never handles your money.</li><li>The piece is reserved as soon as you place your order. You can cancel until it’s in transit, or with InstaPay, until the seller confirms your payment.</li><li>After delivery you have 3 days to confirm it or report a problem.</li></ul>
+            <ul class="order-rules"><li>You pay the seller directly. Finds never handles your money.</li>${many ? '<li>Each piece is its own order. With InstaPay, you pay each one separately within 24 hours.</li><li>Finds limits how many open orders one phone number can have. If you reach the limit, the other pieces stay in your bag.</li>' : ''}<li>The piece is reserved as soon as you place your order. You can cancel until it’s in transit, or with InstaPay, until the seller confirms your payment.</li><li>After delivery you have 3 days to confirm it or report a problem.</li></ul>
             <label class="check-row"><input name="consent" type="checkbox" required><span>I agree that my name, phone and address are shared with the seller to deliver my order, and that Finds emails me about it.</span></label>
-            <button class="order-button">Place order</button><p id="feedback" role="status" class="form-feedback"></p>
+            <button class="order-button">${many ? `Place ${pieces.length} orders` : 'Place order'}</button><p id="feedback" role="status" class="form-feedback"></p>
           </div>
         </form>
       </div></section>`;
@@ -263,7 +304,8 @@
     // A saved address missing a required detail opens the fields, so the browser can point at it.
     f.querySelector('.order-button').addEventListener('click', () => { if (fields.hidden && [...fields.querySelectorAll('input,select')].some(x => !x.checkValidity())) fields.hidden = false; });
     let pin = null, map = null, marker = null;
-    const requestKey = crypto.randomUUID();
+    // One key per piece, kept for this page, so a retry after a dropped connection never orders twice.
+    const keys = new Map(pieces.map(x => [x.id, crypto.randomUUID()]));
     const panel = root.querySelector('#pin-panel'), msg = root.querySelector('#location-message');
     const note = (text, state = '') => { msg.textContent = text; msg.className = `field-hint${state ? ` is-${state}` : ''}`; };
     const centers = {Alexandria: [31.2001, 29.9187], Cairo: [30.0444, 31.2357], Giza: [30.0131, 31.2089]};
@@ -307,11 +349,24 @@
       e.preventDefault();
       const button = f.querySelector('button:not([type])'), out = f.querySelector('#feedback');
       if (!panel.hidden && !pin) { setFeedback(out, 'Confirm the map pin, or remove it, before placing your order.', 'error'); return; }
-      button.disabled = true; setFeedback(out, 'Placing order…', 'pending');
+      button.disabled = true; setFeedback(out, many ? 'Placing your orders…' : 'Placing order…', 'pending');
       try {
         const address = addressKeys.filter(k => f.elements[k].value.trim()).map(k => `${k[0].toUpperCase() + k.slice(1)}: ${f.elements[k].value.trim()}`).join(', ');
-        result = await call({action:'place', productId:id, name:f.elements.name.value, phone:P.value(f.elements.phone.value), email:f.elements.email.value.trim(), city:f.elements.city.value, address, mapLink:pin, requestKey, consent:f.elements.consent.checked, paymentMethod:(f.querySelector('input[name="payment"]:checked') || {}).value || ways[0]});
-        result = {...result, productName:result.productName || p.name, shopName:result.shopName || shop?.name || '', price:result.price ?? p.price, city:result.city || f.elements.city.value, signedIn:!!s};
+        const base = {action:'place', name:f.elements.name.value, phone:P.value(f.elements.phone.value), email:f.elements.email.value.trim(), city:f.elements.city.value, address, mapLink:pin, consent:f.elements.consent.checked, paymentMethod:(f.querySelector('input[name="payment"]:checked') || {}).value || ways[0]};
+        const placed = [], failed = [];
+        for (const x of pieces) {
+          if (failed.length && !failed[failed.length - 1].pieceOnly) { failed.push({piece:x, message:failed[failed.length - 1].message}); continue; }
+          try {
+            const r = await call({...base, productId:x.id, requestKey:keys.get(x.id)});
+            placed.push({...r, pieceId:x.id, productName:r.productName || x.name, shopName:r.shopName || shop?.name || '', price:r.price ?? x.price, city:r.city || f.elements.city.value, signedIn:!!s});
+          } catch (err) {
+            // A piece someone else just ordered doesn't stop the rest. Anything else (phone limit, details, ordering paused) would fail them all.
+            failed.push({piece:x, message:err.message, pieceOnly:/no longer available/i.test(err.message)});
+          }
+        }
+        if (!placed.length) throw new Error(failed[0]?.message || 'Unable to place order. Check your details and try again.');
+        window.FINDS_CART?.remove(placed.map(r => r.pieceId));
+        result = many || fromBag ? {...placed[0], orders:placed, failed:failed.map(x => ({name:x.piece.name, id:x.piece.id, message:x.message}))} : placed[0];
         if (s && f.elements.save?.checked) {
           const row = {city:f.elements.city.value}; addressKeys.forEach(k => { row[k] = f.elements[k].value.trim(); });
           row.is_default = !addresses.length;
