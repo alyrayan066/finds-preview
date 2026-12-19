@@ -55,7 +55,7 @@
     const [shops,products,stats,open] = await Promise.all([allRows('buyer_shops','id'),allRows('buyer_products','id'),allRows('buyer_shop_stats','shop_id').catch(()=>[]),window.findsClient.rpc('finds_ordering_open').then(r=>r.error?true:r.data!==false,()=>true)]);
     shops.sort((a,b)=>a.sort_order-b.sort_order || a.id.localeCompare(b.id));
     const d=window.FINDS_DATA;
-    d.shops=shops.map(s=>({id:s.id,name:s.name,description:s.description,logo:s.logo,cover:s.cover,instagram:s.instagram,deliveryTimes:s.delivery_times,otherCitiesDays:s.other_cities_days,paymentNote:s.payment_note||'',acceptsReturns:s.accepts_returns??null}));
+    d.shops=shops.map(s=>({id:s.id,name:s.name,description:s.description,logo:s.logo,cover:s.cover,instagram:s.instagram,deliveryTimes:s.delivery_times,otherCitiesDays:s.other_cities_days,paymentNote:s.payment_note||'',acceptsReturns:s.accepts_returns??null,acceptsCod:s.accepts_cod!==false,acceptsInstapay:s.accepts_instapay===true}));
     d.products=products.map(p=>({id:p.id,shop:p.shop_id,name:p.name,price:p.price,size:p.size==='Not specified'?'':p.size,condition:p.condition,style:p.style,itemType:p.item_type,thrifted:p.is_thrifted===true,status:p.status,image:p.image,alternateImage:p.alternate_image,description:p.description||'',photos:Array.isArray(p.photos)&&p.photos.length?p.photos:[p.image,p.alternate_image].filter(Boolean)}));
     // Both public browsing and seller forms use these same editable lists.
     d.styles=[...config.styles]; d.productTypes=[...config.itemTypes];

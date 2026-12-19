@@ -1272,3 +1272,26 @@ html.js main.page-content:empty::before,html.js main.page-content[data-prerender
 .danger-zone .finds-btn.is-danger:disabled,.stage-dashboard .danger-zone button.is-danger:disabled{opacity:.45;cursor:not-allowed;transform:none}
 
 .product-facts>div:last-child:nth-child(odd){grid-column:1/-1}
+.storefront-pay{display:grid;gap:10px;margin:0;padding:14px;border:1px solid var(--line);border-radius:var(--r-field)}
+.storefront-pay legend{padding:0 6px;font:600 var(--fs-s)/1.4 var(--sans);color:var(--ink)}
+.storefront-pay .dash-note{margin:0}
+.payment-block p+p{margin-top:4px}
+
+/* Paying by InstaPay: the address and amount to copy, the deadline, and "I've paid". */
+.pay-panel{display:grid;gap:10px;margin:18px 0;padding:18px;border:1px solid var(--line-2);border-radius:var(--r-card);background:var(--paper);text-align:start}
+.pay-panel h3{margin:0;font:750 var(--fs-l)/1.25 var(--heading)}
+.pay-panel p{margin:0;color:var(--ink-2)}
+.pay-panel.is-waiting{border-style:dashed}
+.pay-lines{display:grid;gap:8px;margin:0}
+.pay-lines div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:10px 12px;border-radius:var(--r-field);background:var(--mist)}
+.pay-lines dt{font-size:var(--fs-s);color:var(--ink-2)}
+.pay-lines dd{display:flex;align-items:center;gap:10px;margin:0;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.copy-button{min-height:32px;padding:4px 12px;border:1px solid var(--line-2);border-radius:var(--r-pill);background:var(--paper);color:var(--ink);font:500 var(--fs-s)/1 var(--sans);cursor:pointer;transition:border-color var(--t1)}
+.copy-button:hover{border-color:var(--ink)}
+.copy-button:focus-visible{outline:none;box-shadow:var(--ring)}
+.pay-due strong{color:var(--ink)}
+.pay-due-note{font-size:var(--fs-s)}
+.pay-missing{padding:10px 12px;border-radius:var(--r-field);background:var(--warn-wash);color:var(--warn)!important}
+.pay-panel .pay-form{display:grid;gap:10px;margin:4px 0 0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;max-width:none}
+.pay-panel .pay-form .order-button{justify-self:start}
+.pay-when,.dash-when{color:var(--ink-3)}
