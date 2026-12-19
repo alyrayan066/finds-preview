@@ -38,6 +38,8 @@
     [/^(.+) added (\d+) new pieces?$/, m => `${m[1]} نزّل ${m[2]} ${m[2] === '1' ? 'قطعة جديدة' : 'قطع جديدة'}`],
     [/^New (\d)-star review$/, m => `تقييم جديد ${m[1]} نجوم`],
     [/^A buyer reviewed order (\S+) \((.+)\)\.$/, m => `مشتري قيّم الطلب ${m[1]} (${m[2]}).`],
+    [/^Pay for order (\S+) by InstaPay$/, m => `ادفع الطلب ${m[1]} بإنستاباي`],
+    [/^Send EGP ([\d.,]+) to (\S+) before (.+?) \(Cairo time\), then tap I’ve paid on your order page\. Your order only goes ahead once the seller confirms your payment\. If that doesn’t happen within 24 hours, the order is cancelled\.$/, m => `ابعت ${m[1]} ج.م على ${m[2]} قبل ${m[3]} (بتوقيت القاهرة)، وبعدين دوس «دفعت» في صفحة طلبك. طلبك مش هيمشي غير لما البياع يأكد إن الفلوس وصلت. لو ده ماحصلش خلال 24 ساعة، الطلب بيتلغي.`],
     [/^New order (\S+): (.+)$/, m => `طلب جديد ${m[1]}: ${m[2]}`],
     [/^Order (\S+) placed and confirmed$/, m => `الطلب ${m[1]} اتعمل واتأكد`],
     [/^Order (\S+)$/, m => `الطلب ${m[1]}`],
