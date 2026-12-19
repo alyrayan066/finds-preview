@@ -196,13 +196,13 @@ A curated marketplace for one-of-a-kind fashion pieces (vintage, thrifted and lo
 - **Cloudflare development-branch builds** used to fail at the deploy step while production builds from `main` succeeded. The fix is a dashboard setting: `shop` → Settings → Builds → Branch control → untick "Builds for non-production branches". It isn't confirmed whether this was done.
 - **Custom domain:** the address still ends in `workers.dev`. Removing it needs a bought domain (about 10–12 USD a year, e.g. `findsegypt.com` via Cloudflare Registrar), waiting on the owner's decision. Switching means connecting the domain in Cloudflare, updating site links and Supabase auth redirect URLs.
 - **The catalogue is demo content.** All 13 pieces use placeholder SVG images. Three live shops (Velvet Loop, Sunday Elsewhere, Cobalt Club) are demo shops with no owner. "alyshopss" is a test shop with one test piece. No real photos are uploaded yet.
-- **Security flaw:** `seller_save_shop` lets any signed-in user edit settings of a shop that has no owner (a null owner check). The same flaw was fixed in `seller_save_product` in migration `202612120100_thrifted.sql`. Deleting the demo shops removes the exposure, but the function should be fixed too.
+- **Security flaw (fix written, not yet applied):** `seller_save_shop` and `send_shop_message` let any signed-in user edit an ownerless shop's details or post in its message thread as that shop (a null owner check). Migration `202612190120_ownerless_shop_checks.sql` fixes both the same way `seller_save_product` was fixed; it still has to be applied to the production database with the owner's approval.
 - **Legal pages** still show "Draft, under review". They need the owner's decisions: business entity and address, governing law, and data-retention periods (see `docs/LEGAL-DRAFTS.md`).
 - **The full e2e suites** (`tests/e2e/`) need a local Supabase stack and haven't been run recently. Locally, the Edge Runtime can't fetch npm modules through a TLS-intercepting proxy; the workaround is to run the functions under Node and route `/functions/v1/*` to them. The importer (`cd tools/importer && python3 -m pytest -q test_finds_import.py`) and finance (`cd tools/importer/console && node --test`) tests are run on every change.
 
 ## Next steps
 0. Owner: turn on custom SMTP and the account security switches in the Supabase dashboard (docs/SUPABASE-AUTH-EMAIL.md). Until then buyer sign-up emails only reach Supabase team members.
-1. Fix the ownerless-shop check in `seller_save_shop` (small migration with a rollback).
+1. Apply migration `202612190120_ownerless_shop_checks.sql` to production (owner approval needed).
 2. Hide or delete the demo shops and pieces, and clean up the test shop.
 3. Onboard the first real sellers with real photos, and mark thrifted pieces.
 4. Finalise the legal pages, then remove the draft labels.
