@@ -139,6 +139,11 @@ A curated marketplace for one-of-a-kind fashion pieces (vintage, thrifted and lo
   - `Product` structured data appears only when a piece is sold out or ordering is open, so Google is never shown a buyable offer that isn't real.
   - No reviews or ratings in structured data.
 - **Search Console:** the HTML-tag token lives in `tools/site/google-site-verification.txt` and is emitted on the English home page only.
+- **Payments (InstaPay or cash on delivery):** Finds still never touches buyer money.
+  - Each shop picks cash on delivery, InstaPay or both (`shops.accepts_cod`, `shops.instapay_address`, edited in "Edit storefront"). The public `buyer_shops` view only says whether InstaPay is accepted, never the address.
+  - The buyer picks a method at checkout. InstaPay buyers see the seller's address and the exact amount on their order page, each with a Copy button, and tap "I've paid" (optional transfer reference). No screenshot uploads.
+  - The seller checks their own InstaPay or banking app and taps "Payment confirmed" (order moves to preparing) or "Not received yet" (buyer is told). Preparing and shipping are blocked until confirmed.
+  - An unconfirmed InstaPay order cancels itself 24 hours after it was placed (`payment_timeout`, run by `finds_order_timers`) and the piece is relisted.
 - **Ordering switch:** `finds_order_settings.ordering_open` plus the trigger `finds_orders_require_open` on `orders`; admins flip it with "Take new orders". Pages show "Ordering opens soon" while it's off.
 - **Automatic rebuilds:**
   - Each build publishes `catalogue-version.txt`, a hash of the public `buyer_shops` and `buyer_products` views plus the ordering flag.
@@ -198,6 +203,7 @@ A curated marketplace for one-of-a-kind fashion pieces (vintage, thrifted and lo
 - **Custom domain:** the address still ends in `workers.dev`. Removing it needs a bought domain (about 10–12 USD a year, e.g. `findsegypt.com` via Cloudflare Registrar), waiting on the owner's decision. Switching means connecting the domain in Cloudflare, updating site links and Supabase auth redirect URLs.
 - **The catalogue is demo content.** All 13 pieces use placeholder SVG images. Three live shops (Velvet Loop, Sunday Elsewhere, Cobalt Club) are demo shops with no owner. "alyshopss" is a test shop with one test piece. No real photos are uploaded yet.
 - **Legal pages** still show "Draft, under review". They need the owner's decisions: business entity and address, governing law, and data-retention periods (see `docs/LEGAL-DRAFTS.md`).
+- **`supabase/tests/marketplace_core_test.sql` is stale:** it fails at "This piece is no longer available" on current main, before and after the payments migration. Needs updating.
 - **The full e2e suites** (`tests/e2e/`) need a local Supabase stack and haven't been run recently. Locally, the Edge Runtime can't fetch npm modules through a TLS-intercepting proxy; the workaround is to run the functions under Node and route `/functions/v1/*` to them. The importer (`cd tools/importer && python3 -m pytest -q test_finds_import.py`) and finance (`cd tools/importer/console && node --test`) tests are run on every change.
 
 ## Next steps

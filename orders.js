@@ -25,8 +25,16 @@
   const ask = (title, body, confirm, danger) => window.FINDS_UI ? window.FINDS_UI.confirm({title, body, confirm, cancel: 'Not now', danger}) : Promise.resolve(window.confirm(`${title} ${body}`));
   const when = d => d ? new Date(d).toLocaleString((window.FINDS_I18N?.locale || 'en-GB'), {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : '';
 
+  const whenLong = d => d ? new Date(d).toLocaleString((window.FINDS_I18N?.locale || 'en-GB'), {weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : '';
+  const copyButton = (value, what) => `<button type="button" class="copy-button" data-copy="${esc(value)}" data-copy-what="${esc(what)}">Copy</button>`;
+  // The InstaPay address and amount, each with a Copy button.
+  const payLines = (address, price) => `<dl class="pay-lines"><div><dt>InstaPay address</dt><dd><span dir="ltr">${esc(address)}</span>${copyButton(address, 'InstaPay address')}</dd></div><div><dt>Amount</dt><dd><span>${money(price)}</span>${copyButton(String(price), 'amount')}</dd></div></dl>`;
+  const bindCopy = container => container.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; window.FINDS_UI?.toast(b.dataset.copyWhat === 'amount' ? 'Amount copied.' : 'InstaPay address copied.'); setTimeout(() => { b.textContent = 'Copy'; }, 2000); }
+    catch { window.FINDS_UI?.toast('Copy failed. Select and copy it instead.', 'error'); }
+  });
   const labels = {confirmed:'Confirmed', preparing:'Preparing', shipped:'In transit', delivered:'Delivered', completed:'Completed', disputed:'Problem reported', returned:'Returned', cancelled:'Cancelled'};
-  const cancelReasons = {buyer_cancelled:'You cancelled this order.', buyer_unreachable:'The seller couldn’t reach you.', buyer_refused_delivery:'The delivery was refused.', item_unavailable:'The seller no longer has this piece.', seller_timeout:'The seller didn’t respond in time, so it was cancelled automatically.', admin:'Finds cancelled this order.', legacy:'This order was cancelled.', other:'The seller cancelled this order.'};
+  const cancelReasons = {buyer_cancelled:'You cancelled this order.', buyer_unreachable:'The seller couldn’t reach you.', buyer_refused_delivery:'The delivery was refused.', item_unavailable:'The seller no longer has this piece.', seller_timeout:'The seller didn’t respond in time, so it was cancelled automatically.', payment_timeout:'The InstaPay payment wasn’t confirmed within 24 hours, so the order was cancelled and the piece went back on sale.', admin:'Finds cancelled this order.', legacy:'This order was cancelled.', other:'The seller cancelled this order.'};
   const problemReasons = [['not_received','I didn’t receive it'],['not_as_described','It’s not as described'],['damaged','It arrived damaged'],['wrong_item','I received the wrong item'],['other','Something else']];
 
   async function session() {
@@ -46,10 +54,10 @@
   }
 
   function statusMessage(o) {
-    const deadline = o.protectionEndsAt ? new Date(o.protectionEndsAt).toLocaleString((window.FINDS_I18N?.locale || 'en-GB'), {weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : '';
+    const deadline = whenLong(o.protectionEndsAt), instapay = o.payment?.method === 'instapay';
     switch (o.status) {
-      case 'confirmed': return 'Your order is confirmed and the piece is reserved for you. The seller will contact you to arrange payment and delivery.';
-      case 'preparing': return 'The seller is preparing your order. They’ll contact you to arrange payment and delivery.';
+      case 'confirmed': return instapay ? (o.payment?.buyerPaidAt && !o.payment?.missingAt ? 'You told the seller you paid. Your order goes ahead as soon as they confirm the money arrived.' : 'The piece is reserved for you. Pay by InstaPay below, then tap “I’ve paid”. Your order goes ahead once the seller confirms the payment.') : 'Your order is confirmed and the piece is reserved for you. You pay cash on delivery. The seller will contact you to arrange delivery.';
+      case 'preparing': return instapay ? 'The seller received your payment and is preparing your order. They’ll contact you to arrange delivery.' : 'The seller is preparing your order. They’ll contact you to arrange delivery. You pay cash on delivery.';
       case 'shipped': return `Your order is on its way${o.courier ? ` with ${esc(o.courier)}` : ''}.${o.trackingNote ? ` ${esc(o.trackingNote)}` : ''} Once it arrives, confirm you received it.`;
       case 'delivered': return `The seller marked this order delivered. Confirm you received it, or report a problem before <strong>${esc(deadline)}</strong>. If you do nothing, the order completes automatically.`;
       case 'completed': return o.completedVia === 'auto' ? 'This order completed automatically after the protection period.' : o.completedVia === 'admin' ? 'Finds reviewed this order and marked it complete.' : 'You confirmed you received this order. Enjoy your find!';
@@ -58,6 +66,19 @@
       case 'cancelled': return esc(cancelReasons[o.cancelReason] || 'This order was cancelled.');
       default: return '';
     }
+  }
+
+  // InstaPay orders: the address to pay, "I've paid", and where the payment stands.
+  function paymentPanel(o) {
+    const pay = o.payment || {};
+    if (pay.method !== 'instapay' || o.status !== 'confirmed' || pay.confirmedAt) return '';
+    const due = `<p class="pay-due"><span>Pay before</span> <strong>${esc(whenLong(pay.dueAt))}</strong></p><p class="pay-due-note">If the seller hasn’t confirmed your payment by then, the order is cancelled.</p>`;
+    if (pay.buyerPaidAt && !pay.missingAt) return `<section class="pay-panel is-waiting" aria-label="Payment"><h3>Waiting for the seller to confirm your payment</h3><p>You told them you paid. They check their InstaPay account and confirm once the money is there.</p>${pay.reference ? `<p>Reference: <span dir="ltr">${esc(pay.reference)}</span></p>` : ''}${due}</section>`;
+    return `<section class="pay-panel" aria-label="Payment"><h3>Pay by InstaPay</h3>
+      ${pay.missingAt ? '<p class="pay-missing">The seller hasn’t received your payment yet. Check the transfer in your InstaPay app. If it went through, tap “I’ve paid” again and add the reference number.</p>' : '<p>Send the exact amount from your InstaPay app, then come back and tap “I’ve paid”.</p>'}
+      ${pay.instapayAddress ? payLines(pay.instapayAddress, o.price) : ''}${due}
+      ${(o.actions || []).includes('mark_paid') ? `<form class="finds-form pay-form" id="paid-form">${field('Transfer reference <small>Optional</small>', '<input name="message" maxlength="100" dir="ltr" autocomplete="off" placeholder="From your InstaPay receipt">')}<button class="order-button" data-act="mark_paid">I’ve paid</button></form>` : ''}
+    </section>`;
   }
 
   function orderDetail(o) {
@@ -85,11 +106,13 @@
       ${['cancelled','returned'].includes(o.status) ? '' : timeline(o)}
       <p class="order-status-message">${statusMessage(o)}</p>
       ${requestNote}${resolution}
+      ${paymentPanel(o)}
       ${actions}
       <dl class="confirm-list order-facts">
         <div><dt>Ordered</dt><dd>${esc(when(o.createdAt))}</dd></div>
-        <div><dt>Delivery to ${esc(o.city)}</dt><dd>${!o.deliveryDays || o.deliveryDays === 'Not specified' ? 'The seller will confirm' : `${esc(o.deliveryDays)} days after payment`}</dd></div>
-        ${o.paymentNote ? `<div><dt>Paying the seller</dt><dd dir="auto">${esc(o.paymentNote)}</dd></div>` : ''}
+        <div><dt>Payment</dt><dd>${o.payment?.method === 'instapay' ? (o.payment.confirmedAt ? `<span>InstaPay, received</span> <span class="pay-when">${esc(when(o.payment.confirmedAt))}</span>` : '<span>InstaPay</span>') : 'Cash on delivery'}</dd></div>
+        <div><dt>Delivery to ${esc(o.city)}</dt><dd>${!o.deliveryDays || o.deliveryDays === 'Not specified' ? 'The seller will confirm' : `${esc(o.deliveryDays)} days`}</dd></div>
+        ${o.paymentNote ? `<div><dt>Note from the seller</dt><dd dir="auto">${esc(o.paymentNote)}</dd></div>` : ''}
         ${o.shopInstagram ? `<div><dt>Seller</dt><dd><a href="https://instagram.com/${encodeURIComponent(o.shopInstagram)}" target="_blank" rel="noopener noreferrer">@${esc(o.shopInstagram)}</a></dd></div>` : ''}
       </dl>
       <p class="form-feedback" role="status" data-feedback></p>
@@ -99,6 +122,7 @@
   // act(kind, reason, message) performs the action and resolves to the updated order.
   function bindOrderDetail(container, o, act) {
     const out = container.querySelector('[data-feedback]');
+    bindCopy(container);
     container.querySelectorAll('[data-open]').forEach(b => b.onclick = () => {
       container.querySelectorAll('.order-subform').forEach(f => { f.hidden = f.id !== b.dataset.open || !f.hidden; });
       container.querySelector(`#${b.dataset.open}`)?.querySelector('select, textarea')?.focus();
@@ -109,6 +133,7 @@
       if (form && !form.reportValidity()) return;
       if (kind === 'cancel' && !await ask('Cancel this order?', 'The piece goes back on sale and the seller is told.', 'Cancel order', true)) return;
       if (kind === 'withdraw_report' && !await ask('Withdraw your problem report?', 'Do this only if the problem is sorted and you’re keeping the piece. Your order completes.', 'Withdraw report')) return;
+      if (kind === 'mark_paid' && !await ask('Did you send the payment?', 'Tap this only after the InstaPay transfer went through. The seller then checks their account and confirms.', 'Yes, I’ve paid')) return;
       if (kind === 'confirm' && !await ask('Did you receive your order?', 'Confirm only if it arrived and you’re happy with it. This completes the order.', 'Yes, I received it')) return;
       b.disabled = true; setFeedback(out, 'Updating…', 'pending');
       try {
@@ -116,7 +141,7 @@
         if (window.FINDS_INVALIDATE) window.FINDS_INVALIDATE();
         container.innerHTML = orderDetail(updated);
         bindOrderDetail(container, updated, act);
-        setFeedback(container.querySelector('[data-feedback]'), {cancel:'Order cancelled.', request_cancel:'Request sent to the seller.', confirm:'Thanks! Your order is complete.', report:'Problem reported. The seller has been told.', withdraw_report:'Report withdrawn. Your order is complete.'}[kind], 'success');
+        setFeedback(container.querySelector('[data-feedback]'), {cancel:'Order cancelled.', request_cancel:'Request sent to the seller.', confirm:'Thanks! Your order is complete.', report:'Problem reported. The seller has been told.', withdraw_report:'Report withdrawn. Your order is complete.', mark_paid:'Thanks. The seller has been told and confirms once the money arrives.'}[kind], 'success');
       } catch (err) { setFeedback(out, err.message, 'error'); b.disabled = false; }
     });
   }
@@ -163,8 +188,14 @@
       root.innerHTML = '<section class="checkout"><div class="state-panel"><h1>No order to show</h1><p>This page only shows right after placing an order. To check an existing order, use its order number and phone number.</p><a class="order-button inline-button" href="#/track">Track an order</a></div></section>';
       return;
     }
-    const days = !result.deliveryDays || result.deliveryDays === 'Not specified' ? 'The seller will confirm your delivery time.' : `${esc(result.deliveryDays)} days after payment`;
-    root.innerHTML = `<section class="checkout confirm-page"><div class="state-panel is-success"><p class="eyebrow">Order placed</p><h1>Order confirmed</h1><p class="order-number"><span>Your order number</span><strong>${esc(result.orderNumber)}</strong></p><p>The piece is reserved for you. Your order confirmation is on its way to <strong>${esc(result.email)}</strong>. ${esc(result.shopName)} will contact you to arrange payment and delivery.</p><p>${result.signedIn ? 'You’ll find this order in your account.' : 'Save your order number to track your order.'}</p><dl class="confirm-list"><div><dt>Piece</dt><dd>${esc(result.productName)}</dd></div><div><dt>Shop</dt><dd>${esc(result.shopName)}</dd></div><div><dt>Price</dt><dd>${money(result.price)}</dd></div><div><dt>Delivery to ${esc(result.city)}</dt><dd>${days}</dd></div>${result.paymentNote ? `<div><dt>Paying the seller</dt><dd>${esc(result.paymentNote)}</dd></div>` : ''}</dl><p class="field-hint">Changed your mind? You can cancel from the tracking page until the order is in transit.</p><div class="confirm-actions"><a class="order-button" href="#/track/${encodeURIComponent(result.orderNumber)}">Track this order</a></div></div></section>`;
+    const days = !result.deliveryDays || result.deliveryDays === 'Not specified' ? 'The seller will confirm your delivery time.' : `${esc(result.deliveryDays)} days`;
+    const instapay = result.paymentMethod === 'instapay';
+    const track = `#/track/${encodeURIComponent(result.orderNumber)}`;
+    const pay = instapay
+      ? `<section class="pay-panel" aria-label="Payment"><h3>Now pay by InstaPay</h3><p>Send the exact amount from your InstaPay app, then open your order and tap “I’ve paid”. The seller confirms once the money arrives.</p>${result.instapayAddress ? payLines(result.instapayAddress, result.price) : ''}<p class="pay-due"><span>Pay before</span> <strong>${esc(whenLong(result.paymentDueAt))}</strong></p><p class="pay-due-note">If the seller hasn’t confirmed your payment by then, the order is cancelled.</p></section>`
+      : '';
+    root.innerHTML = `<section class="checkout confirm-page"><div class="state-panel is-success"><p class="eyebrow">Order placed</p><h1>${instapay ? 'Piece reserved' : 'Order confirmed'}</h1><p class="order-number"><span>Your order number</span><strong>${esc(result.orderNumber)}</strong></p><p>The piece is reserved for you. Your order confirmation is on its way to <strong>${esc(result.email)}</strong>.</p>${instapay ? '' : '<p>You pay cash on delivery. The seller will contact you to arrange delivery.</p>'}${pay}<p>${result.signedIn ? 'You’ll find this order in your account.' : 'Save your order number to track your order.'}</p><dl class="confirm-list"><div><dt>Piece</dt><dd>${esc(result.productName)}</dd></div><div><dt>Shop</dt><dd>${esc(result.shopName)}</dd></div><div><dt>Price</dt><dd>${money(result.price)}</dd></div><div><dt>Payment</dt><dd>${instapay ? 'InstaPay' : 'Cash on delivery'}</dd></div><div><dt>Delivery to ${esc(result.city)}</dt><dd>${days}</dd></div>${result.paymentNote ? `<div><dt>Note from the seller</dt><dd>${esc(result.paymentNote)}</dd></div>` : ''}</dl><p class="field-hint">${instapay ? 'Changed your mind? You can cancel from your order page until the seller confirms your payment.' : 'Changed your mind? You can cancel from the tracking page until the order is in transit.'}</p><div class="confirm-actions"><a class="order-button" href="${track}">${instapay ? 'Open your order' : 'Track this order'}</a></div></div></section>`;
+    bindCopy(root);
   }
 
   async function order(root, id) {
@@ -178,6 +209,9 @@
       return;
     }
     const shop = window.FINDS_DATA.shops.find(s => s.id === p.shop);
+    // Ways to pay this shop takes. Cash on delivery comes first when both are offered.
+    const ways = [shop?.acceptsCod !== false && 'cod', shop?.acceptsInstapay && 'instapay'].filter(Boolean);
+    if (!ways.length) ways.push('cod');
     const s = await session();
     let profile = null, addresses = [];
     if (s) {
@@ -188,9 +222,9 @@
     const input = (name, {label, required = false, placeholder = '', ac = '', wide = false, max = 150} = {}) => field(`${label}${required ? '' : ' <small>Optional</small>'}`, `<input name="${name}"${required ? ' required' : ''} maxlength="${max}"${ac ? ` autocomplete="${ac}"` : ''}${placeholder ? ` placeholder="${esc(placeholder)}"` : ''}>`, wide ? ' field-wide' : '');
     const savedList = addresses.length ? `<div class="saved-addresses" role="radiogroup" aria-label="Saved addresses">${addresses.map((a, i) => `<label class="saved-address"><input type="radio" name="saved-address" value="${a.id}"${i ? '' : ' checked'}><span><b>${esc(a.label || 'Address')}</b><small>${esc([a.area, a.street, a.building && `Bldg ${a.building}`].filter(Boolean).join(', '))} · ${esc(a.city)}</small></span></label>`).join('')}<label class="saved-address is-new"><input type="radio" name="saved-address" value=""><span><b>Use a new address</b></span></label></div>` : '';
     root.innerHTML = `<section class="checkout checkout-order"><a class="back-link" href="#/product/${encodeURIComponent(p.id)}">${back} Back to the piece</a>
-      <div class="checkout-head"><h1>Checkout</h1><p>Nothing is charged here. The seller contacts you to arrange payment and delivery.</p></div>
+      <div class="checkout-head"><h1>Checkout</h1><p>Nothing is charged here. You pay the seller directly, by ${ways.length > 1 ? 'cash on delivery or InstaPay' : ways[0] === 'instapay' ? 'InstaPay' : 'cash on delivery'}.</p></div>
       <div class="checkout-layout">
-        <aside class="checkout-summary" aria-label="Your piece"><div class="summary-photo"><img src="${esc(window.FINDS_PREVIEW ? window.FINDS_PREVIEW(p.image) : p.image)}" data-full="${esc(p.image)}" onerror="this.onerror=null;this.src=this.dataset.full" onload="this.classList.add('is-loaded')" alt="" decoding="async"></div><div class="summary-copy"><p class="summary-shop" dir="auto">${esc(shop?.name || '')}</p><p class="summary-name" dir="auto">${esc(p.name)}</p>${p.size ? `<p class="summary-meta">Size ${esc(p.size)}</p>` : ''}<p class="summary-price">${money(p.price)}</p></div><dl class="summary-lines"><div><dt>Piece</dt><dd>${money(p.price)}</dd></div><div><dt>Delivery</dt><dd>Set by the seller</dd></div><div class="summary-total"><dt>Total, paid to the seller</dt><dd>${money(p.price)} + delivery</dd></div></dl>${shop?.paymentNote ? `<p class="summary-pay"><strong>Paying the seller:</strong> <span dir="auto">${esc(shop.paymentNote)}</span></p>` : ''}</aside>
+        <aside class="checkout-summary" aria-label="Your piece"><div class="summary-photo"><img src="${esc(window.FINDS_PREVIEW ? window.FINDS_PREVIEW(p.image) : p.image)}" data-full="${esc(p.image)}" onerror="this.onerror=null;this.src=this.dataset.full" onload="this.classList.add('is-loaded')" alt="" decoding="async"></div><div class="summary-copy"><p class="summary-shop" dir="auto">${esc(shop?.name || '')}</p><p class="summary-name" dir="auto">${esc(p.name)}</p>${p.size ? `<p class="summary-meta">Size ${esc(p.size)}</p>` : ''}<p class="summary-price">${money(p.price)}</p></div><dl class="summary-lines"><div><dt>Piece</dt><dd>${money(p.price)}</dd></div><div><dt>Delivery</dt><dd>Set by the seller</dd></div><div class="summary-total"><dt>Total, paid to the seller</dt><dd>${money(p.price)} + delivery</dd></div></dl>${shop?.paymentNote ? `<p class="summary-pay"><strong>Note from the seller:</strong> <span dir="auto">${esc(shop.paymentNote)}</span></p>` : ''}</aside>
         <form id="order-form" class="finds-form checkout-form">
           ${s ? '' : '<p class="checkout-guest">Ordering as a guest. <a href="#/account">Sign in</a> to use your saved details.</p>'}
           <fieldset class="checkout-step"><legend>Contact</legend>
@@ -209,8 +243,11 @@
             </div>
             <div class="pin-block"><div class="pin-head"><p><b>Map pin</b> <small>Optional</small></p><p class="field-hint">Helps the courier find your door. Shared only with this seller.</p></div><div class="pin-actions"><button type="button" id="location" class="button-secondary is-small">Use my location</button><button type="button" id="pick-map" class="button-secondary is-small">Choose on the map</button></div><div id="pin-panel" class="pin-panel" hidden><div id="pin-map" class="pin-map" aria-label="Map: drag the pin or tap the map to move it"></div><div class="pin-actions"><button type="button" id="pin-confirm" class="button-secondary is-small">Confirm this location</button><button type="button" id="pin-remove" class="text-button">Remove pin</button></div></div><p id="location-message" class="field-hint" role="status"></p></div>
           </fieldset>
+          <fieldset class="checkout-step"><legend>Payment</legend>
+            <div class="saved-addresses pay-options" role="radiogroup" aria-label="How you’ll pay">${ways.map((w, i) => `<label class="saved-address"><input type="radio" name="payment" value="${w}"${i ? '' : ' checked'}><span>${w === 'instapay' ? '<b>InstaPay</b><small>Pay within 24 hours of ordering. You get the seller’s InstaPay address as soon as you place the order.</small>' : '<b>Cash on delivery</b><small>Pay when your order arrives.</small>'}</span></label>`).join('')}</div>
+          </fieldset>
           <div class="checkout-place">
-            <ul class="order-rules"><li>You pay the seller directly, when they contact you.</li><li>Your order is confirmed as soon as you place it. You can cancel until it’s in transit.</li><li>After delivery you have 3 days to confirm it or report a problem.</li></ul>
+            <ul class="order-rules"><li>You pay the seller directly. Finds never handles your money.</li><li>The piece is reserved as soon as you place your order. You can cancel until it’s in transit, or with InstaPay, until the seller confirms your payment.</li><li>After delivery you have 3 days to confirm it or report a problem.</li></ul>
             <label class="check-row"><input name="consent" type="checkbox" required><span>I agree that my name, phone and address are shared with the seller to deliver my order, and that Finds emails me about it.</span></label>
             <button class="order-button">Place order</button><p id="feedback" role="status" class="form-feedback"></p>
           </div>
@@ -273,7 +310,7 @@
       button.disabled = true; setFeedback(out, 'Placing order…', 'pending');
       try {
         const address = addressKeys.filter(k => f.elements[k].value.trim()).map(k => `${k[0].toUpperCase() + k.slice(1)}: ${f.elements[k].value.trim()}`).join(', ');
-        result = await call({action:'place', productId:id, name:f.elements.name.value, phone:P.value(f.elements.phone.value), email:f.elements.email.value.trim(), city:f.elements.city.value, address, mapLink:pin, requestKey, consent:f.elements.consent.checked});
+        result = await call({action:'place', productId:id, name:f.elements.name.value, phone:P.value(f.elements.phone.value), email:f.elements.email.value.trim(), city:f.elements.city.value, address, mapLink:pin, requestKey, consent:f.elements.consent.checked, paymentMethod:(f.querySelector('input[name="payment"]:checked') || {}).value || ways[0]});
         result = {...result, productName:result.productName || p.name, shopName:result.shopName || shop?.name || '', price:result.price ?? p.price, city:result.city || f.elements.city.value, signedIn:!!s};
         if (s && f.elements.save?.checked) {
           const row = {city:f.elements.city.value}; addressKeys.forEach(k => { row[k] = f.elements[k].value.trim(); });

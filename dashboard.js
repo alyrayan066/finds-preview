@@ -9,7 +9,7 @@
   const sizeOptions = value => listOptions(value && !cfg.sizes.includes(value) ? [value, ...cfg.sizes] : cfg.sizes, value, true);
   const listOptions = (items, value, allowEmpty = false) => `${allowEmpty ? '<option value="">Choose one</option>' : ''}${items.map(v => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(v)}</option>`).join('')}`;
   const siteUrl = () => window.FINDS_SITE.href;
-  const orderDetails = (o, shopName) => `${o.order_number}\nShop: ${shopName}\nPiece: ${o.product_name}\nPrice: EGP ${o.price}\nBuyer: ${o.buyer_name}\nPhone: ${o.phone}${o.buyer_email ? '\nEmail: ' + o.buyer_email : ''}\nCity: ${o.city}\nAddress: ${o.address}${o.map_link ? '\nMap: ' + o.map_link : ''}`;
+  const orderDetails = (o, shopName) => `${o.order_number}\nShop: ${shopName}\nPiece: ${o.product_name}\nPrice: EGP ${o.price}\nPayment: ${o.payment_method === 'instapay' ? 'InstaPay' + (o.payment_confirmed_at ? ' (received)' : ' (not confirmed yet)') : 'Cash on delivery'}\nBuyer: ${o.buyer_name}\nPhone: ${o.phone}${o.buyer_email ? '\nEmail: ' + o.buyer_email : ''}\nCity: ${o.city}\nAddress: ${o.address}${o.map_link ? '\nMap: ' + o.map_link : ''}`;
   const money = n => `EGP ${Number(n || 0).toLocaleString('en-US', {maximumFractionDigits: 2})}`;
   const when = d => d ? new Date(d).toLocaleString((window.FINDS_I18N?.locale || 'en-GB'), {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}) : '—';
   const hoursSince = d => (Date.now() - Date.parse(d)) / 3600000;
@@ -56,7 +56,7 @@
   const orderLabels = {confirmed: 'Confirmed', preparing: 'Preparing', shipped: 'In transit', delivered: 'Delivered', completed: 'Completed', disputed: 'Problem reported', returned: 'Returned', cancelled: 'Cancelled'};
   const listingLabels = {draft: 'Draft', pending_review: 'In review', published: 'Live', archived: 'Archived', rejected: 'Needs changes'};
   const saleLabels = {available: 'Available', ordered: 'Reserved', in_transit: 'Reserved', sold: 'Sold'};
-  const reasonLabels = {buyer_cancelled: 'Buyer cancelled', buyer_unreachable: 'Buyer unreachable', buyer_refused_delivery: 'Buyer refused delivery', item_unavailable: 'Item unavailable', seller_timeout: 'Seller didn’t confirm in time', admin: 'Cancelled by Finds', legacy: 'Cancelled (before this update)', other: 'Other'};
+  const reasonLabels = {buyer_cancelled: 'Buyer cancelled', buyer_unreachable: 'Buyer unreachable', buyer_refused_delivery: 'Buyer refused delivery', item_unavailable: 'Item unavailable', seller_timeout: 'Seller didn’t confirm in time', payment_timeout: 'InstaPay payment not confirmed within 24 hours', admin: 'Cancelled by Finds', legacy: 'Cancelled (before this update)', other: 'Other'};
   const activeStatuses = ['confirmed','preparing','shipped','delivered','disputed'];
 
   // ---------- Sign in, password, access ----------
@@ -140,8 +140,13 @@
     const canAct = mine;
     const a = [];
     if (canAct && o.cancel_request_status === 'open') a.push(`<div class="dash-callout"><strong>The buyer asked to cancel</strong>${o.cancel_request_reason ? `: “${esc(o.cancel_request_reason)}”` : ''}<div class="dash-row"><button type="button" data-order-act="approve_cancel">Approve and relist</button><button type="button" class="danger" data-toggle="decline-${o.id}">Decline</button></div><form class="dash-inline" id="decline-${o.id}" hidden data-order-form="decline_cancel"><label>Tell the buyer why<input name="note" required minlength="3" maxlength="500"></label><button>Decline request</button></form></div>`);
+    const unpaid = o.payment_method === 'instapay' && !o.payment_confirmed_at;
     if (canAct) {
-      if (['confirmed', 'preparing'].includes(o.status) && o.cancel_request_status !== 'open') a.push(`<button type="button" data-toggle="ship-${o.id}">Mark in transit</button>`);
+      if (unpaid && o.status === 'confirmed') {
+        a.push('<button type="button" data-order-act="confirm_payment">Payment confirmed</button>');
+        if (o.buyer_paid_at && !o.payment_missing_at) a.push('<button type="button" class="danger" data-order-act="payment_missing">Not received yet</button>');
+      }
+      if (!unpaid && ['confirmed', 'preparing'].includes(o.status) && o.cancel_request_status !== 'open') a.push(`<button type="button" data-toggle="ship-${o.id}">Mark in transit</button>`);
       if (o.status === 'shipped') a.push('<button type="button" data-order-act="deliver">Mark delivered</button>');
       if (['confirmed', 'preparing', 'shipped'].includes(o.status)) a.push(`<button type="button" class="danger" data-toggle="cancel-${o.id}">Cancel order</button>`);
       if (o.status === 'disputed') a.push(`<button type="button" data-toggle="return-${o.id}">Accept return</button>`);
@@ -153,7 +158,7 @@
     const watchOnly = !canAct && !['completed', 'returned', 'cancelled'].includes(o.status) ? '<p class="dash-viewonly" data-view-only>View only. The seller and the buyer manage this order.</p>' : '';
     return `${a.length ? `<div class="dash-row">${a.join('')}</div>` : ''}${forms}${watchOnly}`;
   }
-  const emailKinds = {placed: 'Order placed', accepted: 'Seller confirmed', shipped: 'Shipped', delivered: 'Delivered, please confirm', completed: 'Completed', cancelled: 'Cancelled', returned: 'Returned', cancel_declined: 'Cancellation declined', new_order: 'New order', cancel_request: 'Cancellation request', dispute: 'Problem reported'};
+  const emailKinds = {buyer_paid: 'Buyer says they paid', payment_missing: 'Payment not received yet', placed: 'Order placed', accepted: 'Seller confirmed', shipped: 'Shipped', delivered: 'Delivered, please confirm', completed: 'Completed', cancelled: 'Cancelled', returned: 'Returned', cancel_declined: 'Cancellation declined', new_order: 'New order', cancel_request: 'Cancellation request', dispute: 'Problem reported'};
   const emailStatus = {pending: 'Queued', sending: 'Sending', sent: 'Sent', failed: 'Failed', skipped: 'Not sent'};
   const sendEmails = () => c.functions.invoke('orders', {body: {action: 'send-emails'}}).catch(() => {});
   function emailList(o, ctx) {
@@ -166,19 +171,36 @@
     const due = o.protection_ends_at ? when(o.protection_ends_at) : 'soon';
     const seller = {
       request: 'Answer the buyer’s cancellation request below before you ship.',
-      confirmed: 'Contact the buyer to arrange payment and delivery, then mark it in transit. The piece is reserved for them.',
+      confirmed: o.payment_method === 'instapay' ? 'The payment is confirmed. Contact the buyer to arrange delivery, then mark it in transit.' : 'Cash on delivery. Contact the buyer to arrange delivery, then mark it in transit. The piece is reserved for them.',
       shipped: 'Mark it delivered once the buyer has it.',
       delivered: `Nothing to do. The buyer confirms they received it, or it completes on its own ${due}.`,
       disputed: 'Contact the buyer to sort out the problem below.'};
     const watcher = {
       request: 'Waiting for the seller to answer the buyer’s cancellation request.',
-      confirmed: 'Waiting for the seller to arrange payment and delivery with the buyer.',
+      confirmed: 'Waiting for the seller to arrange delivery with the buyer.',
       shipped: 'In transit. Waiting for the seller to mark it delivered.',
       delivered: `Waiting for the buyer to confirm. Completes on its own ${due}.`,
       disputed: 'Waiting for the buyer and the seller to settle the reported problem.'};
+    // InstaPay orders wait for the payment before anything else.
+    if (o.payment_method === 'instapay' && !o.payment_confirmed_at && o.status === 'confirmed') {
+      const ends = when(o.payment_due_at);
+      const payText = mine
+        ? o.payment_missing_at ? `You told the buyer the payment hasn’t arrived. If it comes in, tap Payment confirmed. If it isn’t confirmed by ${ends}, the order cancels itself.`
+          : o.buyer_paid_at ? `The buyer says they paid. Check your own InstaPay or banking app, then tap Payment confirmed, or Not received yet. If it isn’t confirmed by ${ends}, the order cancels itself.`
+          : `Wait for the buyer’s InstaPay payment. When the money is in your InstaPay or banking app, tap Payment confirmed. If it isn’t confirmed by ${ends}, the order cancels itself.`
+        : `Waiting for the seller to confirm the buyer’s InstaPay payment. If it isn’t confirmed by ${ends}, the order cancels itself.`;
+      return `<p class="dash-next${mine ? ' is-yours' : ''}"><strong>${mine ? 'Your next step' : 'Next'}</strong>${esc(payText)}</p>`;
+    }
     const key = o.cancel_request_status === 'open' ? 'request' : o.status === 'preparing' ? 'confirmed' : o.status;
     const text = (mine ? seller : watcher)[key];
     return text ? `<p class="dash-next${mine && key !== 'delivered' ? ' is-yours' : ''}"><strong>${mine && key !== 'delivered' ? 'Your next step' : 'Next'}</strong>${esc(text)}</p>` : '';
+  }
+  function paymentLine(o) {
+    if (o.payment_method !== 'instapay') return '<span>Payment: cash on delivery</span>';
+    if (o.payment_confirmed_at) return `<span>Payment: InstaPay, confirmed</span> <span class="dash-when">${esc(when(o.payment_confirmed_at))}</span>`;
+    if (o.payment_missing_at) return '<span>Payment: InstaPay, you said not received yet</span>';
+    if (o.buyer_paid_at) return `<span>Payment: InstaPay, the buyer says they paid</span>${o.buyer_paid_ref ? ` · <span>Reference:</span> <span dir="ltr">${esc(o.buyer_paid_ref)}</span>` : ''}`;
+    return '<span>Payment: InstaPay, not paid yet</span>';
   }
   function orderCard(o, ctx) {
     const shop = ctx.allShops.find(s => s.id === o.shop_id);
@@ -196,7 +218,7 @@
       ${o.status === 'disputed' ? `<div class="dash-callout is-danger"><strong>Buyer reported: ${esc((o.dispute_reason || 'other').replace(/_/g, ' '))}</strong>${o.dispute_message ? `<p>“${esc(o.dispute_message)}”</p>` : ''}<p>${ctx.admin ? 'The buyer and the seller settle this between them: the buyer can withdraw the report, or the seller can accept the return.' : 'Contact the buyer to sort it out. If you take the piece back, accept the return. If the buyer is happy after all, they withdraw the report and the order completes.'}</p></div>` : ''}
       ${['cancelled', 'returned'].includes(o.status) ? `<p class="dash-note">${esc(reasonLabels[o.cancel_reason] || o.status)}${o.status_note ? ` — “${esc(o.status_note)}”` : ''}</p>` : ''}
       ${o.cancel_request_status === 'declined' ? `<p class="dash-note">Cancellation request declined: <span dir="auto">“${esc(o.cancel_request_answer)}”</span></p>` : ''}
-      <div class="dash-buyer"><p><strong>${esc(o.buyer_name)}</strong> · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.buyer_email ? ` · <a href="mailto:${esc(o.buyer_email)}">${esc(o.buyer_email)}</a>` : ''}${o.buyer_id ? ' · <span class="dash-tag">Registered buyer</span>' : ''}<br>${esc(o.city)} · <span dir="auto">${esc(o.address)}</span>${o.map_link ? ` · <a href="${esc(o.map_link)}" target="_blank" rel="noopener noreferrer">Map pin</a>` : ''}<br>Delivery estimate: ${esc(o.delivery_days)} days${o.courier ? ` · Courier: <span dir="auto">${esc(o.courier)}</span>` : ''}${o.tracking_note ? ` · <span dir="auto">${esc(o.tracking_note)}</span>` : ''}</p>
+      <div class="dash-buyer"><p><strong>${esc(o.buyer_name)}</strong> · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.buyer_email ? ` · <a href="mailto:${esc(o.buyer_email)}">${esc(o.buyer_email)}</a>` : ''}${o.buyer_id ? ' · <span class="dash-tag">Registered buyer</span>' : ''}<br>${esc(o.city)} · <span dir="auto">${esc(o.address)}</span>${o.map_link ? ` · <a href="${esc(o.map_link)}" target="_blank" rel="noopener noreferrer">Map pin</a>` : ''}<br>${paymentLine(o)}<br>Delivery estimate: ${esc(o.delivery_days)} days${o.courier ? ` · Courier: <span dir="auto">${esc(o.courier)}</span>` : ''}${o.tracking_note ? ` · <span dir="auto">${esc(o.tracking_note)}</span>` : ''}</p>
         <div class="dash-row"><button type="button" class="danger" data-copy-order>Copy details</button></div></div>
       ${orderActions(o, ctx)}
       ${ctx.admin ? emailList(o, ctx) : ''}
@@ -216,6 +238,8 @@
       card.querySelectorAll('[data-order-act]').forEach(b => b.onclick = async () => {
         const act = b.dataset.orderAct;
         if (act === 'deliver' && !await ask('Mark this order delivered?', 'The buyer then has a few days to confirm it arrived or report a problem.', 'Mark delivered')) return;
+        if (act === 'confirm_payment' && !await ask('Confirm the payment?', 'Only confirm after you’ve opened your own InstaPay or banking app and the money is there. Never rely on a screenshot. The buyer is told and the order moves to preparing.', 'Payment confirmed')) return;
+        if (act === 'payment_missing' && !await ask('Tell the buyer it hasn’t arrived?', 'They’re asked to check their transfer and tap “I’ve paid” again. The 24-hour deadline doesn’t change.', 'Not received yet')) return;
         if (act === 'approve_cancel' && !await ask('Cancel this order?', 'The buyer’s request is approved and the piece goes back on sale.', 'Approve and relist')) return;
         run({p_action: act, p_relist: act === 'approve_cancel' ? true : null}, b);
       });

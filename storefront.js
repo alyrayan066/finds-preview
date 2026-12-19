@@ -59,7 +59,7 @@
     sell.classList.toggle('is-own-shop', !!own);
   }
 
-  const mapShop = s => ({id: s.id, name: s.name, description: s.description, logo: s.logo, cover: s.cover, instagram: s.instagram, deliveryTimes: s.delivery_times, otherCitiesDays: s.other_cities_days, paymentNote: s.payment_note || '', acceptsReturns: s.accepts_returns ?? null, status: s.status});
+  const mapShop = s => ({id: s.id, name: s.name, description: s.description, logo: s.logo, cover: s.cover, instagram: s.instagram, deliveryTimes: s.delivery_times, otherCitiesDays: s.other_cities_days, paymentNote: s.payment_note || '', acceptsReturns: s.accepts_returns ?? null, acceptsCod: s.accepts_cod !== false, acceptsInstapay: s.accepts_instapay === true || !!s.instapay_address, status: s.status});
   const mapProduct = p => ({id: p.id, shop: p.shop_id, name: p.name, price: p.price, size: p.size === 'Not specified' ? '' : p.size, condition: p.condition, style: p.style, itemType: p.item_type, thrifted: p.is_thrifted === true, status: p.status, image: p.image, alternateImage: p.alternate_image, description: p.description || '', photos: Array.isArray(p.photos) && p.photos.length ? p.photos : [p.image, p.alternate_image].filter(Boolean)});
   // A shop that isn't public yet (draft or suspended), loaded for its own seller or an admin.
   async function privateShop(id) {
@@ -85,7 +85,12 @@
     return `<form class="finds-form storefront-form" novalidate><h2>Edit storefront</h2>
       <div class="rows"><label>Shop name<input name="name" required maxlength="120" value="${esc(s.name)}"></label><label>Instagram handle<input name="instagram" maxlength="31" pattern="@?[A-Za-z0-9._]{0,30}" value="${esc(s.instagram === 'seller_username' ? '' : s.instagram)}" placeholder="yourshop"></label></div>
       <label>Description<textarea name="description" maxlength="1000" rows="3" dir="auto">${esc(s.description)}</textarea></label>
-      <label>How buyers pay you<input name="payment_note" maxlength="300" dir="auto" value="${esc(s.payment_note)}" placeholder="e.g. Cash on delivery or InstaPay before shipping"></label>
+      <fieldset class="storefront-pay"><legend>How buyers pay you</legend>
+        <label class="dash-check"><input type="checkbox" name="accepts_cod"${s.accepts_cod !== false ? ' checked' : ''}> Cash on delivery</label>
+        <label>InstaPay address <small>optional</small><input name="instapay_address" maxlength="60" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(s.instapay_address || '')}" placeholder="yourname@instapay"></label>
+        <p class="dash-note">Buyers who choose InstaPay see this address on their order page, with a Copy button, and have 24 hours to pay. It isn’t shown on your shop page. Check every payment in your own InstaPay or banking app before you confirm it.</p>
+        <label>Note for buyers <small>optional</small><input name="payment_note" maxlength="300" dir="auto" value="${esc(s.payment_note)}" placeholder="e.g. The delivery fee is paid to the courier"></label>
+      </fieldset>
       <fieldset class="storefront-delivery"><legend>Delivery times</legend>${window.FINDS_DASH.sampleDelivery(s) ? '<p class="stage-warning">These are sample delivery times. Replace them with your own.</p>' : ''}${d.markup(s.delivery_times || [], s.other_cities_days)}</fieldset>
       <label class="dash-check"><input type="checkbox" name="accepts_returns"${returns ? ' checked' : ''}> I accept returns</label>
       <p class="dash-note">${returns === null ? 'Not answered yet. Tick the box if you take pieces back; leave it empty if you don’t.' : 'Shown on your storefront next to the delivery times.'}</p>
@@ -117,8 +122,9 @@
         e.preventDefault();
         if (!f.reportValidity()) return;
         const out = f.querySelector('.form-feedback'), b = f.querySelector('button[type=submit]');
+        if (!f.elements.accepts_cod.checked && !f.elements.instapay_address.value.trim()) { out.textContent = t('Offer at least one way to pay: cash on delivery or InstaPay.'); out.className = 'form-feedback is-error'; f.elements.accepts_cod.focus(); return; }
         b.disabled = true; out.textContent = t('Saving…'); out.className = 'form-feedback is-pending';
-        const p = {name: f.elements.name.value, description: f.elements.description.value, instagram: f.elements.instagram.value.trim(), payment_note: f.elements.payment_note.value, delivery_times: window.FINDS_DASH.delivery.values(f), other_cities_days: f.elements.otherCitiesDays.value};
+        const p = {name: f.elements.name.value, description: f.elements.description.value, instagram: f.elements.instagram.value.trim(), payment_note: f.elements.payment_note.value, accepts_cod: f.elements.accepts_cod.checked, instapay_address: f.elements.instapay_address.value.trim(), delivery_times: window.FINDS_DASH.delivery.values(f), other_cities_days: f.elements.otherCitiesDays.value};
         if (s.accepts_returns !== null || touched.returns) p.accepts_returns = returnsBox.checked;
         const {error: saveError} = await c.rpc('seller_save_shop', {p_shop: shopId, p});
         if (saveError) { b.disabled = false; out.textContent = cleanError(saveError); out.className = 'form-feedback is-error'; return; }

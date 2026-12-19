@@ -102,6 +102,13 @@
       <span class="rail-label">${escapeHTML(product.name)}<small>${escapeHTML(shopFor(product.shop)?.name || '')}${mark(product.shop)}</small></span></a>`;
   }
 
+  // How a shop takes payment: cash on delivery, InstaPay, or both, plus the seller's own note.
+  function paymentBlock(shop) {
+    const ways = [shop.acceptsCod !== false && 'Cash on delivery', shop.acceptsInstapay && 'InstaPay'].filter(Boolean);
+    if (!ways.length && !shop.paymentNote) return '';
+    return `<div class="delivery-block payment-block"><h2>Paying the seller</h2>${ways.length ? `<p>${ways.map(w => `<span>${w}</span>`).join(' · ')}</p>` : ''}${shop.paymentNote ? `<p dir="auto">${escapeHTML(shop.paymentNote)}</p>` : ''}</div>`;
+  }
+
   // How many shops are on Finds, on a small 7-segment display that counts up once.
   const SEGMENTS = {a: '8,6 13,1 43,1 48,6 43,11 13,11', b: '50,8 55,13 55,43 50,48 45,43 45,13', c: '50,52 55,57 55,87 50,92 45,87 45,57', d: '8,94 13,89 43,89 48,94 43,99 13,99', e: '6,52 11,57 11,87 6,92 1,87 1,57', f: '6,8 11,13 11,43 6,48 1,43 1,13', g: '8,50 13,45 43,45 48,50 43,55 13,55'};
   const DIGITS = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg'];
@@ -320,7 +327,7 @@
           <div class="store-products-head"><h2>The collection <span>(${products.length})</span></h2>${types.length > 1 ? `<div class="store-filter" role="group" aria-label="Filter this shop’s pieces"><button type="button" class="chip" data-type="" aria-pressed="true">All</button>${types.map(t => `<button type="button" class="chip" data-type="${escapeHTML(t)}" aria-pressed="false">${escapeHTML(t)} <span>${products.filter(p => p.itemType === t).length}</span></button>`).join('')}</div>` : ''}</div>
           ${products.length ? `<div class="product-grid" id="store-grid" style="--cols:3">${products.map(productCard).join('')}</div>` : `<div class="empty-state" role="status"><h2>Nothing listed yet</h2><p>${escapeHTML(shop.name)} hasn’t added any pieces. Browse other shops in the meantime.</p><a class="text-link" href="#/items">See all pieces</a></div>`}
         </div>
-        <aside class="store-side">${window.FINDS_REVIEWS ? window.FINDS_REVIEWS.verifiedNote(shop.id) : ''}${deliveryList(shop)}${shop.paymentNote ? `<div class="delivery-block payment-block"><h2>Paying the seller</h2><p dir="auto">${escapeHTML(shop.paymentNote)}</p></div>` : ''}</aside>
+        <aside class="store-side">${window.FINDS_REVIEWS ? window.FINDS_REVIEWS.verifiedNote(shop.id) : ''}${deliveryList(shop)}${paymentBlock(shop)}</aside>
       </div>
       ${window.FINDS_REVIEWS ? window.FINDS_REVIEWS.reviewsSection() : ''}
       ${handle ? `<footer class="store-footer"><p>For contact and issues: <a href="https://www.instagram.com/${encodeURIComponent(handle)}" target="_blank" rel="noopener noreferrer">@${escapeHTML(handle)}</a></p></footer>` : ''}
@@ -375,7 +382,7 @@
           <div class="order-area" id="order-area">${order}</div>
           <div class="detail-actions">${window.FINDS_SAVED ? window.FINDS_SAVED.saveButton(product.id, product.name, true) : ''}<button type="button" class="share-button" data-share>${shareIcon}Share this piece</button></div>
           ${shop ? deliveryList(shop) : ''}
-          ${shop && shop.paymentNote ? `<div class="delivery-block payment-block"><h2>Paying the seller</h2><p dir="auto">${escapeHTML(shop.paymentNote)}</p></div>` : ''}
+          ${shop ? paymentBlock(shop) : ''}
         </div>
       </section>
       ${more.length ? `<section class="content-section more-from" aria-labelledby="more-title"><div class="section-heading"><div><h2 id="more-title">More from <span dir="auto">${escapeHTML(shop.name)}</span></h2></div><a class="text-link" href="#/shop/${encodeURIComponent(shop.id)}">Visit the shop <b aria-hidden="true">${arrowIcon()}</b></a></div><div class="product-grid">${more.map(productCard).join('')}</div></section>` : ''}
