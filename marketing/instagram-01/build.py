@@ -79,7 +79,7 @@ bubbles = ''.join(f'<div class="bubble" style="left:{x}px;top:{y}px"></div>' for
 slides.append(frame(2, f'''
   <div class="copy">
     <h2 class="headline">Great shops are<br>hard to find.</h2>
-    <p class="body ink-2">Egypt’s best independent pieces are spread across hundreds of Instagram pages. Finding them means following, scrolling and messaging one shop at a time.</p>
+    <p class="body ink-2">Egypt’s best independent pieces are spread across hundreds of Instagram pages. Buyers find them one shop at a time, and most shops only reach the people who already follow them.</p>
   </div>
   <div class="scatter">{tile_html}{bubbles}</div>''', 'Why Finds'))
 
@@ -97,7 +97,7 @@ slides.append(frame(4, '''
   <div class="split-copy">
     <h2 class="headline">Your shop,<br>on Finds.</h2>
     <p class="body ink-2">Your own storefront at your own link. You set the pieces, the prices, the delivery times and the returns policy.</p>
-    <p class="body ink-2">Share it anywhere, and sit alongside other independent Egyptian shops on Finds.</p>
+    <p class="body ink-2">Reach buyers beyond your followers. Your pieces sit where people browse every shop at once.</p>
     <span class="link-pill">shop.findsegypt.workers.dev/s/your-shop</span>
   </div>
   <div class="phone phone-right"><img src="source/shop-page.png" alt=""></div>''', 'For sellers'))
