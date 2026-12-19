@@ -96,19 +96,20 @@ slides.append(frame(3, '''
 slides.append(frame(4, '''
   <div class="split-copy">
     <h2 class="headline">Your shop,<br>on Finds.</h2>
-    <p class="body ink-2">Your own storefront with its own link. Your pieces, your delivery times, your returns policy, all on one page buyers can trust.</p>
-    <p class="body ink-2">Share it anywhere, and sit alongside every shop on Finds.</p>
+    <p class="body ink-2">Your own storefront at your own link. You set the pieces, the prices, the delivery times and the returns policy.</p>
+    <p class="body ink-2">Share it anywhere, and sit alongside other independent Egyptian shops on Finds.</p>
     <span class="link-pill">shop.findsegypt.workers.dev/s/your-shop</span>
   </div>
   <div class="phone phone-right"><img src="source/shop-page.png" alt=""></div>''', 'For sellers'))
 
 # 5. The seller tools
-items = ['Add and edit your pieces yourself', 'Orders arrive confirmed and reserved', 'Track each order to delivery',
+items = ['Add and edit your pieces and prices', 'Orders arrive confirmed and reserved', 'Deliver your way, track every order',
          'See how your shop is doing', 'Reviews from buyers who ordered', 'A direct line to the Finds team']
 li = ''.join(f'<li>{star()}<span>{t}</span></li>' for t in items)
 slides.append(frame(5, f'''
   <div class="copy narrow">
-    <h2 class="headline">Running it,<br>day to day.</h2>
+    <h2 class="headline">You run<br>your shop.</h2>
+    <p class="body ink-2 lead">Finds gives you the tools. The decisions stay yours.</p>
     <ul class="tools">{li}</ul>
   </div>
   <div class="phone phone-bleed"><img src="source/seller-orders.png" alt=""></div>''', 'Your dashboard'))
@@ -119,10 +120,10 @@ slides.append(frame(6, f'''
     <h2 class="headline">Clear from day one.</h2>
   </div>
   <div class="figures">
-    <div class="figure"><div class="num">{seg('14')}</div>
-      <p><b>days commission-free.</b> Orders placed in your first 14 days cost you nothing.</p></div>
-    <div class="figure"><div class="num">{seg('10')}<span class="pct">%</span></div>
-      <p><b>of the piece’s price,</b> only when an order is completed.</p></div>
+    <div class="figure"><span class="when">To start</span><div class="num">{seg('14')}</div>
+      <p><b>days commission-free.</b> Orders placed in that time are never charged.</p></div>
+    <div class="figure"><span class="when">After 14 days</span><div class="num">{seg('10')}<span class="pct">%</span></div>
+      <p><b>of the piece’s price,</b> only on completed orders.</p></div>
   </div>
   <p class="nofees">No subscription. No listing fees. No commission on delivery fees, or on cancelled and returned orders.</p>''',
                      'What it costs', cls='dark'))
@@ -133,7 +134,7 @@ phone = '<svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" r
 slides.append(frame(7, f'''
   <div class="copy">
     <h2 class="headline">Buyers pay you directly.</h2>
-    <p class="body ink-2">Choose cash on delivery, InstaPay or both. The money goes straight from the buyer to you. Finds never holds it, so there are no payouts to wait for.</p>
+    <p class="body ink-2">Choose cash on delivery, InstaPay or both. The money goes from the buyer straight to you and never passes through Finds, so there are no payouts to wait for.</p>
   </div>
   <div class="money">
     <span class="end">Buyer</span>
@@ -142,14 +143,14 @@ slides.append(frame(7, f'''
     <div class="beneath"><img src="../../images/finds-logo-blue.svg" alt=""><span>keeps the order on track, never the money</span></div>
   </div>
   <div class="cards">
-    <div class="card">{cash}<h3>Cash on delivery</h3><p>The buyer pays when the piece arrives.</p></div>
-    <div class="card">{phone}<h3>InstaPay</h3><p>The order goes ahead only after you confirm the money has arrived.</p></div>
+    <div class="card">{cash}<h3>Cash on delivery</h3><p>Paid to you when the piece arrives.</p></div>
+    <div class="card">{phone}<h3>InstaPay</h3><p>Sent to your InstaPay. The order goes ahead once you confirm it.</p></div>
   </div>
-  <p class="footnote">Commission Fees are settled with Finds separately.</p>''', 'Getting paid'))
+  <p class="footnote">You pay Finds’ Commission Fees separately, from your dashboard.</p>''', 'Getting paid'))
 
 # 8. How to join
-steps = ['Send us a DM at @finds.egypt.', 'We look at your shop and send your invitation.',
-         'We help you set up your storefront and first pieces.']
+steps = ['Send us a DM at @finds.egypt.', 'We review your shop and pieces. If it’s a fit, we send your invitation.',
+         'We set up your storefront and upload your first pieces with you.', 'From then on, you run your shop from your own dashboard.']
 st = ''.join(f'<li><span class="n">{i}</span><span class="t">{t}</span></li>' for i, t in enumerate(steps, 1))
 slides.append(frame(8, f'''
   <div class="copy">

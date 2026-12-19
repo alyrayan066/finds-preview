@@ -79,22 +79,24 @@ body { background: #888; display: flex; flex-direction: column; gap: 40px; align
 
 /* 5. Tools */
 .copy.narrow { width: 560px; }
-.tools { list-style: none; margin-top: 56px; }
+.tools { list-style: none; margin-top: 44px; }
+.lead { margin-top: 24px; font-size: 30px; }
 .tools li { display: flex; gap: 18px; align-items: center; font-size: 29px; line-height: 1.25; padding: 21px 0; border-bottom: 1px solid var(--line); }
 .tools li:first-child { border-top: 1px solid var(--line); }
 .tools .star { width: 24px; height: 24px; }
 .phone-bleed { left: 696px; top: 300px; width: 470px; height: 1200px; }
 
 /* 6. Figures */
-.figures { position: absolute; left: var(--m); right: var(--m); top: 400px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
-.num { display: flex; align-items: flex-end; gap: 22px; height: 220px; }
-.seg { height: 220px; width: auto; }
+.figures { position: absolute; left: var(--m); right: var(--m); top: 372px; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 48px; }
+.when { display: block; margin-bottom: 30px; font-weight: 600; font-size: 22px; letter-spacing: .08em; text-transform: uppercase; color: var(--blue); }
+.num { display: flex; align-items: flex-end; gap: 20px; height: 200px; }
+.seg { height: 200px; width: auto; flex: none; }
 .seg .on { fill: var(--blue); }
 .seg .off { fill: rgba(243,245,246,.035); }
-.pct { font-family: "Manrope", sans-serif; font-weight: 750; font-size: 200px; line-height: .78; color: var(--blue); margin-left: 6px; }
+.pct { font-family: "Manrope", sans-serif; font-weight: 750; font-size: 180px; line-height: .78; color: var(--blue); margin-left: 4px; flex: none; }
 .figure p { margin-top: 40px; font-size: 30px; line-height: 1.35; color: var(--on-ink-2); }
 .figure p b { color: var(--on-ink); font-weight: 600; }
-.nofees { position: absolute; left: var(--m); right: var(--m); top: 900px; padding-top: 40px; border-top: 1px solid rgba(243,245,246,.16); font-size: 30px; line-height: 1.4; color: var(--on-ink); }
+.nofees { position: absolute; left: var(--m); right: var(--m); top: 970px; padding-top: 40px; border-top: 1px solid rgba(243,245,246,.16); font-size: 30px; line-height: 1.4; color: var(--on-ink); }
 
 /* 7. Money */
 .money { position: absolute; left: var(--m); right: var(--m); top: 610px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 24px; }
@@ -108,15 +110,16 @@ body { background: #888; display: flex; flex-direction: column; gap: 40px; align
 .card svg { width: 42px; height: 42px; fill: none; stroke: var(--blue-ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .card h3 { font-family: "Manrope", sans-serif; font-weight: 750; font-size: 32px; margin-top: 22px; }
 .card p { font-size: 26px; line-height: 1.35; color: var(--ink-2); margin-top: 12px; }
-.footnote { position: absolute; left: var(--m); top: 1136px; font-size: 22px; font-weight: 500; color: var(--ink-3); }
+.footnote { position: absolute; left: var(--m); top: 1146px; font-size: 22px; font-weight: 500; color: var(--ink-3); }
 
 /* 8. Steps */
-.steps { position: absolute; left: var(--m); top: 410px; width: 820px; list-style: none; }
+.steps { position: absolute; left: var(--m); top: 390px; width: 820px; list-style: none; }
 .steps::before { content: ""; position: absolute; left: 30px; top: 70px; bottom: 70px; width: 2px; background: var(--line-2); }
-.steps li { position: relative; display: flex; align-items: center; gap: 40px; padding: 26px 0; }
-.steps .n { font-family: "Manrope", sans-serif; font-weight: 750; font-size: 96px; line-height: 1; color: var(--blue-ink); width: 62px; text-align: center; background: var(--paper); padding: 8px 0; flex: none; }
-.steps .t { font-size: 36px; line-height: 1.3; }
-.closing { position: absolute; left: var(--m); top: 970px; width: 820px; }
+.steps li { position: relative; display: flex; align-items: center; gap: 40px; padding: 18px 0; }
+.steps .n { font-family: "Manrope", sans-serif; font-weight: 750; font-size: 84px; line-height: 1; color: var(--blue-ink); width: 62px; text-align: center; background: var(--paper); padding: 8px 0; flex: none; }
+.steps .t { font-size: 33px; line-height: 1.3; }
+.steps li:last-child .t { color: var(--blue-ink); font-weight: 600; }
+.closing { position: absolute; left: var(--m); top: 1050px; width: 820px; }
 
 /* 9. Invitation */
 .end-logo { position: absolute; left: var(--m); top: 190px; width: 240px; }
