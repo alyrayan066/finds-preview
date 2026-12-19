@@ -46,19 +46,24 @@
     return `<span class="tag" aria-hidden="true"><b>${money(product.price)}</b>${product.size ? `<small>Size ${escapeHTML(product.size)}</small>` : ''}</span>`;
   }
 
-  // Delivery, returns and payment: one quiet list on shop and piece pages.
+  // Delivery, returns and payment: one list on shop and piece pages, each group with an icon and a label.
+  const infoIcons = {
+    delivery: '<path d="M2 6.5h11v9.5H2z"/><path d="M13 10h4.5l3.5 3.5V16h-8"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+    returns: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    payment: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19"/><path d="M6 15h3"/>',
+  };
+  const infoGroup = (kind, label, body) => `<section class="info-group"><h2 class="info-label"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${infoIcons[kind]}</svg>${label}</h2><div class="info-body">${body}</div></section>`;
   function deliveryList(shop) {
     const rows = (shop.deliveryTimes || []).filter(row => row && row.city && row.days).map(row => [escapeHTML(row.city), `${escapeHTML(dayRange(row.days))} days`]);
     if (shop.otherCitiesDays) rows.push(['Other cities', `${escapeHTML(dayRange(shop.otherCitiesDays))} days`]);
-    const delivery = rows.length > 0, returns = shop.acceptsReturns != null;
-    if (returns) rows.push(['Returns', shop.acceptsReturns ? 'Accepted' : 'Not accepted']);
     const ways = [shop.acceptsCod !== false && 'Cash on delivery', shop.acceptsInstapay && 'InstaPay'].filter(Boolean);
-    if (ways.length) rows.push(['Payment', ways.map(w => `<span>${w}</span>`).join(' · ')]);
     const note = shop.paymentNote ? `<p class="info-note"><span>Note from the seller</span>: <span dir="auto">${escapeHTML(shop.paymentNote)}</span></p>` : '';
-    if (!rows.length && !note) return '';
-    const parts = [delivery && 'Delivery', returns && 'returns', (ways.length || note) && 'payment'].filter(Boolean);
-    const title = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} &amp; ${parts[parts.length - 1]}` : parts[0];
-    return `<div class="info-block"><h2 class="info-title">${title.charAt(0).toUpperCase() + title.slice(1)}</h2>${rows.length ? `<dl class="info-list">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}${delivery ? '<p class="info-note">Estimates from the seller, after payment.</p>' : ''}${note}</div>`;
+    const groups = [];
+    if (rows.length) groups.push(infoGroup('delivery', 'Delivery', `<dl class="info-list">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`));
+    if (shop.acceptsReturns != null) groups.push(infoGroup('returns', 'Returns', `<p class="info-value">${shop.acceptsReturns ? 'Accepted' : 'Not accepted'}</p>`));
+    if (ways.length || note) groups.push(infoGroup('payment', 'Payment', `${ways.length ? `<p class="info-value">${ways.map(w => `<span>${w}</span>`).join(' · ')}</p>` : ''}${note}`));
+    if (!groups.length) return '';
+    return `<div class="info-block">${groups.join('')}${rows.length ? '<p class="info-note info-foot">Estimates from the seller, after payment.</p>' : ''}</div>`;
   }
   const mark = (shopId, small = true) => window.FINDS_REVIEWS ? window.FINDS_REVIEWS.verifiedMark(shopId, small) : '';
 

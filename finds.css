@@ -1215,15 +1215,20 @@ html[lang="ar"] .ticker,html[lang="ar"] .eyebrow,html[lang="ar"] .sold-stamp{let
 .msg-inbox-row .dash-count{grid-column:2}
 @media (max-width:560px){.storefront-delivery .stage-delivery-row{grid-template-columns:1fr 90px}.storefront-delivery .stage-delivery-row button{grid-column:1/-1}.msg{max-width:94%}}
 
-/* ---------- Delivery and returns: one quiet list ---------- */
-.info-block{padding:16px 0 0;border-top:1px solid var(--line)}
-.info-title{margin:0 0 8px;font:600 var(--fs-s)/1.3 var(--sans);color:var(--ink)}
+/* ---------- Delivery, returns and payment: grouped rows with an icon and a label ---------- */
+.info-block{padding-top:4px}
+.info-group{display:grid;grid-template-columns:minmax(96px,30%) 1fr;gap:16px;padding:14px 0;border-top:1px solid var(--line);font-size:var(--fs-s)}
+.info-group:first-child{border-top:0;padding-top:0}
+.info-label{display:flex;align-self:start;align-items:center;gap:10px;margin:0;font:400 var(--fs-s)/1.4 var(--sans);color:var(--ink-2)}
+.info-label svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.info-body{min-width:0;line-height:1.4}
 .info-list{margin:0;display:grid;gap:6px}
-.info-list div{display:flex;justify-content:space-between;gap:16px;font-size:var(--fs-s)}
+.info-list div{display:flex;justify-content:space-between;gap:16px}
 .info-list dt{color:var(--ink-2)}
-.info-list dd{margin:0;font-weight:600;color:var(--ink)}
-.info-note{margin:10px 0 0;color:var(--ink-3);font-size:var(--fs-xs, .78rem)}
-.info-note+.info-note{margin-top:4px}
+.info-list dd{margin:0;font-weight:600;color:var(--ink);white-space:nowrap}
+.info-value{margin:0;font-weight:600;color:var(--ink);text-align:end}
+.info-note{margin:6px 0 0;color:var(--ink-3);font-size:var(--fs-xs, .78rem)}
+.info-foot{margin-top:4px}
 
 /* ---------- Paying Commission Fees (seller balance) ---------- */
 .pay-box{display:grid;gap:14px;margin:20px 0;padding:clamp(18px,3vw,24px);border:1px solid var(--line);border-radius:var(--r-card);background:var(--paper)}
