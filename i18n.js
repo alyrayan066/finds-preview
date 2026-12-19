@@ -93,6 +93,13 @@
     [/^(.+) You can’t undo this\.$/, m => AR[m[1]] ? `${AR[m[1]]} مش هينفع ترجع في ده.` : null],
     [/^The same login works here and in the Finds Importer app\. (.+)$/, m => AR[m[1]] ? `${AR['The same login works here and in the Finds Importer app.']} ${AR[m[1]]}` : null],
     [/^Your commission period starts when your shop goes live, beginning with (\d+) free days\.$/, m => `فترة العمولة بتبدأ لما محلك يتنشر، وبتبدأ بـ ${m[1]} يوم ببلاش.`],
+    [/^(\d+) pieces? ready to order( from (\d+) shops)?\. (.+)$/, m => `${m[1] === '1' ? 'قطعة واحدة' : `${m[1]} قطع`} جاهزة للطلب${m[2] ? ` من ${m[3]} محلات` : ''}. ${AR[m[4]] || m[4]}`],
+    [/^Order these (\d+) pieces$/, m => `اطلب الـ ${m[1]} قطع دول`],
+    [/^Place (\d+) orders$/, m => `أكّد ${m[1]} طلبات`],
+    [/^(\d+) orders placed$/, m => `${m[1]} طلبات اتعملت`],
+    [/^(\d+) pieces weren’t ordered$/, m => `${m[1]} قطع ماتطلبتش`],
+    [/^Bag, (\d+) (pieces|piece)$/, m => `الشنطة، ${m[1]} ${m[1] === '1' ? 'قطعة' : 'قطع'}`],
+    [/^Remove (.+) from your bag$/, m => `شيل ${m[1]} من شنطتك`],
     [/^(.+) ·$/, m => AR[m[1]] ? `${AR[m[1]]} ·` : null],
     [/^· (.+)$/, m => AR[m[1]] ? `· ${AR[m[1]]}` : null],
   ];

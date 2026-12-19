@@ -65,6 +65,7 @@
     if (!groups.length) return '';
     return `<div class="info-block">${groups.join('')}${rows.length ? '<p class="info-note info-foot">Estimates from the seller, after payment.</p>' : ''}</div>`;
   }
+  window.FINDS_DELIVERY = deliveryList;
   const mark = (shopId, small = true) => window.FINDS_REVIEWS ? window.FINDS_REVIEWS.verifiedMark(shopId, small) : '';
 
 
@@ -383,7 +384,7 @@
           <div class="detail-price-row"><p class="detail-price">${money(product.price)}</p>${sold ? '<div class="status-pill status-sold"><span></span>Sold</div>' : ''}</div>
           ${product.description ? `<p class="detail-description">${escapeHTML(product.description)}</p>` : ''}
           <dl class="product-facts">${product.size ? `<div><dt>Size</dt><dd>${escapeHTML(product.size)}</dd></div>` : ''}${product.condition ? `<div><dt>Condition</dt><dd>${escapeHTML(product.condition)}</dd></div>` : ''}${product.itemType ? `<div><dt>Piece</dt><dd><a href="${itemPath(product.itemType)}">${escapeHTML(product.itemType)}&nbsp;${arrowIcon()}</a></dd></div>` : ''}</dl>
-          <div class="order-area" id="order-area">${order}</div>
+          <div class="order-area" id="order-area">${order}${sold || !window.FINDS_CART ? '' : window.FINDS_CART.button(product.id)}</div>
           <div class="detail-actions">${window.FINDS_SAVED ? window.FINDS_SAVED.saveButton(product.id, product.name, true) : ''}<button type="button" class="share-button" data-share>${shareIcon}Share this piece</button></div>
           ${shop ? deliveryList(shop) : ''}
         </div>
@@ -690,9 +691,17 @@
     }
     if (renderId !== renderCount) return;
     root.removeAttribute('aria-busy');
-    if (route === 'order' || route === 'track' || route === 'order-confirmation') {
+    if (route === 'bag') {
+      lastRoute = route; document.body.classList.remove('home-view'); setActiveNav(route);
+      root.removeAttribute('data-prerendered');
+      document.title = 'Your bag | Finds Egypt';
+      window.FINDS_CART.render(root); window.scrollTo(0, 0); return;
+    }
+    if (route === 'order' || route === 'checkout' || route === 'track' || route === 'order-confirmation') {
       document.body.classList.remove('home-view'); setActiveNav(route);
+      root.removeAttribute('data-prerendered');
       if (route === 'order') await window.FINDS_ORDERS.order(root, id);
+      else if (route === 'checkout') await window.FINDS_ORDERS.order(root, window.FINDS_CART.forShop(id).map(p => p.id), id);
       else if (route === 'track') await window.FINDS_ORDERS.track(root, id);
       else window.FINDS_ORDERS.confirmation(root);
       window.scrollTo(0, 0); return;
@@ -733,6 +742,7 @@
     }
     setActiveNav(route);
     if (window.FINDS_SAVED) window.FINDS_SAVED.ready().then(() => window.FINDS_SAVED.paint(root));
+    if (window.FINDS_CART) window.FINDS_CART.paint(root);
     const titled = route === 'product' ? data.products.find(item => item.id === id)?.name
       : route === 'shop' ? (own?.shop || shopFor(id))?.name
       : route === 'legal' && window.FINDS_LEGAL ? window.FINDS_LEGAL.title(id)
