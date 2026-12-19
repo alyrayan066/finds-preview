@@ -57,11 +57,10 @@
     const rows = (shop.deliveryTimes || []).filter(row => row && row.city && row.days).map(row => [escapeHTML(row.city), `${escapeHTML(dayRange(row.days))} days`]);
     if (shop.otherCitiesDays) rows.push(['Other cities', `${escapeHTML(dayRange(shop.otherCitiesDays))} days`]);
     const ways = [shop.acceptsCod !== false && 'Cash on delivery', shop.acceptsInstapay && 'InstaPay'].filter(Boolean);
-    const note = shop.paymentNote ? `<p class="info-note"><span>Note from the seller</span>: <span dir="auto">${escapeHTML(shop.paymentNote)}</span></p>` : '';
     const groups = [];
     if (rows.length) groups.push(infoGroup('delivery', 'Delivery', `<dl class="info-list">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`));
     if (shop.acceptsReturns != null) groups.push(infoGroup('returns', 'Returns', `<p class="info-value">${shop.acceptsReturns ? 'Accepted' : 'Not accepted'}</p>`));
-    if (ways.length || note) groups.push(infoGroup('payment', 'Payment', `${ways.length ? `<p class="info-value">${ways.map(w => `<span>${w}</span>`).join(' · ')}</p>` : ''}${note}`));
+    if (ways.length) groups.push(infoGroup('payment', 'Payment', `<p class="info-value">${ways.map(w => `<span>${w}</span>`).join(' · ')}</p>`));
     if (!groups.length) return '';
     return `<div class="info-block">${groups.join('')}${rows.length ? '<p class="info-note info-foot">Estimates from the seller, after payment.</p>' : ''}</div>`;
   }
