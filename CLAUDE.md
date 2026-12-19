@@ -185,6 +185,7 @@ A curated marketplace for one-of-a-kind fashion pieces (vintage, thrifted and lo
   - Ownership verified and `sitemap.xml` submitted (2026-12-10).
   - Google's live test of the sitemap passed.
   - At launch the sitemap held 26 addresses (13 English, 13 Arabic), all returning 200.
+- **Ownerless-shop fix (2026-12-19):** `seller_save_shop` and `send_shop_message` now refuse non-admins on shops with no owner (migration `202612190120_ownerless_shop_checks.sql`, applied to production and checked there).
 - **Automatic rebuilds are on:** the deploy hook secret is saved. The 2026-12-14 scheduled run logged "Live site is up to date".
 
 ## In progress / known issues
@@ -196,18 +197,16 @@ A curated marketplace for one-of-a-kind fashion pieces (vintage, thrifted and lo
 - **Cloudflare development-branch builds** used to fail at the deploy step while production builds from `main` succeeded. The fix is a dashboard setting: `shop` → Settings → Builds → Branch control → untick "Builds for non-production branches". It isn't confirmed whether this was done.
 - **Custom domain:** the address still ends in `workers.dev`. Removing it needs a bought domain (about 10–12 USD a year, e.g. `findsegypt.com` via Cloudflare Registrar), waiting on the owner's decision. Switching means connecting the domain in Cloudflare, updating site links and Supabase auth redirect URLs.
 - **The catalogue is demo content.** All 13 pieces use placeholder SVG images. Three live shops (Velvet Loop, Sunday Elsewhere, Cobalt Club) are demo shops with no owner. "alyshopss" is a test shop with one test piece. No real photos are uploaded yet.
-- **Security flaw:** `seller_save_shop` lets any signed-in user edit settings of a shop that has no owner (a null owner check). The same flaw was fixed in `seller_save_product` in migration `202612120100_thrifted.sql`. Deleting the demo shops removes the exposure, but the function should be fixed too.
 - **Legal pages** still show "Draft, under review". They need the owner's decisions: business entity and address, governing law, and data-retention periods (see `docs/LEGAL-DRAFTS.md`).
 - **The full e2e suites** (`tests/e2e/`) need a local Supabase stack and haven't been run recently. Locally, the Edge Runtime can't fetch npm modules through a TLS-intercepting proxy; the workaround is to run the functions under Node and route `/functions/v1/*` to them. The importer (`cd tools/importer && python3 -m pytest -q test_finds_import.py`) and finance (`cd tools/importer/console && node --test`) tests are run on every change.
 
 ## Next steps
 0. Owner: turn on custom SMTP and the account security switches in the Supabase dashboard (docs/SUPABASE-AUTH-EMAIL.md). Until then buyer sign-up emails only reach Supabase team members.
-1. Fix the ownerless-shop check in `seller_save_shop` (small migration with a rollback).
-2. Hide or delete the demo shops and pieces, and clean up the test shop.
-3. Onboard the first real sellers with real photos, and mark thrifted pieces.
-4. Finalise the legal pages, then remove the draft labels.
-5. Run the full e2e suites once against a local Supabase stack before launch.
-6. Switch ordering on.
+1. Hide or delete the demo shops and pieces, and clean up the test shop.
+2. Onboard the first real sellers with real photos, and mark thrifted pieces.
+3. Finalise the legal pages, then remove the draft labels.
+4. Run the full e2e suites once against a local Supabase stack before launch.
+5. Switch ordering on.
    When switching ordering on, also check Search Console after the next rebuild: pieces then gain `Product` structured data.
-7. Instagram launch (owner): update the name and bio, then publish at least 3 posts (a pieces carousel, the intro slides, the video with the business partner) before sharing the account.
-8. Later, optional: a custom domain, Arabic order emails.
+6. Instagram launch (owner): update the name and bio, then publish at least 3 posts (a pieces carousel, the intro slides, the video with the business partner) before sharing the account.
+7. Later, optional: a custom domain, Arabic order emails.
