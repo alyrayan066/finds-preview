@@ -59,7 +59,8 @@
     const ways = [shop.acceptsCod !== false && 'Cash on delivery', shop.acceptsInstapay && 'InstaPay'].filter(Boolean);
     const groups = [];
     if (rows.length) groups.push(infoGroup('delivery', 'Delivery', `<dl class="info-list">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`));
-    if (shop.acceptsReturns != null) groups.push(infoGroup('returns', 'Returns', `<p class="info-value">${shop.acceptsReturns ? 'Accepted' : 'Not accepted'}</p>`));
+    // Returns are only shown as accepted when the seller said so; no answer reads as not accepted.
+    groups.push(infoGroup('returns', 'Returns', `<p class="info-value">${shop.acceptsReturns === true ? 'Accepted' : 'Not accepted'}</p>`));
     if (ways.length) groups.push(infoGroup('payment', 'Payment', `<p class="info-value">${ways.map(w => `<span>${w}</span>`).join(' · ')}</p>`));
     if (!groups.length) return '';
     return `<div class="info-block">${groups.join('')}${rows.length ? '<p class="info-note info-foot">Estimates from the seller, after payment.</p>' : ''}</div>`;

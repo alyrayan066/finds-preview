@@ -486,7 +486,7 @@ window.FINDS_AR = {
 "Shown on your storefront next to the delivery times.": "بيظهر في فاترينتك جنب مواعيد التوصيل.",
 "Not answered yet": "لسه ماجاوبتش",
 "Not answered yet. Tick the box if you take pieces back; leave it empty if you don’t.": "لسه ماجاوبتش. علّم على الخانة لو بترجّع القطع؛ وسيبها فاضية لو لأ.",
-"Buyers see your answer on your storefront, next to the delivery times. You can change it any time when you edit your storefront.": "المشترين هيشوفوا إجابتك في فاترينتك جنب مواعيد التوصيل. تقدر تغيّرها في أي وقت وإنت بتعدّل الفاترينة.",
+"Buyers see your answer on your storefront, next to the delivery times. Until you answer, they see that you don’t accept returns. You can change it any time when you edit your storefront.": "المشترين هيشوفوا إجابتك في فاترينتك جنب مواعيد التوصيل. لحد ما تجاوب، هيشوفوا إنك مش بتقبل مرتجعات. تقدر تغيّرها في أي وقت وإنت بتعدّل الفاترينة.",
 "Saved: you accept returns. Buyers see it on your storefront.": "اتحفظ: إنت بتقبل الإرجاع. المشترين هيشوفوا ده في فاترينتك.",
 "Saved: no returns. Buyers see it on your storefront.": "اتحفظ: مفيش إرجاع. المشترين هيشوفوا ده في فاترينتك.",
 "This seller accepts returns. Agree the details with them when they contact you.": "البياع ده بيقبل الإرجاع. اتفق معاه على التفاصيل لما يكلمك.",
