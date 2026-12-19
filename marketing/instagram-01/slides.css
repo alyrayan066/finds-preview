@@ -65,7 +65,7 @@ body { background: #888; display: flex; flex-direction: column; gap: 40px; align
 .chips { position: absolute; left: var(--m); top: 506px; display: flex; gap: 14px; }
 .chip { font-weight: 500; font-size: 24px; padding: 12px 26px; border-radius: 999px; border: 1.5px solid var(--line-2); color: var(--ink-2); }
 .chip.on { background: var(--blue-ink); border-color: var(--blue-ink); color: var(--on-ink); }
-.feed { position: absolute; left: var(--m); width: 888px; top: 596px; height: 600px; overflow: hidden; border-radius: 14px; background: var(--mist); }
+.feed { position: absolute; left: var(--m); width: 888px; top: 676px; height: 520px; overflow: hidden; border-radius: 14px; background: var(--mist); }
 .feed img { width: 100%; display: block; margin-top: -8px; }
 .feed::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 120px; background: linear-gradient(rgba(251,252,252,0), var(--paper)); }
 
@@ -87,7 +87,7 @@ body { background: #888; display: flex; flex-direction: column; gap: 40px; align
 .phone-bleed { left: 696px; top: 300px; width: 470px; height: 1200px; }
 
 /* 6. Figures */
-.figures { position: absolute; left: var(--m); right: var(--m); top: 372px; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 48px; }
+.figures { position: absolute; left: var(--m); right: var(--m); top: 430px; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 48px; }
 .when { display: block; margin-bottom: 30px; font-weight: 600; font-size: 22px; letter-spacing: .08em; text-transform: uppercase; color: var(--blue); }
 .num { display: flex; align-items: flex-end; gap: 20px; height: 200px; }
 .seg { height: 200px; width: auto; flex: none; }
@@ -96,7 +96,7 @@ body { background: #888; display: flex; flex-direction: column; gap: 40px; align
 .pct { font-family: "Manrope", sans-serif; font-weight: 750; font-size: 180px; line-height: .78; color: var(--blue); margin-left: 4px; flex: none; }
 .figure p { margin-top: 40px; font-size: 30px; line-height: 1.35; color: var(--on-ink-2); }
 .figure p b { color: var(--on-ink); font-weight: 600; }
-.nofees { position: absolute; left: var(--m); right: var(--m); top: 970px; padding-top: 40px; border-top: 1px solid rgba(243,245,246,.16); font-size: 30px; line-height: 1.4; color: var(--on-ink); }
+.nofees { position: absolute; left: var(--m); right: var(--m); top: 980px; padding-top: 36px; border-top: 1px solid rgba(243,245,246,.16); font-size: 30px; line-height: 1.4; color: var(--on-ink); }
 
 /* 7. Money */
 .money { position: absolute; left: var(--m); right: var(--m); top: 610px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 24px; }
@@ -129,3 +129,5 @@ body { background: #888; display: flex; flex-direction: column; gap: 40px; align
 .address { margin-top: 22px; font-size: 24px; font-weight: 500; color: var(--ink-2); }
 
 #s4 .handle, #s5 .handle { display: none; }
+
+.buyers-note { display: inline-block; margin-top: 14px; color: var(--on-ink-2); }

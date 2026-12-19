@@ -83,14 +83,13 @@ slides.append(frame(2, f'''
   </div>
   <div class="scatter">{tile_html}{bubbles}</div>''', 'Why Finds'))
 
-# 3. What Finds is
+# 3. What Finds does
 slides.append(frame(3, '''
   <div class="copy">
-    <h2 class="headline">Every shop, one place.</h2>
-    <p class="body ink-2">Browse pieces from independent shops side by side. Filter by style or type, visit each shop’s storefront, and save the pieces you love.</p>
+    <h2 class="headline">The hidden gems,<br>in one place.</h2>
+    <p class="body ink-2">Finds gathers Egypt’s hidden gems from across Instagram. We choose every shop for its pieces, and nobody joins just by signing up. So buyers browse a curated edit, not an endless feed.</p>
   </div>
-  <div class="chips"><span class="chip on">Retro</span><span class="chip">Minimal</span><span class="chip">Streetwear</span><span class="chip">Modest</span></div>
-  <div class="feed"><img src="source/shop-all.png" alt=""></div>''', 'For buyers'))
+  <div class="feed"><img src="source/shop-all.png" alt=""></div>''', 'What Finds does'))
 
 # 4. Your shop
 slides.append(frame(4, '''
@@ -117,7 +116,7 @@ slides.append(frame(5, f'''
 # 6. What it costs
 slides.append(frame(6, f'''
   <div class="copy">
-    <h2 class="headline">Clear from day one.</h2>
+    <h2 class="headline">Selling on Finds,<br>clear from day one.</h2>
   </div>
   <div class="figures">
     <div class="figure"><span class="when">To start</span><div class="num">{seg('14')}</div>
@@ -125,8 +124,8 @@ slides.append(frame(6, f'''
     <div class="figure"><span class="when">After 14 days</span><div class="num">{seg('10')}<span class="pct">%</span></div>
       <p><b>of the piece’s price,</b> only on completed orders.</p></div>
   </div>
-  <p class="nofees">No subscription. No listing fees. No commission on delivery fees, or on cancelled and returned orders.</p>''',
-                     'What it costs', cls='dark'))
+  <p class="nofees">No subscription. No listing fees. No commission on delivery fees, or on cancelled and returned orders.<br><span class="buyers-note">Buyers never pay Finds anything.</span></p>''',
+                     'What sellers pay', cls='dark'))
 
 # 7. Getting paid
 cash = '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>'
