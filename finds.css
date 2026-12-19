@@ -432,7 +432,6 @@ img.is-loaded.product-image-primary,img.is-loaded.shop-cover,img.is-loaded.store
 .delivery-list dt{color:var(--ink-2)}
 .delivery-list dd{margin:0;font-weight:600}
 .block-note{margin:10px 0 0;font-size:var(--fs-xs);color:var(--ink-3)}
-.payment-block p{margin:0;color:var(--ink-2);font-size:var(--fs-s)}
 
 /* ---------- Product page ---------- */
 .product-detail{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:clamp(24px,4.5vw,72px);align-items:start}
@@ -1224,6 +1223,7 @@ html[lang="ar"] .ticker,html[lang="ar"] .eyebrow,html[lang="ar"] .sold-stamp{let
 .info-list dt{color:var(--ink-2)}
 .info-list dd{margin:0;font-weight:600;color:var(--ink)}
 .info-note{margin:10px 0 0;color:var(--ink-3);font-size:var(--fs-xs, .78rem)}
+.info-note+.info-note{margin-top:4px}
 
 /* ---------- Paying Commission Fees (seller balance) ---------- */
 .pay-box{display:grid;gap:14px;margin:20px 0;padding:clamp(18px,3vw,24px);border:1px solid var(--line);border-radius:var(--r-card);background:var(--paper)}
@@ -1275,7 +1275,6 @@ html.js main.page-content:empty::before,html.js main.page-content[data-prerender
 .storefront-pay{display:grid;gap:10px;margin:0;padding:14px;border:1px solid var(--line);border-radius:var(--r-field)}
 .storefront-pay legend{padding:0 6px;font:600 var(--fs-s)/1.4 var(--sans);color:var(--ink)}
 .storefront-pay .dash-note{margin:0}
-.payment-block p+p{margin-top:4px}
 
 /* Paying by InstaPay: the address and amount to copy, the deadline, and "I've paid". */
 .pay-panel{display:grid;gap:10px;margin:18px 0;padding:18px;border:1px solid var(--line-2);border-radius:var(--r-card);background:var(--paper);text-align:start}
