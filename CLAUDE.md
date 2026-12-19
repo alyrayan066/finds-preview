@@ -123,6 +123,7 @@ A curated marketplace for one-of-a-kind fashion pieces (vintage, thrifted and lo
 - **Admin–seller messaging** is in-app (`finds_messages`, RLS: a seller only sees their own thread), not email.
 - **Light theme only:** `color-scheme: only light` stops phone browsers from force-inverting colours.
 - **Pre-rendered SEO text is hidden from visitors** (`.js .prerender`) and replaced by the loading placeholder. It stays in the HTML for search engines and reappears after 4 s if the app fails to start.
+- **Seller counter (home hero):** a 7-segment number, the recurring Finds detail. No box: lit segments in `--blue-ink`, unlit ones as a faint ink ghost, "sellers on Finds" in DM Sans beside it, bottom-aligned with the hero buttons. It shows the live shop count and counts up once.
 - **Loading:** one treatment everywhere, `window.FINDS_LOADER` (bootstrap.js): the Finds logo fixed at the centre of the screen, fading in and out. `inline` keeps it inside a section (reviews).
 - **Phone numbers:** `window.FINDS_PHONE` (bootstrap.js) draws a fixed bold **+20** with the Egyptian flag in front of the box; people type 10 1234 5678 or 010…, and the site sends +2010…. The server (`finds_normalize_phone`) checks it again.
 - **Checkout** is one column of three groups (Contact, Delivery address, Place order) with the piece summary on the right (top on phones). Saved addresses are choosable cards; the map pin is an optional box.
