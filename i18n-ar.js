@@ -60,6 +60,7 @@ window.FINDS_AR = {
 'Delivery times': "مدة التوصيل", 'Other cities': "باقي المحافظات", 'Estimates from the seller, counted after payment.': "تقديرات من البياع، بتتحسب بعد الدفع.",
 'Paying the seller': "الدفع للبياع", 'For contact and issues:': "للتواصل والمشاكل:", 'days': "أيام",
 'Share shop': "شارك المحل", 'Share this piece': "شارك القطعة دي", 'Link copied. Paste it anywhere to share.': "اللينك اتنسخ. الصقه في أي حتة عشان تشاركه.",
+'Share': "شارك", 'Copy link': "انسخ اللينك", 'Close': "اقفل",
 'Copy this link to share it:': "انسخ اللينك ده عشان تشاركه:", 'Visit the shop': "زور المحل", 'More from': "أكتر من",
 'Order this piece': "اطلب القطعة دي", 'Order': "اطلب", 'Available, one of a kind': "متاحة، مفيش زيها",
 'Nothing is charged here. You pay the seller directly; they contact you to arrange payment and delivery.': "مفيش أي فلوس بتتدفع هنا. بتدفع للبياع على طول، وهو بيكلمك عشان تتفقوا على الدفع والتوصيل.",

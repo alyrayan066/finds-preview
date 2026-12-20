@@ -752,19 +752,46 @@
     bindShare(route, id);
   }
 
-  // Share uses the phone's share sheet where there is one, otherwise copies the page's own address.
+  // Share opens the phone's own share sheet (Android and iPhone) with every app on it.
+  // Browsers without one (desktop, Instagram's and Facebook's built-in browsers on Android) get Finds' own panel.
   function bindShare(route, id) {
     const button = root.querySelector('[data-share]');
     if (!button) return;
     button.addEventListener('click', async () => {
       const url = shareUrl(route, id);
       const title = document.title;
-      if (navigator.share) {
-        try { await navigator.share({title, url}); return; } catch (error) { if (error?.name === 'AbortError') return; }
+      const data = {title, url};
+      if (navigator.share && (!navigator.canShare || navigator.canShare(data))) {
+        try { await navigator.share(data); return; } catch (error) { if (error?.name === 'AbortError') return; }
       }
-      try { await navigator.clipboard.writeText(url); UI.toast('Link copied. Paste it anywhere to share.'); }
-      catch { window.prompt('Copy this link to share it:', url); }
+      sharePanel(title, url);
     });
+  }
+  async function copyLink(url) {
+    try { await navigator.clipboard.writeText(url); UI.toast('Link copied. Paste it anywhere to share.'); }
+    catch { window.prompt('Copy this link to share it:', url); }
+  }
+  function sharePanel(title, url) {
+    const d = document.createElement('dialog');
+    if (typeof d.showModal !== 'function') { copyLink(url); return; }
+    const u = encodeURIComponent(url), t = encodeURIComponent(title), both = encodeURIComponent(`${title} ${url}`);
+    const apps = [
+      ['WhatsApp', `https://wa.me/?text=${both}`],
+      ['Facebook', `https://www.facebook.com/sharer/sharer.php?u=${u}`],
+      ['Telegram', `https://t.me/share/url?url=${u}&text=${t}`],
+      ['Email', `mailto:?subject=${t}&body=${both}`]
+    ];
+    d.className = 'confirm-dialog share-dialog';
+    d.setAttribute('aria-labelledby', 'share-title');
+    d.innerHTML = `<h2 id="share-title">Share</h2><div class="share-apps">${apps.map(([name, href]) => `<a class="finds-btn is-quiet" href="${escapeHTML(href)}" target="_blank" rel="noopener">${name}</a>`).join('')}<button type="button" class="finds-btn" data-copy-link>Copy link</button></div><form method="dialog" class="confirm-actions"><button class="finds-btn is-quiet" value="close">Close</button></form>`;
+    document.body.appendChild(d);
+    d.addEventListener('close', () => d.remove(), {once: true});
+    d.addEventListener('click', e => {
+      if (e.target === d) d.close();
+      else if (e.target.closest('[data-copy-link]')) { d.close(); copyLink(url); }
+      else if (e.target.closest('.share-apps a')) setTimeout(() => d.close(), 0);
+    });
+    d.showModal();
   }
 
   // ---------- Search ----------

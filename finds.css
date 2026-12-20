@@ -1047,6 +1047,9 @@ input:user-invalid,select:user-invalid,textarea:user-invalid{border-color:var(--
 .share-button:focus-visible{outline:2px solid var(--blue-ink);outline-offset:2px}
 .share-button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .detail-copy>.share-button{justify-self:start}
+.share-dialog .share-apps{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.share-dialog .share-apps .finds-btn{justify-content:center;width:100%}
+.share-dialog .share-apps [data-copy-link]{grid-column:1/-1}
 .store-stats li.store-share{padding:0;border:0;background:none}
 /* The pre-rendered text is for search engines and visitors without JavaScript. The app replaces it, so
    visitors never see it flash; it shows anyway if the app hasn't started after 4 seconds. */
